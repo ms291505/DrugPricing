@@ -75,24 +75,25 @@ little, and work that crosses layers should see their rules.
 ### Where skills live
 
 The skills follow the Agent Skills open standard, so one copy serves every agent that supports
-it. As reported in November 2026 (mostly by secondary sources, apart from the VS Code docs), the
+it. Per each agent's official docs (checked 2026-11-28, in the first implementation PR), the
 agents look in these project folders:
 
 | Agent | Project folders it reads |
 | --- | --- |
-| Codex | `.agents/skills/` |
-| GitHub Copilot in VS Code | `.github/skills/`, `.claude/skills/`, `.agents/skills/` |
-| Gemini CLI | `.agents/skills/` |
-| Cursor | `.cursor/skills/`; newer reports add `.agents/skills/` and `.claude/skills/` |
-| Claude Code | `.claude/skills/` |
+| Codex | `.agents/skills/`, from the working directory up to the repo root |
+| GitHub Copilot in VS Code | `.github/skills/`; `.agents/skills/` through its Codex integration, and `.claude/skills/` and `.agents/skills/` in its deprecated local sessions |
+| Gemini CLI | `.gemini/skills/` or its alias `.agents/skills/` |
+| Cursor | `.agents/skills/`, `.cursor/skills/`, and for compatibility `.claude/skills/` and `.codex/skills/` |
+| Claude Code | `.claude/skills/`, and a skill folder in it may be a symlink |
 
 - **The skills live in `.agents/skills/<name>/`.** It's the folder most agents share, and it isn't
   named after one of them.
 - **`.claude/skills` is a tracked symlink to `../.agents/skills`**, so Claude Code finds the same
   files without a second copy that could drift. The Mac and the Pi handle symlinks; a Windows
-  checkout would need git's symlink support turned on. Whether Claude Code follows a symlinked
-  skills folder is checked first in the first implementation PR. If it doesn't, the fallback is
-  one symlink per skill folder, and then a copy kept in sync by a check in CI.
+  checkout would need git's symlink support turned on. Claude Code follows the symlinked
+  skills folder (checked 2026-11-28: a fresh session invoked `worktree-servers` through the Skill
+  tool with file reads disabled). If that ever stops working, the fallback is one symlink per
+  skill folder, and then a copy kept in sync by a check in CI.
 - **Frontmatter uses only the standard fields**, `name` and `description`. Some fields are specific
   to one agent, and a skill that uses them can behave differently elsewhere.
 - **Scripts live inside the skill's folder** and the skill names them by path from the repo root
@@ -358,6 +359,6 @@ bug in the PR.
 
 ## Open questions
 
-- Cursor's project skill folders are the least settled in the sources. If the official docs show
-  it doesn't read `.agents/skills/` or `.claude/skills/`, should the repo add a `.cursor/skills`
-  symlink too, or leave Cursor to the root table?
+- Cursor's docs now list `.agents/skills/`, so it needs no symlink (settled 2026-11-28).
+- Copilot's current agent reads only `.github/skills/`. It's left to the root table for now
+  (decided 2026-11-28).
