@@ -16,6 +16,27 @@ slot_link() { echo "$slots_dir/worktree$1"; }
 # Prints the pids listening on a TCP port; nothing if none.
 listeners() { lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null || true; }
 
+# Prints a process's working directory; nothing if lsof can't read it.
+process_cwd() { lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; }
+
+# Succeeds if a directory is this worktree or inside it.
+in_worktree() { case "$1/" in "$worktree_root"/*) return 0 ;; *) return 1 ;; esac; }
+
+# For each listener on a port, prints "<pid> <ours|other|unknown> <cwd>".
+port_owners() {
+  local pid cwd
+  for pid in $(listeners "$1"); do
+    cwd=$(process_cwd "$pid")
+    if [ -z "$cwd" ]; then
+      echo "$pid unknown -"
+    elif in_worktree "$cwd"; then
+      echo "$pid ours $cwd"
+    else
+      echo "$pid other $cwd"
+    fi
+  done
+}
+
 valid_slot() {
   [[ "$1" =~ ^[0-9]+$ ]] && (( $1 >= 1 && $1 <= SLOT_COUNT ))
 }

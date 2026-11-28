@@ -9,6 +9,13 @@ require_worktree
 existing=$(held_slot)
 if [ -n "$existing" ]; then
   echo "This worktree already holds slot $existing (client $(client_port "$existing"), API $(api_port "$existing"))."
+  for port in "$(client_port "$existing")" "$(api_port "$existing")"; do
+    while read -r pid owner cwd; do
+      [ "$owner" = other ] || continue
+      echo "Port $port is taken by pid $pid in $cwd, not this worktree. Run release-slot.sh $existing, then claim again." >&2
+      exit 1
+    done <<< "$(port_owners "$port")"
+  done
   echo "$existing"
   exit 0
 fi

@@ -47,9 +47,11 @@ did. They're written for macOS.
    `worktree<N>-client`, and keep the ids it returns. The server gets `DevClientHost` (the slot's
    client origin) from an environment variable, which beats the JSON file; the client gets
    `VITE_API_URL` the same way and fails rather than moves if its port is taken (`--strictPort`).
-   If a server fails to bind because another agent took the port first, stop what you started,
-   release the slot, and claim again. Past three worktrees, add a slot to `launch.json` in the same
-   pattern and raise `SLOT_COUNT` in `slots.sh`.
+   If a server fails to bind because another process took one of the slot's ports, stop what you
+   started, then run `release-slot.sh <N>` and `claim-slot.sh` again: the release goes through
+   while the port belongs to another directory, and the claim skips that slot. Never stop the
+   other process. Past three worktrees, add a slot to `launch.json` in the same pattern and raise
+   `SLOT_COUNT` in `slots.sh`.
 5. **Check that both servers run this worktree's code** before trusting a result:
    `.agents/skills/worktree-servers/check-servers.sh <N>`. It fails if either port has no listener
    or one running outside this worktree. For the client, a line only your branch has also shows in
@@ -65,8 +67,9 @@ did. They're written for macOS.
    worktree's healthy server. Start them again if a later change needs another look.
 8. **Release the slot** once you're done with it:
    `.agents/skills/worktree-servers/release-slot.sh <N>`. It refuses, leaving the link, if the link
-   points at another worktree or either port is still listening. It never stops a process. Tell the
-   author the servers are stopped and how to start them; never leave them running.
+   points at another worktree or a server of this worktree is still listening on the slot's ports.
+   It never stops a process. Tell the author the servers are stopped and how to start them; never
+   leave them running.
 
 ## Database and browser state
 
@@ -80,5 +83,8 @@ its own origin, so its `localStorage` workspace and settings are separate from 5
 When the scripts change, run them from a throwaway worktree against: no slots held; slot 1 held by
 a link; slot 1's client port listening with no link; a dangling link; all three held.
 `release-slot.sh` must refuse a slot linked to another worktree and a slot of this worktree whose
-server is still listening. `check-servers.sh` must fail when the servers were started from the main
-checkout.
+server is still listening. The recovery case: with this worktree holding slot 1 and another
+directory listening on one of its ports, `claim-slot.sh` must say so and exit nonzero,
+`release-slot.sh 1` must release without stopping that process, and the next claim must take
+slot 2. `check-servers.sh` must fail when the servers were started from the main checkout, and all
+three scripts must refuse to run from the main checkout.
