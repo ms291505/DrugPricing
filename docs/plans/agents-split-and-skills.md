@@ -116,7 +116,7 @@ The new root file, in order:
 1. **What this project is.** The current five-part list, shortened to one line per part, and the
    note that it's a learning project and agents should lead where the author asks.
 2. **Where guidance lives.** The style guide, `docs/plans/`, `docs/reviews/`, `docs/content/`, and
-   `docs/future-work.md`, plus `client/AGENTS.md` ("read before editing `client/`"),
+   `docs/future-work.md`, plus `client/AGENTS.md` ("read before editing or reviewing `client/`"),
    `client/CHARTS.md`, `client/RESULTS.md`, and the skills table.
 3. **Privacy.** One section that collects the rules about search terms across layers: never
    recorded on the server, searches are POSTs, labeler matching happens in the browser, Standalone
@@ -199,7 +199,9 @@ It keeps the client rules an agent breaks without reading the code, and deletes 
 ## Skills
 
 Each skill's description names the work that should load it, in the words an agent or the author
-would use. Each one ends with the checks to run.
+would use, and says it applies to reviewing that kind of change as well as making it ("use when
+adding, changing, or reviewing a search filter"). Each one ends with the checks to run. The root
+table's trigger lines say "before doing or reviewing" for the same reason.
 
 ### `worktree-servers`
 
@@ -219,8 +221,9 @@ written for macOS (BSD tools), and they print what they did.
   prints the slot number. With all three held, it exits nonzero and says to ask the author.
 - `check-servers.sh <slot>` finds the listener on each of the slot's ports and prints its working
   directory, and fails if either one isn't inside this worktree.
-- `release-slot.sh <slot>` removes the link only if it points at this worktree, then confirms both
-  ports are free. It never stops a process.
+- `release-slot.sh <slot>` checks first and removes last. It refuses, leaving the link in place, if
+  the link doesn't point at this worktree or if either of the slot's ports is still listening, and
+  says which. Only when both checks pass does it remove the link. It never stops a process.
 
 Stopping servers stays a tool call (`preview_stop` with the ids `preview_start` returned), since a
 script can't tell which listener this session started.
@@ -291,21 +294,28 @@ is worth adding if that work comes up often. `docs/future-work.md` gets one line
 ## Implementation
 
 Three PRs against the integration branch in use (`coordinated-work` today), in this order, so
-each one can be checked alone.
+each one can be checked alone. Between PRs, every rule stays reachable: a PR that removes
+guidance adds its destination file, and the link that leads an agent to it, in the same PR. No
+PR leaves a rule waiting for a later one.
 
 1. **Skills folder and `worktree-servers`.** Check the agents' skill paths against their official
    docs. Add `.agents/skills/` and the `.claude/skills` symlink, and confirm Claude Code loads a
-   skill through it before going further. Then add the skill and its three scripts, and replace
-   the runbook in `AGENTS.md` with the trigger line and the shared-resource rules. This is the
-   largest single saving and the only part with code.
-2. **Client split, `accessibility`, and `theme`.** Add `client/AGENTS.md` and `client/CLAUDE.md`,
-   move the client sections, and trim them by the sorting test. Move the accessibility and theme
-   rules into their skills and leave the invariant lines and triggers. Remove text that repeats
+   skill through it before going further. Then add the skill and its three scripts, replace the
+   runbook in `AGENTS.md` with the trigger line and the shared-resource rules, and start the root
+   skills table with this one row. This is the largest single saving and the only part with code.
+2. **Client split and the client skills.** Add `client/AGENTS.md` and `client/CLAUDE.md`, move
+   the client sections, and trim them by the sorting test. Every client destination is created
+   here: `add-search-field`, `persisted-state`, `accessibility`, and `theme`, each with its row in
+   the root skills table and its trigger line in `client/AGENTS.md`. Add the root's pointer to
+   `client/AGENTS.md` ("read before editing or reviewing `client/`"). Revise the root `CLAUDE.md`,
+   which says all guidance is in the root `AGENTS.md` and to record new knowledge there: it should
+   say the root `AGENTS.md` is the entry point and that new guidance goes to the file that owns it
+   (the root, `client/AGENTS.md`, a skill, `CHARTS.md`, or `RESULTS.md`). Remove text that repeats
    `CHARTS.md` or `RESULTS.md`, and add code comments where a deleted explanation isn't obvious
    from the code.
-3. **Remaining skills and the root rewrite.** Add `add-search-field`, `add-server-search`, and
-   `persisted-state`, rewrite the root in the order above, move the rough edges to the backlog,
-   add the README's two missing commands, and update `docs/README.md`.
+3. **`add-server-search` and the root rewrite.** Add `add-server-search` and its table row, rewrite
+   the root in the order above, move the rough edges to the backlog, add the README's two missing
+   commands, and update `docs/README.md`.
 
 Each PR description includes an inventory: every rule in the text it removes (one row per bullet
 or sentence that states a rule), with where it went (root, client file, a skill, a code comment,
@@ -322,8 +332,10 @@ bug in the PR.
 - **Skill matching.** In fresh sessions, try prompts written the way the author would, for example
   "add a Route filter to FDA search", "start the servers for this worktree", "add an endpoint to
   search by ingredient", "save the chart style per tab", "add a close button to the price change
-  dialog", and "make the drop color darker". Confirm each loads its skill. Reword descriptions
-  until they do.
+  dialog", and "make the drop color darker". Add review prompts from a session started at the repo
+  root, for example "review this branch's new FDA filter" and "review the storage change in this
+  PR", and confirm they load `client/AGENTS.md` and the matching skill. Confirm each prompt loads
+  its skill, and reword descriptions until they do.
 - **Other agents.** In Codex, or another agent that reads `.agents/skills/`, try two of the same
   prompts and confirm it finds the skill. In an agent without skill support, confirm it follows the
   root table to the right `SKILL.md`.
@@ -331,7 +343,8 @@ bug in the PR.
   that Claude Code lists the skills.
 - **Scripts.** Run `claim-slot.sh` with no slots held, with slot 1 held by a link, with slot 1's
   client port held but no link, with a dangling link, and with all three held. Run
-  `release-slot.sh` against a slot linked to another worktree and confirm it refuses. Run
+  `release-slot.sh` against a slot linked to another worktree, and against this worktree's slot
+  while one of its servers is still listening, and confirm both refuse and leave the link. Run
   `check-servers.sh` with the servers started from the main checkout and confirm it fails.
 - **End to end.** Follow `worktree-servers` from a new worktree through a browser check and
   shutdown, and confirm the ports are free and the link is gone.
