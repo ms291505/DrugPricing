@@ -90,9 +90,10 @@ agents look in these project folders:
   named after one of them.
 - **`.claude/skills` is a tracked symlink to `../.agents/skills`**, so Claude Code finds the same
   files without a second copy that could drift. The Mac and the Pi handle symlinks; a Windows
-  checkout would need git's symlink support turned on. Whether Claude Code follows a symlinked
-  skills folder is checked first in the first implementation PR. If it doesn't, the fallback is
-  one symlink per skill folder, and then a copy kept in sync by a check in CI.
+  checkout would need git's symlink support turned on. Claude Code follows the symlinked
+  skills folder (checked 2026-11-28: a fresh session invoked `worktree-servers` through the Skill
+  tool with file reads disabled). If that ever stops working, the fallback is one symlink per
+  skill folder, and then a copy kept in sync by a check in CI.
 - **Frontmatter uses only the standard fields**, `name` and `description`. Some fields are specific
   to one agent, and a skill that uses them can behave differently elsewhere.
 - **Scripts live inside the skill's folder** and the skill names them by path from the repo root
@@ -359,6 +360,5 @@ bug in the PR.
 ## Open questions
 
 - Cursor's docs now list `.agents/skills/`, so it needs no symlink (settled 2026-11-28).
-- Copilot's current agent reads `.github/skills/`; only its Codex integration and its deprecated
-  local sessions read `.agents/skills/`. Should the repo add a `.github/skills` symlink, or leave
-  Copilot to the root table?
+- Copilot's current agent reads only `.github/skills/`. It's left to the root table for now
+  (decided 2026-11-28).
