@@ -75,16 +75,16 @@ little, and work that crosses layers should see their rules.
 ### Where skills live
 
 The skills follow the Agent Skills open standard, so one copy serves every agent that supports
-it. As reported in November 2026 (mostly by secondary sources, apart from the VS Code docs), the
+it. Per each agent's official docs (checked 2026-11-28, in the first implementation PR), the
 agents look in these project folders:
 
 | Agent | Project folders it reads |
 | --- | --- |
-| Codex | `.agents/skills/` |
-| GitHub Copilot in VS Code | `.github/skills/`, `.claude/skills/`, `.agents/skills/` |
-| Gemini CLI | `.agents/skills/` |
-| Cursor | `.cursor/skills/`; newer reports add `.agents/skills/` and `.claude/skills/` |
-| Claude Code | `.claude/skills/` |
+| Codex | `.agents/skills/`, from the working directory up to the repo root |
+| GitHub Copilot in VS Code | `.github/skills/`; `.agents/skills/` through its Codex integration, and `.claude/skills/` and `.agents/skills/` in its deprecated local sessions |
+| Gemini CLI | `.gemini/skills/` or its alias `.agents/skills/` |
+| Cursor | `.agents/skills/`, `.cursor/skills/`, and for compatibility `.claude/skills/` and `.codex/skills/` |
+| Claude Code | `.claude/skills/`, and a skill folder in it may be a symlink |
 
 - **The skills live in `.agents/skills/<name>/`.** It's the folder most agents share, and it isn't
   named after one of them.
@@ -358,6 +358,7 @@ bug in the PR.
 
 ## Open questions
 
-- Cursor's project skill folders are the least settled in the sources. If the official docs show
-  it doesn't read `.agents/skills/` or `.claude/skills/`, should the repo add a `.cursor/skills`
-  symlink too, or leave Cursor to the root table?
+- Cursor's docs now list `.agents/skills/`, so it needs no symlink (settled 2026-11-28).
+- Copilot's current agent reads `.github/skills/`; only its Codex integration and its deprecated
+  local sessions read `.agents/skills/`. Should the repo add a `.github/skills` symlink, or leave
+  Copilot to the root table?

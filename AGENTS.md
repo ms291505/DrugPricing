@@ -1,7 +1,8 @@
 # AGENTS
 
-Orientation for coding and review agents; the single source of project guidance (`CLAUDE.md`
+Orientation for coding and review agents, and the entry point for project guidance (`CLAUDE.md`
 only points here). Chart and card design rules are in [client/CHARTS.md](client/CHARTS.md).
+Procedures for one kind of change are skills, listed under [Skills](#skills).
 
 The [documentation index](docs/README.md) includes the [writing style guide](docs/README.md#writing-style). Keep implementation
 plans in `docs/plans/`, review observations in `docs/reviews/`, and draft user-facing copy in
@@ -390,66 +391,28 @@ restarts the `drugpricing` service. The client builds with the `.env.production`
 Feature branches open PRs against `dev`; `dev` is merged
 into `main` to ship. Never target `main` from a feature branch.
 
-### Running a worktree beside the main checkout
+### Worktrees
 
-The author's own servers use the default ports (client 5173, API 5250), and the API's CORS
-allows only `DevClientHost`. Each worktree under `.claude/worktrees/` takes a numbered slot
-with its own pair of ports, set in `.claude/launch.json` without changing tracked config:
+**Before starting any server from a worktree, use the `worktree-servers` skill.** These rules
+protect other sessions' servers, even when the skill isn't loaded:
 
-| Slot | Client | API |
+- Claim a slot (`.agents/skills/worktree-servers/claim-slot.sh`) before starting a server, and use
+  only that slot's `launch.json` configs. The author's own servers are on 5173 and 5250.
+- Never remove another slot's link, even a dangling one; only the author removes stale links.
+- A branch that adds a migration needs its own database; ask the author for one.
+- Stop only what this session started (`preview_stop` with the ids `preview_start` returned).
+  Never kill by port.
+- Shut your servers down as soon as the browser checks are done, then release the slot.
+
+## Skills
+
+Each skill is a folder in `.agents/skills/` with a `SKILL.md` (the Agent Skills format);
+`.claude/skills` is a symlink to it. An agent that doesn't load skills reads the file named here
+before doing or reviewing that kind of work.
+
+| Skill | File | Use before doing or reviewing |
 | --- | --- | --- |
-| `worktree1` | 5174 | 5251 |
-| `worktree2` | 5175 | 5252 |
-| `worktree3` | 5176 | 5253 |
-
-`preview_start` reads the main checkout's `launch.json` and runs each config from the main
-checkout, even after the session's working directory moves into a worktree. So a slot's
-configs set `cwd` to `.claude/slots/worktree<N>`, a gitignored symlink in the main checkout to
-the worktree that holds the slot. Without the link they fail with `ENOENT`; before these configs set
-`cwd`, they started cleanly on the main checkout's code and looked like success.
-
-1. Base the worktree on `dev` (`git worktree add -b <branch> .claude/worktrees/<name> dev`);
-   `EnterWorktree` with a `name` branches from `origin/main`.
-2. Copy the gitignored server settings without reading them, `cp -n
-   <main>/server/appsettings.Development.json server/`, and run `npm ci` in `client/`.
-3. Pick the first slot whose client and API ports are both free (`lsof -nP -iTCP:<port>
-   -sTCP:LISTEN` prints nothing) and claim it from the worktree's root: `mkdir -p
-   <main>/.claude/slots && ln -sn "$PWD" <main>/.claude/slots/worktree<N>`. Keep the `-n`:
-   without it, `ln` follows an existing link into the other worktree, leaves a stray link
-   there and succeeds, while the slot still points at the other worktree. With it, the claim
-   fails if the link exists, so try the next slot. Skip every existing link, even one whose
-   ports are free (its owner may be starting or restarting its servers) or whose worktree is
-   gone: two agents removing the same dangling link can delete each other's fresh claim, so
-   only the author removes stale links. If all three slots are held, ask the author. Then use that
-   slot's two configs only: `worktree<N>-server` and `worktree<N>-client`. The server gets its
-   `DevClientHost` (the slot's client origin) from an environment variable, which beats the
-   JSON file; the client gets its `VITE_API_URL` the same way and fails rather than moves if
-   its port is taken (`--strictPort`). If a server fails to bind because another agent took
-   the slot first, stop what you started and use the next slot. Past three worktrees, add a
-   slot to `launch.json` in the same pattern.
-4. **Check that each server runs your worktree's code** before trusting a result: `lsof -a -p
-   <pid> -d cwd`, with the pid from `lsof -nP -iTCP:<port> -sTCP:LISTEN -t`, prints
-   `.claude/worktrees/<name>/client` or `.../server`. For the client, a line only your branch
-   has also shows in the served source: `fetch("/src/<file>").then(r => r.text())` in the page.
-5. If neither server starts (no output and no port after a minute), one possible cause is a
-   macOS permission prompt for the desktop app's launcher: ask the author to check. Otherwise,
-   or meanwhile, run the same two commands in the background from the shell, from the
-   worktree's root, and read their output.
-
-Routine checks share the `drug_dev` database. The worktree API runs `Database.Migrate()` on
-start, so a branch that adds a migration needs its own database: ask the author for one and
-point the slot's server at it with a `ConnectionStrings__Default` environment variable. Each
-client port is its own origin, so its `localStorage` workspace and settings are separate from
-5173's.
-
-**Shut your servers down as soon as the browser checks are done**, not at the end of the
-session: they hold the slot's ports, a database connection and a build watcher, and the next
-worktree may need the slot. Stop only what this session started: `preview_stop` with the ids
-`preview_start` returned, or the background shell jobs you ran. Never kill by port: a
-listener on your slot may be another worktree's healthy server. Then check with `lsof` that
-the slot's ports are free. Start them again if a later change needs another look, and remove
-your slot link (`rm <main>/.claude/slots/worktree<N>`) once you're done with the slot. Never leave
-them running for the author: say they're stopped and how to start them.
+| `worktree-servers` | [.agents/skills/worktree-servers/SKILL.md](.agents/skills/worktree-servers/SKILL.md) | Starting, checking, or stopping dev servers from a worktree; changes to the slot scripts or worktree configs |
 
 ## Conventions
 
