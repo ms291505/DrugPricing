@@ -141,9 +141,11 @@ The new root file, in order:
 7. **Conventions across layers.** NADAC types in four files, duplicated minimum lengths and labeler
    code limits, the cache `SetList` and `Size` rule, the secrets rule, and the directories not to
    search.
-8. **Branching and deployment.** PRs go to `dev`, never `main`. Deploys link to the README, plus
-   the one line the README lacks: check the Pi's `.env.production` when a deploy calls the wrong
-   API.
+8. **Branching and deployment.** PRs go to `dev`, never `main`. No agent ever accesses the Pi: no
+   SSH, no commands, and no reading its files, logs, or cron output. Deploys happen only when the
+   author merges to `main`, and anything on the Pi is checked by asking the author. Deploys link to
+   the README, plus the one line the README lacks: when a deploy calls the wrong API, ask the
+   author to check the Pi's `.env.production`.
 9. **Worktrees.** One trigger line ("before starting any server from a worktree, use the
    `worktree-servers` skill"), plus the rules that protect other sessions: claim a slot before
    starting servers, a branch with a migration needs its own database, stop only what you started,
