@@ -12,8 +12,11 @@ agent can read that from the code, and the text goes stale when the code changes
 What's true today:
 
 - The root `CLAUDE.md` imports `AGENTS.md`. There are no nested `AGENTS.md` or `CLAUDE.md` files
-  and no `.claude/skills/` directory. `.claude/launch.json` is tracked, and `.claude/slots/` is
-  gitignored.
+  and no skills directory. `.claude/launch.json` is tracked, and `.claude/slots/` is gitignored.
+- Several agents read the same skill format: the Agent Skills open standard, one folder per skill
+  with a `SKILL.md` whose YAML frontmatter holds `name` and `description`. They look for it in
+  different folders. `.agents/skills/` is the one most of them share, and Claude Code reads only
+  `.claude/skills/` (see "Where skills live").
 - `client/CHARTS.md` and `client/RESULTS.md` already hold chart, card, table, and price activity
   rules. `AGENTS.md` repeats some of them (pinned snapshots, price activity).
 - The README covers setup, the development commands, and deployment. It doesn't mention
@@ -21,8 +24,10 @@ What's true today:
 - The "Known rough edges (fair game for review)" heading contradicts the line under it, which
   says not to report backlog items as new findings.
 
-This plan splits the guidance into three layers by when an agent needs it, and turns four
-procedures into skills. Behavior of the app doesn't change.
+This plan splits the guidance into three layers by when an agent needs it, turns four
+procedures into skills, and moves the accessibility and theme rules into two more. Skills are
+stored so any agent that supports the standard finds them, and any agent that doesn't can still
+open them by path. Behavior of the app doesn't change.
 
 ## Decisions
 
@@ -57,12 +62,44 @@ and about 170 for the client file.
    directory, so client rules arrive with client work and stay out of server and ETL work. Other
    agents that read `AGENTS.md` files by working directory only load it when started in `client/`,
    so the root file links to it by path and says to read it before editing the client.
-3. **Skills** in `.claude/skills/<name>/SKILL.md`. Claude Code loads a skill when its description
-   matches the task. The root table names every skill's `SKILL.md` path, so an agent that doesn't
-   load skills, or misses a match, can still open it.
+3. **Skills** in `.agents/skills/<name>/SKILL.md`. An agent that supports skills loads one when its
+   description matches the task. The root table names every skill's `SKILL.md` path, so an agent
+   that doesn't load skills, or misses a match, can still open it.
 
 The server and ETL get no nested files. They're small enough that splitting them would save
 little, and work that crosses layers should see their rules.
+
+### Where skills live
+
+The skills follow the Agent Skills open standard, so one copy serves every agent that supports
+it. As reported in November 2026 (mostly by secondary sources, apart from the VS Code docs), the
+agents look in these project folders:
+
+| Agent | Project folders it reads |
+| --- | --- |
+| Codex | `.agents/skills/` |
+| GitHub Copilot in VS Code | `.github/skills/`, `.claude/skills/`, `.agents/skills/` |
+| Gemini CLI | `.agents/skills/` |
+| Cursor | `.cursor/skills/`; newer reports add `.agents/skills/` and `.claude/skills/` |
+| Claude Code | `.claude/skills/` |
+
+- **The skills live in `.agents/skills/<name>/`.** It's the folder most agents share, and it isn't
+  named after one of them.
+- **`.claude/skills` is a tracked symlink to `../.agents/skills`**, so Claude Code finds the same
+  files without a second copy that could drift. The Mac and the Pi handle symlinks; a Windows
+  checkout would need git's symlink support turned on. Whether Claude Code follows a symlinked
+  skills folder is checked first in the first implementation PR. If it doesn't, the fallback is
+  one symlink per skill folder, and then a copy kept in sync by a check in CI.
+- **Frontmatter uses only the standard fields**, `name` and `description`. Some fields are specific
+  to one agent, and a skill that uses them can behave differently elsewhere.
+- **Scripts live inside the skill's folder** and the skill names them by path from the repo root
+  (`.agents/skills/worktree-servers/claim-slot.sh`), which works the same for every agent.
+- **The root table is the fallback.** A skill is a Markdown file, so an agent that doesn't support
+  skills follows the root `AGENTS.md` table to the file it should read. That table, more than any
+  folder, is what keeps the skills from depending on one agent.
+
+Before the first implementation PR, the paths above are checked against each agent's official
+docs, and the table is corrected if they've changed.
 
 ### Wording changes
 
@@ -111,7 +148,9 @@ The new root file, in order:
    `worktree-servers` skill"), plus the rules that protect other sessions: claim a slot before
    starting servers, a branch with a migration needs its own database, stop only what you started,
    never kill by port, and shut servers down when the browser checks are done.
-10. **Skills.** A table with each skill's name, path, and when to use it.
+10. **Skills.** A table with each skill's name, its `.agents/skills/<name>/SKILL.md` path, and when
+    to use it, introduced by one line: an agent that doesn't load skills reads the file named in
+    the table before doing that kind of work.
 11. **Reviews.** The review rule from "Wording changes" and a link to the backlog.
 
 ## `client/AGENTS.md`
@@ -138,9 +177,17 @@ It keeps the client rules an agent breaks without reading the code, and deletes 
   mechanics move to the `add-search-field` skill.
 - **Charts.** Never two pricing units on one axis or in one figure, the axis exaggeration limit,
   and pinned items are snapshots. Each links to `CHARTS.md` instead of repeating it.
-- **UI conventions.** Kept nearly whole, since every component edit needs them: JSX parentheses,
-  same behavior on every screen, WCAG 2.2 AA with the two touch rules and target sizes, the theme
-  rules, the global modal, Help topic IDs, and where new preferences go.
+- **UI conventions.** JSX parentheses, same behavior on every screen, the global modal, Help topic
+  IDs, and where new preferences go.
+- **Accessibility and theme, as invariants with triggers.** Most component edits touch one or both,
+  and a skill can be missed, so each keeps its one-line rule here with a pointer to its skill: "UI
+  meets WCAG 2.2 Level AA; before adding or changing a control, focus handling, a status message,
+  or a touch target, use the `accessibility` skill" and "every color is written only in
+  `src/theme.ts`, and components use palette roles; before adding a color, a role, or a chart
+  series color, or retheming, use the `theme` skill". The two touch rules ESLint can't check (no
+  focusing a text field from code unless `fromKeyboard(event)`, and the 44px targets on narrow
+  layouts) stay here too, because they're easy to break in a small edit that no one would think of
+  as accessibility work.
 - **Persistence.** The keys, field-by-field validation, the read-only rule for several windows, and
   "anything that resets state when data loads undoes a restore". The steps for adding or changing
   a saved field move to the `persisted-state` skill.
@@ -206,25 +253,57 @@ validation, `pruneStoredState`, which storage each kind of state uses and why, b
 nothing, the read-only behavior with several windows, and restoring without a reset on data load.
 It ends with the `persist.test.ts` cases to add, including its per-test re-import.
 
+### `accessibility`
+
+For adding or changing any control, dialog, menu, status message, focus behavior, or layout that
+changes on narrow screens. It holds the current UI conventions' accessibility rules in full and
+turns them into a checklist: start from semantic HTML and MUI's keyboard and focus behavior, give
+every control an accessible name and visible focus, keep a logical navigation order, announce
+status through an always-mounted `role="status"` line without moving focus, and add custom focus
+handling only for a specific usability problem, with a comment saying why. Touch rules: no
+focusing a text field from code unless `fromKeyboard(event)` or the user asked to type, no
+`event.currentTarget.focus()` in click handlers, hover styles inside `@media (hover: hover)`, open
+and selected states with their own look, and targets of at least 24px, 44px on narrow layouts. It
+points to the helpers in `Components/ui/focus.ts`. Its checks are the keyboard pass (can you tell
+where you are and continue), a screen reader pass where the change announces something, and the
+iOS Simulator for taps, sticky hover, and the on-screen keyboard, with a note that the Simulator
+has no VoiceOver.
+
+### `theme`
+
+For adding a color or palette role, choosing chart series colors, or retheming. It covers
+`src/theme.ts` as the only place a color is written: each color named once in `COLORS`, mapped to
+MUI roles, and the two custom roles, `palette.chart` (series, `rise`, `drop`) and
+`palette.inverse`. It covers reading roles in components (`sx` strings, `useTheme`, never
+importing `theme`), the two themes and the `colorMode` setting, pinned charts redrawing stored
+series colors through `themedSeriesColor`, corners from `BORDER_RADIUS`, and the retheming steps at
+the top of `theme.ts`. Its checks are `npm run lint` (which rejects colors outside `theme.ts`),
+`npm test`, contrast for new text and series colors in both themes, and a look at a pinned chart
+in each theme.
+
 ### Not now
 
-Help topics, retheming, and ETL changes are small enough to stay as rules in their guides. A skill
-for one of them is worth adding if that work comes up often. `docs/future-work.md` gets one line
-listing them.
+Help topics and ETL changes are small enough to stay as rules in their guides. A skill for either
+is worth adding if that work comes up often. `docs/future-work.md` gets one line listing them.
 
 ## Implementation
 
-Three PRs against `dev`, in this order, so each one can be checked alone.
+Three PRs against the integration branch in use (`coordinated-work` today), in this order, so
+each one can be checked alone.
 
-1. **`worktree-servers`.** Add the skill and its three scripts, and replace the runbook in
-   `AGENTS.md` with the trigger line and the shared-resource rules. This is the largest single
-   saving and the only part with code.
-2. **Client split.** Add `client/AGENTS.md` and `client/CLAUDE.md`, move the client sections, and
-   trim them by the sorting test. Remove text that repeats `CHARTS.md` or `RESULTS.md`, and add
-   code comments where a deleted explanation isn't obvious from the code.
-3. **Remaining skills and the root rewrite.** Add the other three skills, rewrite the root in the
-   order above, move the rough edges to the backlog, add the README's two missing commands, and
-   update `docs/README.md`.
+1. **Skills folder and `worktree-servers`.** Check the agents' skill paths against their official
+   docs. Add `.agents/skills/` and the `.claude/skills` symlink, and confirm Claude Code loads a
+   skill through it before going further. Then add the skill and its three scripts, and replace
+   the runbook in `AGENTS.md` with the trigger line and the shared-resource rules. This is the
+   largest single saving and the only part with code.
+2. **Client split, `accessibility`, and `theme`.** Add `client/AGENTS.md` and `client/CLAUDE.md`,
+   move the client sections, and trim them by the sorting test. Move the accessibility and theme
+   rules into their skills and leave the invariant lines and triggers. Remove text that repeats
+   `CHARTS.md` or `RESULTS.md`, and add code comments where a deleted explanation isn't obvious
+   from the code.
+3. **Remaining skills and the root rewrite.** Add `add-search-field`, `add-server-search`, and
+   `persisted-state`, rewrite the root in the order above, move the rough edges to the backlog,
+   add the README's two missing commands, and update `docs/README.md`.
 
 Each PR description includes an inventory: every rule in the text it removes (one row per bullet
 or sentence that states a rule), with where it went (root, client file, a skill, a code comment,
@@ -240,8 +319,14 @@ bug in the PR.
   and confirm it isn't.
 - **Skill matching.** In fresh sessions, try prompts written the way the author would, for example
   "add a Route filter to FDA search", "start the servers for this worktree", "add an endpoint to
-  search by ingredient", and "save the chart style per tab". Confirm each loads its skill. Reword
-  descriptions until they do.
+  search by ingredient", "save the chart style per tab", "add a close button to the price change
+  dialog", and "make the drop color darker". Confirm each loads its skill. Reword descriptions
+  until they do.
+- **Other agents.** In Codex, or another agent that reads `.agents/skills/`, try two of the same
+  prompts and confirm it finds the skill. In an agent without skill support, confirm it follows the
+  root table to the right `SKILL.md`.
+- **Symlink.** On a fresh clone, confirm `.claude/skills` is a symlink and not a copied folder, and
+  that Claude Code lists the skills.
 - **Scripts.** Run `claim-slot.sh` with no slots held, with slot 1 held by a link, with slot 1's
   client port held but no link, with a dangling link, and with all three held. Run
   `release-slot.sh` against a slot linked to another worktree and confirm it refuses. Run
@@ -251,9 +336,6 @@ bug in the PR.
 
 ## Open questions
 
-- Which other agents work in this repo, and do they load skills from `.claude/skills/`? The root
-  table names every path either way, but if another agent loads skills from its own folder, a link
-  or a copy there may be worth it.
-- Should `client/AGENTS.md` keep the UI conventions whole, or should accessibility and theming go
-  to a `ui-change` skill? This plan keeps them in the client file, because nearly every component
-  edit needs them.
+- Cursor's project skill folders are the least settled in the sources. If the official docs show
+  it doesn't read `.agents/skills/` or `.claude/skills/`, should the repo add a `.cursor/skills`
+  symlink too, or leave Cursor to the root table?
