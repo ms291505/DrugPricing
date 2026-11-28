@@ -20,7 +20,10 @@ What's true today:
 - `client/CHARTS.md` and `client/RESULTS.md` already hold chart, card, table, and price activity
   rules. `AGENTS.md` repeats some of them (pinned snapshots, price activity).
 - The README covers setup, the development commands, and deployment. It doesn't mention
-  `docker compose up -d`, `npm run dev:phone`, or the Pi's `.env.production` path.
+  `docker compose up -d`, `npm run dev:phone`, or which production settings live on the Pi outside
+  the repo.
+- `AGENTS.md` mentions the Pi's configuration only for one symptom: check the client's
+  `.env.production` "when a deploy calls the wrong API".
 - The "Known rough edges (fair game for review)" heading contradicts the line under it, which
   says not to report backlog items as new findings.
 
@@ -143,9 +146,13 @@ The new root file, in order:
    search.
 8. **Branching and deployment.** PRs go to `dev`, never `main`. No agent ever accesses the Pi: no
    SSH, no commands, and no reading its files, logs, or cron output. Deploys happen only when the
-   author merges to `main`, and anything on the Pi is checked by asking the author. Deploys link to
-   the README, plus the one line the README lacks: when a deploy calls the wrong API, ask the
-   author to check the Pi's `.env.production`.
+   author merges to `main`, and anything on the Pi is checked by asking the author. When
+   diagnosing a problem that production could cause, say so, and ask the author to check the
+   specific setting or service. To make that possible, the section lists what lives on the Pi
+   outside the repo, which the README doesn't: the client's `.env.production` (copied in at build
+   time from `/home/ghrunner/config/drugpricing-client/`), the server's kept `appsettings.json`
+   and `PG*` variables, the `drugpricing` service, and the ETL's cron job and its log. Deploys link
+   to the README.
 9. **Worktrees.** One trigger line ("before starting any server from a worktree, use the
    `worktree-servers` skill"), plus the rules that protect other sessions: claim a slot before
    starting servers, a branch with a migration needs its own database, stop only what you started,
