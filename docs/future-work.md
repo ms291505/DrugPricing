@@ -13,10 +13,13 @@ misspellings ("eliqus" → ELIQUIS) under "Did you mean". Picking one fills the 
 still runs the search, and suggestions follow the page's OTC box and NADAC's dates. Matching
 runs in the browser, as the Labeler field's does (revised 2026-11-29): the server sends the
 priced NADAC descriptions and FDA brand and generic names once per session, and the Labeler
-matcher, moved to a shared module, matches them, so nothing typed leaves the browser. Dosage
-form and route fields are out of scope.
+matcher, moved to a shared module, matches them, so nothing typed leaves the browser. On a
+phone, these fields and Labeler open a full-screen picker instead of a dropdown, which never
+searches (decided 2026-11-29). Dosage form and route fields are out of scope.
 
-Size: medium. Two PRs (shared matcher + server lists, then the client field).
+Size: medium to large. Four PRs: no contacts AutoFill in Safari (it fixes the shipped Labeler
+field, so it can ship first), the shared matcher and server lists, the phone picker for Labeler,
+then the new fields.
 
 Left out of the plan, to revisit once it ships:
 
@@ -85,6 +88,8 @@ response, and its price change list (about 4,000,000 characters) is far over
     side for the same examples.
   - When app-init fails or hasn't loaded yet, the client skips its own checks and sends the
     search. For a blocked term, `QueryErrorToast` shows the server’s generic 400 message.
+- The autocomplete plan ignores unit and strength words in FDA suggestion terms
+  (`library/drugNames.ts`). Whichever of the two lands second uses the other's word list.
 - Check the default searches (the list in `Services/CacheWarmingService.cs`), the Help search examples and
   `reporting/TEST_DRUGS.md` against the rule.
 

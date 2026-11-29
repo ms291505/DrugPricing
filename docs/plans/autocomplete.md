@@ -22,6 +22,14 @@ Decided with the author:
   sends each page's name list once, and nothing typed leaves the browser.
 - **Only priced names are suggested.** Typed text still searches every listing, including
   FDA's "Results without prices".
+- **On a phone, suggestions open in a full-screen picker, not a dropdown** (decided 2026-11-29),
+  for the three new fields and the shipped Labeler field. Safari's keyboard takes about half the
+  screen, so the dropdown flips above the field for a long list and stays below it for a short
+  one. The picker never searches: Done (or the keyboard's done key) fills the field and closes,
+  and the user taps Search on the panel. This is the phone-only interaction client/AGENTS.md
+  asks a plan to give a reason for.
+- **Safari's contacts AutoFill is turned off on every term field** (found 2026-11-29 on an
+  iPhone, in the shipped Labeler field). It ships first, on its own.
 
 ### Revised 2026-11-29: matching moves to the browser
 
@@ -62,7 +70,7 @@ suggest independently of each other's draft.
 | FDA brand and generic names, priced | 3,471 + 2,073 | 361 KB | 54 KB |
 | FDA brand names, all active (left out) | 37,183 | 3.6 MB | 575 KB |
 | FDA generic names, all active (left out) | 15,834 | 2.0 MB | 413 KB |
-| Labeler list (shipping today, for comparison) | 5,128 groups | 726 KB | 100 KB |
+| Labeler list (shipping today, for comparison) | 5,128 groups | 728 KB | 100 KB |
 
 **Growth.** Dev's NADAC data runs from 2022-01 to 2026-11. New descriptions per year: 391
 (2023), 1,314 (2024, a one-off jump), 425 (2025), 273 (2026 to November). Names priced in any one
@@ -110,7 +118,11 @@ names query takes 0.13 s. The Pi 4 is slower, so both are warmed at startup.
   phosphate"). Casing varies (19,557 spellings of 15,834 lower-case names).
 - NADAC's server applies the dates, so a suggested name with no price in them returns an empty
   table that `hiddenResultsHint` can't explain (about one NADAC name in seven under the default
-  12 months). NADAC suggestions therefore follow the search's start date. FDA loads matching
+  12 months). NADAC suggestions therefore follow both ends of the search dates: a name is offered
+  when its last as-of date is on or after the start and its first is on or before the end. The
+  end matters for a custom window that ends in the past, which would otherwise suggest names
+  first priced after it. A name priced before and after the window but not inside it still
+  passes; that is rare enough to accept. FDA loads matching
   directory entries even when they have no price in the selected dates, and its hidden-results
   message explains an empty default view, so FDA suggestions use whether the listing has ever
   had a price.
@@ -156,11 +168,13 @@ a term, a row count or a limit.
   `DrugPackages` (what the search matches):
   - `Name`: a display form (`MIN("NdcDescription")`).
   - `NdcCount`: the name's NDCs, for ranking.
-  - `LastAsOfDate`: the latest as-of date of any of its NDCs' prices.
-  - `LastRxAsOfDate`: the same over non-OTC rows; null when it has none.
-  - The per-NDC dates come from one hash aggregate over `NadacPrices`
-    (`GROUP BY "Ndc"`, `max("AsOfDate")`, `max("AsOfDate") FILTER (WHERE NOT "IsOtc")`), joined
-    to `DrugPackages` on `"Ndc"`. Not `DISTINCT ON` (see Query cost).
+  - `FirstAsOfDate` and `LastAsOfDate`: the earliest and latest as-of dates of any of its NDCs'
+    prices.
+  - `FirstRxAsOfDate` and `LastRxAsOfDate`: the same over non-OTC rows; null when it has none.
+  - The per-NDC dates come from one hash aggregate over `NadacPrices` (`GROUP BY "Ndc"`,
+    `min` and `max("AsOfDate")`, and both again `FILTER (WHERE NOT "IsOtc")`), joined to
+    `DrugPackages` on `"Ndc"`. Not `DISTINCT ON` (see Query cost). The 0.6 s timing was taken
+    with `max` alone; time it again with the four aggregates.
   - `NadacRepository.ListNamesAsync`, raw SQL through `SqlQuery` like the labeler rows, cached
     under a new `CacheKeys.NadacNames` with `_cache.SetList` for `CacheDuration.Reference`.
 - **`GET fda-products/names`** → `{ data: FdaName[] }`, one row per field and lower-cased,
@@ -196,13 +210,18 @@ a term, a row count or a limit.
   - Words with a digit match only exactly, never by edit or prefix, so "10" never becomes "20".
   - For the FDA fields, typed words with a digit and unit words (`mg`, `mcg`, `ml`, `g`, `%`,
     `unit`, `units`) are ignored when the term has other words, so "metformin hcl 500" can
-    suggest a metformin name. NADAC keeps them, since its descriptions hold strengths.
+    suggest a metformin name. NADAC keeps them, since its descriptions hold strengths. The
+    future-work item "Block searches for generic terms" plans a unit and strength word list of
+    its own; whichever lands second uses the other's list.
   - Ranking inside a tier: cost, then weight (NADAC `ndcCount`, FDA `productCount`), then
     shorter, then alphabetical. Check it against the dev lists (the bench below) so long mixes
     don't outrank common names.
-  - `offeredNadacName(name, { includeOtc, since })`: with `includeOtc`, `lastAsOfDate >= since`;
-    without it, `lastRxAsOfDate >= since`; with no `since` (an open start), any date, or a
-    non-null `lastRxAsOfDate` without `includeOtc`.
+  - `offeredNadacName(name, { includeOtc, dates })`, where `dates` is the search's
+    `DateWindow`: with `includeOtc` it reads `firstAsOfDate` and `lastAsOfDate`, without it the
+    Rx pair (and a name with no Rx dates is never offered). Offered when the last date is on or
+    after `dates.start` and the first is on or before `dates.end`; an open end skips its check.
+    The API's date strings become `Date`s in `src/api/types.ts`, compared by `getTime()` against
+    the window's numbers.
   - `offeredFdaName(name, { includeOtc })`: every name with `includeOtc`, else `hasRx`. "Results
     without prices" doesn't change suggestions, since only priced names are listed.
   - `MIN_SUGGEST_LENGTH = 3` (normalized), `MAX_SUGGESTIONS = 10`. Client only: the server has
@@ -212,30 +231,87 @@ a term, a row count or a limit.
   `staleTime` and `gcTime` `Infinity`, the indexes built once in `useMemo` (FDA: one per field).
   Speed is under 10 ms a keystroke for the priced lists on a Mac, so no Web Worker or debounce.
 - **`Components/SearchPanel/SuggestField.tsx`** (beside `LabelerField`): MUI `Autocomplete`
-  with `freeSolo` and controlled `inputValue`/`onInputChange`, so the page's draft string stays
-  the source of truth and restored tabs and validation are unchanged. `onChange` writes a
-  picked option's value to the draft too. `filterOptions={(x) => x}`, `groupBy` "Matches"
-  (tiers 1–3) and "Did you mean" (tier 4), as `LabelerField` labels them. `autoHighlight={false}`
-  so Enter submits what was typed unless the user arrowed onto a suggestion (unlike
-  `LabelerField`, where a pick is required). It fetches its list on first focus (`used`, as
-  `LabelerField` does) and opens only after the user types, never for a restored value. While
-  the list loads, it shows the typed text without suggestions; if the list fails, it stays a
-  plain text field, with no toast. Options wrap rather than overflow. It renders the same
-  `TextField` the panel uses today, so both layouts' sizes carry over. Follow the accessibility
-  skill: MUI supplies the combobox ARIA, and a load failure needs no announcement since typing
-  still works.
+  with `freeSolo`, so the page's draft string stays the source of truth and restored tabs and
+  validation are unchanged.
+  - **Controlled on both sides.** `inputValue`/`onInputChange` write the draft, and
+    `value={null}` always. Left uncontrolled, MUI keeps the last pick after Clear search or a
+    handoff, and when that kept value changes it rewrites the text to the option's label
+    (reason `"reset"`). `onChange` writes a picked option's value to the draft. It also receives
+    a plain string when Enter commits typed text (`"createOption"`), so it handles both.
+  - `filterOptions={(x) => x}`, `groupBy` "Matches" (tiers 1–3) and "Did you mean" (tier 4), as
+    `LabelerField` labels them. Options wrap rather than overflow.
+  - **Enter.** `autoHighlight={false}`, so Enter submits what was typed unless the user arrowed
+    onto a suggestion (unlike `LabelerField`, where a pick is required). MUI also highlights an
+    option when the mouse rests on it, and Enter then picks that option instead of submitting.
+    So the field records the last highlight's reason (`onHighlightChange`), and an Enter while
+    the highlight came from the mouse sets `event.defaultMuiPrevented = true` in `onKeyDown`.
+    That skips MUI's handling, and the form submits the typed text.
+  - **Opens only when the user types** (`onInputChange` reason `"input"`). Every draft written by
+    code leaves it closed: a restored tab, the FDA→NADAC handoff (`applyHandoff` in
+    `NadacSearchPanel`), Clear search, and a `"reset"` from MUI.
+  - It fetches its list on first focus (`used`, as `LabelerField` does). While the list loads,
+    it shows the typed text without suggestions; if the list fails, it stays a plain text field,
+    with no toast.
+  - **It takes over the plain field's jobs.** It renders the same `TextField` the panel uses
+    today, so both layouts' sizes carry over, and it forwards what `SearchPanel` gives the first
+    term: `inputRef` (`firstTermRef`, which Clear search focuses from the keyboard) and
+    `data-first-term` (which `TabCreator` and `PinnedItemCard` focus). Description and Brand
+    name are both first terms. It also forwards `error` and `helperText`.
+  - Follow the accessibility skill: MUI supplies the combobox ARIA, and a load failure needs no
+    announcement since typing still works.
+- **The phone picker** (`Components/SearchPanel/TermPicker.tsx`, shared by `SuggestField` and
+  `LabelerField`), below `sm` by window width, as the global modal goes full screen. Not by the
+  panel's width tier: a narrow workspace pane on a desktop has no on-screen keyboard and keeps
+  the dropdown.
+  - **On the panel**, the field is a button that looks like the field (its label, its value or
+    Labeler's chips) with `aria-haspopup="dialog"`, so tapping it doesn't open the keyboard
+    behind the dialog. It carries `data-first-term` and the first term's ref on a phone.
+  - **The dialog** is full screen: the field's label as its title, a text box at the top, the
+    matches filling the space down to the keyboard, and Cancel and Done. The same matcher and
+    groups as the dropdown, and the same notes (Labeler's "Can't find a company?").
+  - **The dialog edits a copy.** Done writes it to the panel's draft and closes; Cancel, Esc and
+    browser Back close without writing, so the field is as it was when the dialog opened.
+  - **It never searches.** The text box has `enterKeyHint="done"`, so the keyboard's key says
+    "done", not "Go". MUI renders the dialog outside the panel's `<form>`, so the key can't
+    submit it; keep it out of the form. After closing, the user taps Search, which lights up
+    when the terms changed.
+  - **Suggestion fields:** tapping a suggestion fills the field and closes. The done key keeps
+    the typed text and closes, like Done.
+  - **Labeler:** a pick adds a chip, shown at the top of the dialog, and clears the text, and the
+    dialog stays open for another pick. The done key picks the top match when there is one and
+    does nothing when there isn't, as Enter does in the dropdown. Done closes, discarding
+    unpicked text as `clearOnBlur` does today. The code limit and its message work as in the
+    dropdown.
+  - **The keyboard must open with the dialog.** iOS opens it only when the input is focused
+    within the tap. Render the dialog with no transition and focus the text box as it mounts
+    (React flushes a click's state update before the event ends). If the keyboard still stays
+    closed on a real iPhone, focus a hidden input inside the tap, then move focus to the text
+    box. Check this first, before building the rest.
+  - **Closing returns focus** to the button on the panel, which doesn't open the keyboard.
+  - Follow the accessibility skill: a labeled dialog, 44px targets, and the status line for
+    matches and notes as `LabelerField` has. On a phone, check that the list's end stays above
+    the keyboard (size the dialog with `100dvh`), and that scrolling the list doesn't take focus
+    from the text box, which would close the keyboard.
+- **No contacts AutoFill** (`SearchPanel`, its own PR first). Safari ignores `autocomplete="off"`
+  (which MUI already sets on the Labeler input) and offers contacts on the term fields: it reads
+  "Brand name" and "Generic name" as a contact form, and Labeler probably as a company field.
+  Put `search` in every term input's `name` and `id` (`search-labelers`,
+  `search-proprietary-name`…), which Safari's AutoFill skips. This is the usual workaround, not
+  yet confirmed on this app: check it on a real iPhone (the Simulator offers contacts only when a
+  My Card contact is set). The picker's text box gets the same. Nothing in the client selects a
+  field by its id or name (2026-11-29), so the rename changes only the attributes.
 
 Panels:
 
 - `SearchPanel` owns the term fields, which the pages pass as data (`TermField`). Give the
-  `"text"` kind an optional `suggest`: `{ source: "nadac", includeOtc, since }` or
+  `"text"` kind an optional `suggest`: `{ source: "nadac", includeOtc, dates }` or
   `{ source: "brand" | "generic", includeOtc }`. `SearchPanel` renders a `SuggestField` for a
   term that has one, in both layouts. The pages don't render fields or fetch the lists.
 - `Components/NadacSearch/NadacSearchPanel.tsx`: Description gets
-  `{ source: "nadac", includeOtc: criteria.includeOtc, since }`, where `since` is the start of
-  `resolveSearchDates(criteria.dates, lastAsOfDate)` (the dates the search would load; app-init's
-  last as-of date, as `DatesField` uses). Changing Dates or OTC changes what is suggested at once,
-  with no fetch. The NDC field stays plain.
+  `{ source: "nadac", includeOtc: criteria.includeOtc, dates }`, where `dates` is
+  `resolveSearchDates(criteria.dates, lastAsOfDate)` (the dates the search would load, with
+  `useLastAsOfDate().forDisplay`, as `DatesField` uses). Changing Dates or OTC changes what is
+  suggested at once, with no fetch. The NDC field stays plain.
 - `Components/FdaSearch/FdaSearchPanel.tsx`: Brand name (`brand`) and Generic name (`generic`),
   each with `includeOtc` from `criteria.includeOtc`. Each field suggests on its own; the other
   field's draft doesn't narrow it.
@@ -248,8 +324,15 @@ Panels:
   names are matched in the browser" to the drug-name fields (`library/drugNames.ts`, the names
   endpoints).
 - Update the published [Searching article](../../client/src/content/help/searching.md) with the
-  suggestion and spelling-correction behavior, and that NADAC lists a brand drug by its brand
-  name, so a generic name may suggest nothing on the NADAC page.
+  suggestion and spelling-correction behavior, that NADAC lists a brand drug by its brand
+  name, so a generic name may suggest nothing on the NADAC page, and that on a phone the
+  suggestions open full screen and Done fills the field without searching.
+- Update the [keyboard article](../../client/src/content/help/keyboard-and-screen-readers.md):
+  in the suggestion fields, the arrow keys move through suggestions, Enter picks the highlighted
+  one without searching, and Enter with none highlighted searches what was typed. In Labeler,
+  Enter picks the top match.
+- client/AGENTS.md, Search behavior: the phone picker and its reason (the keyboard covers half
+  the screen), since it is a phone-only interaction.
 - [Future work](../future-work.md): replace the autocomplete entry when it ships. Keep the short
   names question and the historical NADAC descriptions cleanup, and point the latter at the
   names list instead of a view.
@@ -258,11 +341,15 @@ Panels:
 
 Feature branch off `dev`, PRs into `dev`:
 
-1. The shared matcher refactor (`nameMatch.ts`, labelers behavior unchanged) and the two server
+1. No contacts AutoFill: the `search` names and ids in `SearchPanel`, checked on a real iPhone.
+   Small, and it fixes the shipped Labeler field, so it can ship before the rest.
+2. The shared matcher refactor (`nameMatch.ts`, labelers behavior unchanged) and the two server
    lists.
-2. `drugNames.ts`, the hooks, `SuggestField`, both panels, and the docs.
+3. The phone picker (`TermPicker`) for `LabelerField`, so it's proven on shipped code before
+   three more fields use it. Start with the keyboard-opens-with-the-dialog check.
+4. `drugNames.ts`, the hooks, `SuggestField` (dropdown and picker), both panels, and the docs.
 
-One PR is fine if it stays reviewable.
+PRs 2 and 3 are independent; 4 needs both.
 
 ## Verification
 
@@ -278,16 +365,27 @@ One PR is fine if it stays reviewable.
 - Client: `npm test` (`labelers.test.ts` unchanged and passing; `drugNames.test.ts` covering
   "eliqus" → ELIQUIS on NADAC, "ozempik" → Ozempic on brand, "semaglutid" → semaglutide on
   generic, "acetaminophen and codiene", "metformin hcl 500" on generic suggesting a metformin
-  name, "10 mg" not matching a 20 MG description, and both `offered…` filters with and without
-  `since`), `npm run lint`, `npm run build`.
+  name, "10 mg" not matching a 20 MG description, and both `offered…` filters, NADAC's with an
+  open window, an open start, and a custom window that ends before a name's first date),
+  `npm run lint`, `npm run build`.
 - Bench: time the matcher on the dev lists (each field's worst keystroke under 10 ms on a Mac)
   and once in Chrome with 4× CPU throttling.
-- Browser, on the dev workspace (desktop and about 390px wide): type "eliqus" on a NADAC tab and
-  see "Did you mean"; arrow + Enter fills the field without searching; Enter with no highlight
-  submits the typed text; NADAC Dates and OTC change what's suggested; FDA Brand and Generic
-  suggest, and the OTC box changes what's suggested. In the network panel, one names request per
-  page per session and none per keystroke; reload a restored FDA tab and confirm no names
-  request goes out until a field is focused. Check the compact layout in a workspace tab too.
+- Browser, on the dev workspace at desktop width: type "eliqus" on a NADAC tab and see "Did you
+  mean"; arrow + Enter fills the field without searching; Enter with no highlight submits the
+  typed text, including with the mouse resting on a suggestion; NADAC Dates (a custom window
+  ending in 2022 too) and OTC change what's suggested; FDA Brand and Generic suggest, and the
+  OTC box changes what's suggested. Clear search and an FDA→NADAC handoff leave the list closed,
+  and Clear search from the keyboard focuses Description. In the network panel, one names request
+  per page per session and none per keystroke; reload a restored FDA tab and confirm no names
+  request goes out until a field is focused. Check the compact layout in a narrow workspace pane
+  too: it keeps the dropdown.
+- Phone, first in Safari in the iOS Simulator, then on a real iPhone (`npm run dev:phone`,
+  [phone testing](../phone-testing.md)), for Labeler, Description, Brand and Generic: tapping
+  the field opens the picker with the keyboard up; the list stays above the keyboard, short or
+  long; scrolling it keeps the keyboard; the keyboard's key says "done" and never searches; Cancel
+  and Back leave the field as it was; Done fills it and Search lights up; Labeler takes several
+  picks before Done. On the real iPhone, no contacts AutoFill on any term field, on the panel or
+  in the picker.
 - Production (the owner's checks after deploy; agents never access the Pi): time the first
   request to each names endpoint after the service restarts and an hour later, and check
   `journalctl -u drugpricing` for warming errors.
