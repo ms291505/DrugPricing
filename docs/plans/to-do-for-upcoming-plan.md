@@ -14,7 +14,7 @@ plan should schedule those conversations rather than guess the answers.
 
 The plan can still ship in several PRs. This split came out of the walkthrough:
 
-- **Polish PR:** items 1, 2, 3, 6, and 7. These are copy and layout changes with nothing
+- **Polish PR:** items 1, 2, 6, 7, and 8. These are copy and layout changes with nothing
   left to decide, so one reviewer can check them all in one browser pass.
 - **Items 4 and 9:** each has one small open question (below). If Mike answers them while the
   plan is written, fold them into the polish PR; otherwise give each its own PR.
@@ -26,19 +26,16 @@ The plan can still ship in several PRs. This split came out of the walkthrough:
 - **10 before 11.** Item 10 decides which surfaces get the Paper color, and item 11 sets the
   dialogs' surface, so doing 11 first risks restyling the dialogs twice.
 - **1 and 2 change the same sentence** (the Welcome tagline), so keep them in one PR.
-- **6 and 7 change the same part of the chart cards** (the header and the bar caption under it,
-  in `ExplorerGridItem` and `BarViz`), so keep them in one PR to avoid conflicts. Item 8, removing
-  card collapsing, was handed to another agent on its own on 2026-11-29, so the numbers skip 8.
-  It removes the chevron beside the card title in `ExplorerGridItem`, so if it hasn't merged
-  when 6 and 7 start, expect conflicts in the card header.
+- **6, 7, and 8 change the same part of the chart cards** (the header, the bar caption under it,
+  and the chevron beside the title, in `ExplorerGridItem` and `BarViz`), so keep them in one PR
+  to avoid conflicts.
 - Items 4, 5, and 9 are independent.
-- **3 overlaps the [autocomplete plan](autocomplete.md).** Its PR 3 adds a full-screen phone
-  picker (`TermPicker`) to `LabelerField` that shows the same notes as the dropdown, "Can't
-  find a company?" included. Whichever lands second applies item 3's rule to both the dropdown
-  and the picker.
-- **11 touches the autocomplete plan's picker too:** `TermPicker` is a new `Dialog`, so a shared
-  dialog style reaches it, and it goes full screen "as the global modal goes full screen", so
-  changing `GlobalModal`'s full-screen rule changes the picker's reference.
+- **11 touches the phone picker.** `TermPicker` (`Components/SearchPanel/TermPicker.tsx`, merged
+  into the `autocomplete` branch in PR #96, not yet in `dev`) is a `Dialog` too, so a shared
+  dialog style reaches it. Start item 11 from a branch that has the picker.
+
+Item 3 ("Can't find a company?" in the Labeler dropdown) was handed to another agent on its own
+on 2026-11-29, so the numbers skip 3.
 
 There are no users yet, so no item needs to preserve saved data from older versions.
 
@@ -53,19 +50,6 @@ There are no users yet, so no item needs to preserve saved data from older versi
 - **2. Welcome hero: shorten the tagline's ending.** Change "…and see when the benchmark changed
    and by how much." to "…and see notable price changes." The full line becomes "Look up a
    drug's NADAC, compare products and packages, and see notable price changes."
-- **3. FDA search panel: "Can't find a company?" shouldn't take its own row.** The link sits by
-   itself under the Labeler field, which adds height to the panel and pushes the Include
-   checkboxes (Sample packages, Results without prices) further down. Move it into the Labeler
-   field's dropdown (`LabelerField.tsx`), where it shows whenever the dropdown lists matching
-   labelers. It doesn't show with the no-matches message, which already explains that products
-   are listed under the company that registered the NDC and ends with a Learn more link to the
-   same Help section (`COMPANY_HELP_SECTION`), or with the "Type at least 2 letters" and
-   "Labelers couldn't load" messages. Two details for the plan to settle: how it sits beside
-   the "Not the company you meant?" hint that shows when matches don't start a word, and how a
-   keyboard user reaches a link inside the popup, since focus stays in the field and the arrow
-   keys move through the options (the existing Learn more link has the same question). On a
-   phone the autocomplete plan replaces the dropdown with a full-screen picker that shows the
-   same notes, so the same rule applies there (see Dependencies).
 - **6. Chart card header: put the date range and the item count on one line.** Under a card's
    title (for example "Eliquis · USD per each"), "Nov 5, 2025 – Nov 11, 2026" and "3 products"
    are on separate lines. Put them on one line when they fit and wrap only when they don't. Bar
@@ -74,6 +58,16 @@ There are no users yet, so no item needs to preserve saved data from older versi
 - **7. Bar chart card: move the legend caption below the chart.** "Dot: latest price · line:
    lowest to highest over these dates" sits above the chart, beside the Latest and Average
    toggle. Move it below the chart, above the View data and Download CSV buttons.
+- **8. Explorer cards: remove collapsing for now.** Remove the chevron beside every explorer
+   card's title (`ExplorerGridItem`), the Pinned section's Collapse all and Expand all button
+   (`PinnedSection.tsx`), any default-collapsed system cards, and the `collapsed` field on pinned
+   items, including where it's saved and read. No compatibility work is needed because there
+   are no users yet, and the field-by-field loader ignores the old value left in Mike's own
+   browser. Add an entry to `docs/future-work.md` for designing how explorer items can be
+   minimized, and update the docs that describe collapsing: `client/CHARTS.md` (the collapse
+   toggle), the "Selection and system-card collapse state aren't saved" line in
+   `client/AGENTS.md` and the `persisted-state` skill, and the backlog's "Card header targets on
+   the narrow tier" entry, which lists the collapse toggle among the small header buttons.
 
 ### Small, with one open question each
 
@@ -124,8 +118,13 @@ There are no users yet, so no item needs to preserve saved data from older versi
     sharing the component.
     - In the same pass, look at one more difference: the chart dialog also goes full screen on
       short landscape phones (`max-height: 500px`), while `GlobalModal` goes full screen only
-      below `sm`. Decide whether `GlobalModal` should follow the chart dialog's rule, and keep
-      the autocomplete plan's `TermPicker` in step with whatever is decided.
+      below `sm`. Decide whether `GlobalModal` should follow the chart dialog's rule. The
+      Labeler phone picker opens below `sm` by window width, the same test as `GlobalModal`
+      (`LabelerField`'s `phone` check), so decide whether it follows too.
+    - The picker already sets its own surface: `elevation: 0` on its paper, so the dark
+      theme's overlay doesn't set the paper apart from the list's sticky headers. It's always
+      full screen, so the backdrop doesn't show. A shared style shouldn't undo that.
     - Leave Back-button behavior out of this item: the backlog idea "Close a dialog with Back
       and stay on the current page" (`docs/future-work.md`) covers it for global and local
-      dialogs alike.
+      dialogs alike. The picker already does it: opening pushes a history entry for the same
+      address, which could be the model for that idea.
