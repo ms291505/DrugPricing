@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import {
   Autocomplete, Box, Chip, Link, List, ListItemButton, ListItemIcon, ListSubheader, TextField, Typography, useMediaQuery, useTheme,
@@ -99,6 +99,9 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
   // After the commit, not in a frame: a close from browser Back renders later than a tap's, and
   // focus moved while the dialog's focus trap is still mounted would be pulled back and lost.
   const returnFocus = useRef(false);
+  // Whether the help row is highlighted by the mouse resting on it: Enter then leaves it alone,
+  // as it would a link the pointer is over. Arrow keys and clicks still open Help.
+  const helpUnderMouse = useRef(false);
   useEffect(() => {
     if (pickerOpen || !returnFocus.current) return;
     returnFocus.current = false;
@@ -308,6 +311,10 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
         // Picking clears the text, the help row included; so does leaving the field (`clearOnBlur`),
         // so unpicked text never waits silently.
         onInputChange={(_, text) => setInputValue(text)}
+        onHighlightChange={(_, row, reason) => { helpUnderMouse.current = !!row && isHelpRow(row) && reason === "mouse"; }}
+        onKeyDown={(event: KeyboardEvent<HTMLDivElement> & { defaultMuiPrevented?: boolean }) => {
+          if (event.key === "Enter" && helpUnderMouse.current) event.defaultMuiPrevented = true;
+        }}
         onFocus={() => setUsed(true)}
         filterOptions={x => x}
         isOptionEqualToValue={(row, choice) => !isHelpRow(row) && !isHelpRow(choice) && sameChoice(row, choice)}
