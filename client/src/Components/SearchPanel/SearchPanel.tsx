@@ -125,9 +125,10 @@ export default function SearchPanel({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreId = useId();
   const includeId = useId();
-  // Each input's name says it's a search, and its id is unique to this panel, since workspace tabs
-  // mount several panels. Safari ignores `autocomplete="off"` and offered contacts on these fields
-  // ("Brand name" reads as a contact form); "search" in the name and id is the known workaround.
+  // Each input's id is unique to this panel, since workspace tabs mount several panels. Safari
+  // offered contacts on these fields ("Brand name" reads as a contact form), even on Labeler, where
+  // MUI sets `autocomplete="off"`. "search" in the name and id is a workaround we're trying until
+  // Safari on a real iPhone confirms it.
   const termId = useId();
   const inputName = (term: TermField) => `search-${term.id}`;
   const inputId = (term: TermField) => `${inputName(term)}-${termId}`;
