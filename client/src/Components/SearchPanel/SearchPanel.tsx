@@ -182,7 +182,6 @@ export default function SearchPanel({
         includeWithoutPrices={term.includeWithoutPrices}
         size={desktop ? "medium" : "small"}
         limitTags={desktop ? undefined : 2}
-        minTarget={stacked ? 44 : 24}
       />
     </Box>
   ) : term.suggest ? (
