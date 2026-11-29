@@ -234,9 +234,10 @@ results so stale-price indicators use the correct publication date.
 
 ### FDA labeler follow-ups
 
-- **"Search this labeler" from a results row**, which turns Help's "Finding a company's
-  products" steps into one click. It needs the row's labeler codes (the product NDC's first
-  segment) and a name for the chip; decide where it lives with the row details drawer idea.
+- **"Pick this labeler" from a results row.** Use the first segment of the product NDC to find
+  the labeler group in the existing picker. Keep the current name search and apply every code
+  in that group, as in Help’s "Finding a company’s products." Decide where to put the action
+  when planning the row details drawer.
 - **Group the More filters "Labeler in results" list by labeler group**, so Dr. Reddy's is one
   entry, not one per spelling. The client would need each product's group.
 - **Labeler suggestions narrowed by the other terms** (only the labelers that make Eliquis).
@@ -256,6 +257,7 @@ One multi-series chart of a group's packages, in the same dialog, for comparing.
 Global dialogs such as Help already close when Back or Forward navigates away. Give both
 global and local dialogs a history entry when they open so pressing Back dismisses the
 dialog and keeps the user on the same page. This also applies to full-screen dialogs on phones.
+If you dismiss the dialog with Close or Escape, the next Back returns to the previous page.
 
 ### Smaller search responses (2026-11-12)
 

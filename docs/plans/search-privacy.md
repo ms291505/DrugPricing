@@ -237,7 +237,7 @@ change 4 the URL no longer has the term, but the log is noise either way.
 
 One feature branch, `feat/search-privacy`, off `coordinated-work`, with one PR into
 `coordinated-work`; it ships with the [result cap](search-result-cap.md) and
-[labeler search](fda-strength-activity-labeler.md) plans. Each step below can be a mini-PR into
+FDA labeler search. Each step below can be a mini-PR into
 the feature branch.
 
 1. Change 1 (server stdout). It ships with the rest, not alone to `main`.
