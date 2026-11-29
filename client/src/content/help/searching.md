@@ -26,8 +26,10 @@ It can't search on its own: enter a name too. For example, `chloride` matches to
 to show, but `chloride` with one company can fit. Type part of a company's name in **Labeler**
 and pick it from the list. Spelling doesn't have to be exact: `pfeizer` offers Pfizer under
 **Did you mean**. You can pick several labelers. Like **Dates**, picks apply at once, without
-**Search**. If a name matches too many results to show, picking a labeler can bring it under
-the limit. The list offers the labelers whose products the page would
+**Search**. On a phone, **Labeler** opens a full-screen list where you can pick as many as you
+like, and **Done** applies them together, while **Cancel** or the browser's Back button closes it
+and keeps the picks you had. If a name matches too many results to show, picking a labeler can
+bring it under the limit. The list offers the labelers whose products the page would
 show, so check **OTC drugs** or **Results without prices** to see more. **Can't find a
 company?** under the field opens this section.
 
