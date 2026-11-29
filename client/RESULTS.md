@@ -14,7 +14,17 @@ tables but orders NDC, Latest Price, Brand Name on narrow ones (`narrowOrder`, f
 width tier), since the checkbox, Brand Name and NDC before the price don't fit a phone.
 
 `ResultFooter` puts Columns and Reset columns beside pagination; below the table's own `sm`
-width it omits Reset and keeps Columns and pagination on one row. Reset is disabled when the
+width it omits Reset and keeps Columns and pagination on one row, with Rows per page (as "Rows:")
+only while the table is expanded.
+
+Expand table, beside the count line, turns any results table into a full-viewport view, and Close
+or Escape turns it back (`ExpandableTable`). The grid is never moved or remounted: its frame
+becomes `position: fixed` and a spacer holds its place, so sort, page, selection, column
+visibility, and the page's scroll position survive entry, rotation, and exit. The view is a modal
+dialog that keeps focus inside it, except in the grid's own popups (the Columns panel, menus,
+Rows per page), and closing moves focus to the toggle only if it was in the table. It sits under
+the `modal` layer, so those popups, the app's modals and toasts show above it. A hidden page shows
+its table in place, and the view comes back when the page is shown. Reset is disabled when the
 visible columns match defaults. Column visibility choices
 are saved per table type in Settings (`columnOverrides`), shared by standalone pages and
 workspace tabs and followed by other windows. Save only deviations from `DEFAULT_HIDDEN_COLUMNS`,
