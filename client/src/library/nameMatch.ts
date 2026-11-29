@@ -1,6 +1,7 @@
 /*
  * Matching typed text against a list of names in the browser, misspellings included. The Labeler
- * field uses it (`labelers.ts`); each caller brings its own normalizing and ranking rules.
+ * field (`labelers.ts`) and the drug-name fields (`drugNames.ts`) use it; each caller brings its
+ * own normalizing and ranking rules.
  */
 
 /** Where a vocabulary entry occurs: an entry of the list, and one of its spellings (0 is its name). */
@@ -23,9 +24,15 @@ const addOccurrence = (map: Map<string, Occurrence[]>, key: string, occurrence: 
 
 /**
  * Indexes a list for `matchNames`. Run once per list. `spellingsOf` gives an entry's spellings,
- * its name first, and `normalize` puts each in the form typed text is compared in.
+ * its name first, and `normalize` puts each in the form typed text is compared in. A join never
+ * takes a word `exact` marks (`NameMatchOptions.exact`), or joining could match it partly.
  */
-export function buildNameIndex<T>(entries: T[], spellingsOf: (entry: T) => string[], normalize: (text: string) => string): NameIndex<T> {
+export function buildNameIndex<T>(
+  entries: T[],
+  spellingsOf: (entry: T) => string[],
+  normalize: (text: string) => string,
+  exact?: (word: string) => boolean,
+): NameIndex<T> {
   const words = new Map<string, Occurrence[]>();
   const joins = new Map<string, Occurrence[]>();
   const spellings = entries.map((entry, e) => {
@@ -35,7 +42,10 @@ export function buildNameIndex<T>(entries: T[], spellingsOf: (entry: T) => strin
       for (const part of new Set(parts)) addOccurrence(words, part, { entry: e, spelling: s });
       for (let i = 0; i < parts.length; i++) {
         for (const size of [2, 3]) {
-          if (i + size <= parts.length) addOccurrence(joins, parts.slice(i, i + size).join(""), { entry: e, spelling: s });
+          if (i + size > parts.length) continue;
+          const run = parts.slice(i, i + size);
+          if (exact && run.some(exact)) continue;
+          addOccurrence(joins, run.join(""), { entry: e, spelling: s });
         }
       }
     });
@@ -122,6 +132,16 @@ export type NameMatchOptions<T> = {
   ignoredWords?: Set<string>,
   /** Orders entries within a tier at equal cost: below zero puts `a` first. */
   compare: (a: T, b: T) => number,
+  /**
+   * Typed words that match only a whole, equal word, in every tier: no prefix, no edits, no part
+   * of a longer word, and never inside a join ("10" doesn't find "100"). Index with the same rule.
+   */
+  exact?: (word: string) => boolean,
+  /**
+   * The term's last word, though exact, may also be the start of a longer word: a number still
+   * being typed ("50" finds "500"). For a fallback when the term matches nothing exactly.
+   */
+  openLast?: boolean,
 };
 
 /** Each matched spelling's lowest cost, keyed by entry, then spelling. */
@@ -134,10 +154,19 @@ function setLower(costs: Costs, { entry, spelling }: Occurrence, cost: number) {
   if (current === undefined || cost < current) bySpelling.set(spelling, cost);
 }
 
-function vocabularyCosts(word: string, vocabulary: Map<string, Occurrence[]>): Costs {
+/** How a typed word matches vocabulary: `wordCost`, only an equal word, or an equal word or its prefix. */
+type WordMode = "fuzzy" | "exact" | "prefix";
+
+const prefixCost = (word: string, entry: string) => entry === word ? 0 : entry.startsWith(word) ? PREFIX_COST : null;
+
+function vocabularyCosts(word: string, vocabulary: Map<string, Occurrence[]>, mode: WordMode): Costs {
   const costs: Costs = new Map();
+  if (mode === "exact") {
+    for (const occurrence of vocabulary.get(word) ?? []) setLower(costs, occurrence, 0);
+    return costs;
+  }
   for (const [entry, occurrences] of vocabulary) {
-    const cost = wordCost(word, entry);
+    const cost = mode === "prefix" ? prefixCost(word, entry) : wordCost(word, entry);
     if (cost === null) continue;
     for (const occurrence of occurrences) setLower(costs, occurrence, cost);
   }
@@ -149,7 +178,13 @@ function vocabularyCosts(word: string, vocabulary: Map<string, Occurrence[]>): C
  * sum of their costs; or the whole term, spaces removed, matches a word or 2–3 adjacent words
  * joined ("glaxo smith kline"). The lowest cost per entry, with the spelling it came from.
  */
-function fuzzyMatches<T>(index: NameIndex<T>, term: string, ignoredWords: Set<string> | undefined): Map<number, { cost: number, spelling: number }> {
+function fuzzyMatches<T>(
+  index: NameIndex<T>,
+  term: string,
+  ignoredWords: Set<string> | undefined,
+  exact: ((word: string) => boolean) | undefined,
+  openLast: boolean,
+): Map<number, { cost: number, spelling: number }> {
   const all = term.split(" ");
   const meaningful = ignoredWords ? all.filter(word => !ignoredWords.has(word)) : all;
   const words = meaningful.length > 0 ? meaningful : all;
@@ -159,7 +194,9 @@ function fuzzyMatches<T>(index: NameIndex<T>, term: string, ignoredWords: Set<st
     if (!current || cost < current.cost) best.set(entry, { cost, spelling });
   };
 
-  const perWord = words.map(word => vocabularyCosts(word, index.words));
+  const modeOf = (word: string, i: number): WordMode =>
+    !exact?.(word) ? "fuzzy" : openLast && i === words.length - 1 ? "prefix" : "exact";
+  const perWord = words.map((word, i) => vocabularyCosts(word, index.words, modeOf(word, i)));
   for (const [entry, bySpelling] of perWord[0]) {
     for (const [spelling, firstCost] of bySpelling) {
       let cost = firstCost;
@@ -172,13 +209,32 @@ function fuzzyMatches<T>(index: NameIndex<T>, term: string, ignoredWords: Set<st
     }
   }
 
-  if (all.length > 1) {
+  // A join of typed words that holds an exact one could match it partly.
+  if (all.length > 1 && !(exact && all.some(exact))) {
     const joined = all.join("");
     for (const vocabulary of [index.words, index.joins]) {
-      for (const [entry, bySpelling] of vocabularyCosts(joined, vocabulary)) {
+      for (const [entry, bySpelling] of vocabularyCosts(joined, vocabulary, "fuzzy")) {
         for (const [spelling, cost] of bySpelling) consider(entry, spelling, cost);
       }
     }
+  }
+  return best;
+}
+
+/**
+ * Tiers 1–3 for a term whose first or last word is exact: the term must sit in the spelling with
+ * those words whole (a word inside the term is whole already, between spaces in both). Null when
+ * no place in the spelling qualifies.
+ */
+function boundedTier(form: string, term: string, wholeStart: boolean, wholeEnd: boolean): MatchTier | null {
+  let best: MatchTier | null = null;
+  for (let at = form.indexOf(term); at !== -1; at = form.indexOf(term, at + 1)) {
+    const end = at + term.length;
+    if (wholeStart && at > 0 && form[at - 1] !== " ") continue;
+    if (wholeEnd && end < form.length && form[end] !== " ") continue;
+    const tier: MatchTier = at === 0 ? 1 : form[at - 1] === " " ? 2 : 3;
+    if (best === null || tier < best) best = tier;
+    if (best === 1) break;
   }
   return best;
 }
@@ -190,6 +246,12 @@ function fuzzyMatches<T>(index: NameIndex<T>, term: string, ignoredWords: Set<st
 export function matchNames<T>(index: NameIndex<T>, term: string, options: NameMatchOptions<T>): NameMatch<T>[] {
   const matches: NameMatch<T>[] = [];
   const matched = new Set<number>();
+  const termWords = term.split(" ");
+  const wholeStart = !!options.exact?.(termWords[0]);
+  const wholeEnd = !options.openLast && !!options.exact?.(termWords.at(-1)!);
+  const tierIn = (form: string): MatchTier | null => wholeStart || wholeEnd
+    ? boundedTier(form, term, wholeStart, wholeEnd)
+    : form.startsWith(term) ? 1 : form.includes(" " + term) ? 2 : form.includes(term) ? 3 : null;
   const add = (entry: number, tier: MatchTier, cost: number, spelling: number) => {
     matched.add(entry);
     matches.push({ entry: index.entries[entry], position: entry, tier, cost, spelling });
@@ -200,7 +262,7 @@ export function matchNames<T>(index: NameIndex<T>, term: string, options: NameMa
     let best: MatchTier | null = null;
     let bestSpelling = 0;
     forms.forEach((form, s) => {
-      const tier = form.startsWith(term) ? 1 : form.includes(" " + term) ? 2 : form.includes(term) ? 3 : null;
+      const tier = tierIn(form);
       if (tier !== null && (best === null || tier < best)) {
         best = tier;
         bestSpelling = s;
@@ -209,7 +271,7 @@ export function matchNames<T>(index: NameIndex<T>, term: string, options: NameMa
     if (best !== null) add(e, best, 0, bestSpelling);
   });
 
-  for (const [entry, { cost, spelling }] of fuzzyMatches(index, term, options.ignoredWords)) {
+  for (const [entry, { cost, spelling }] of fuzzyMatches(index, term, options.ignoredWords, options.exact, !!options.openLast)) {
     if (!matched.has(entry) && options.offered(index.entries[entry])) add(entry, 4, cost, spelling);
   }
 

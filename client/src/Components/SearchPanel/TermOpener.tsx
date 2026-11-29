@@ -4,15 +4,19 @@ import type { FocusEventHandler, Ref } from "react";
 
 type ButtonProps = InputBaseComponentProps & {
   values: string[],
+  text?: string,
   limitTags?: number,
   onOpen: () => void,
+  "data-first-term"?: boolean,
 };
 
 /**
  * The outlined input's own element, as a button: it keeps the field's border, label and focus
  * ring, and a tap opens the picker without focusing a text box behind it.
  */
-function OpenerButton({ ref, className, style, id, onFocus, onBlur, values, limitTags, onOpen, "aria-label": ariaLabel }: ButtonProps & { ref?: Ref<HTMLButtonElement> }) {
+function OpenerButton({
+  ref, className, style, id, onFocus, onBlur, values, text, limitTags, onOpen, "aria-label": ariaLabel, "data-first-term": firstTerm,
+}: ButtonProps & { ref?: Ref<HTMLButtonElement> }) {
   const shown = limitTags === undefined ? values : values.slice(0, limitTags);
   const more = values.length - shown.length;
   return (
@@ -24,15 +28,20 @@ function OpenerButton({ ref, className, style, id, onFocus, onBlur, values, limi
       style={style}
       aria-haspopup="dialog"
       aria-label={ariaLabel}
+      data-first-term={firstTerm}
       // InputBase's handlers, which only read the event's type, drive the focused outline.
       onFocus={onFocus as unknown as FocusEventHandler<HTMLButtonElement>}
       onBlur={onBlur as unknown as FocusEventHandler<HTMLButtonElement>}
       onClick={onOpen}
     >
-      <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, flex: 1, minWidth: 0 }}>
-        {shown.map(value => <Chip key={value} component="span" size="small" label={value} sx={{ maxWidth: "100%" }} />)}
-        {more > 0 && <Typography component="span" variant="body2" sx={{ alignSelf: "center" }}>+{more}</Typography>}
-      </Box>
+      {text !== undefined ? (
+        <Box component="span" sx={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{text}</Box>
+      ) : (
+        <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, flex: 1, minWidth: 0 }}>
+          {shown.map(value => <Chip key={value} component="span" size="small" label={value} sx={{ maxWidth: "100%" }} />)}
+          {more > 0 && <Typography component="span" variant="body2" sx={{ alignSelf: "center" }}>+{more}</Typography>}
+        </Box>
+      )}
       <ArrowDropDownIcon sx={{ color: "action.active", height: "1.4375em" }} />
     </button>
   );
@@ -44,8 +53,14 @@ type Props = {
   id: string,
   label: string,
   placeholder?: string,
-  /** What the field holds: chips, or nothing for the label alone. */
-  values: string[],
+  /** What a chip field holds: chips, or nothing for the label alone. */
+  values?: string[],
+  /** What a text field holds, shown as typed. Set for a text field instead of `values`. */
+  text?: string,
+  /** The panel's first term: Clear search and a new tab focus it (`data-first-term`). */
+  firstTerm?: boolean,
+  error?: boolean,
+  helperText?: string,
   limitTags?: number,
   size: "small" | "medium",
   onOpen: () => void,
@@ -56,7 +71,8 @@ type Props = {
  * (`aria-haspopup="dialog"`). Its name is the label and what it holds, since the chips inside a
  * button aren't read on their own.
  */
-export default function TermOpener({ ref, id, label, placeholder, values, limitTags, size, onOpen }: Props) {
+export default function TermOpener({ ref, id, label, placeholder, values = [], text, firstTerm, error, helperText, limitTags, size, onOpen }: Props) {
+  const shown = text !== undefined ? (text === "" ? [] : [text]) : values;
   return (
     <TextField
       fullWidth
@@ -64,10 +80,12 @@ export default function TermOpener({ ref, id, label, placeholder, values, limitT
       id={id}
       label={label}
       // The label sits on the border once the field holds something, as a typed field's does.
-      value={values.join(", ")}
+      value={shown.join(", ")}
       placeholder={placeholder}
+      error={error}
+      helperText={helperText}
       slotProps={{
-        inputLabel: { shrink: values.length > 0 },
+        inputLabel: { shrink: shown.length > 0 },
         input: {
           inputComponent: OpenerButton as never,
           inputRef: ref,
@@ -75,11 +93,12 @@ export default function TermOpener({ ref, id, label, placeholder, values, limitT
           sx: { minHeight: 44 },
         },
         htmlInput: {
-          values, limitTags, onOpen,
-          "aria-label": values.length > 0 ? `${label}: ${values.join(", ")}` : label,
+          values, text, limitTags, onOpen,
+          "data-first-term": firstTerm || undefined,
+          "aria-label": shown.length > 0 ? `${label}: ${shown.join(", ")}` : label,
           // A button, not a text box: the chips set its height, and it reads as one control.
           style: {
-            height: values.length > 0 ? "auto" : "1.4375em", minHeight: "1.4375em", margin: 0, appearance: "none",
+            height: values.length > 0 && text === undefined ? "auto" : "1.4375em", minHeight: "1.4375em", margin: 0, appearance: "none",
             display: "flex", alignItems: "center", gap: 4, textAlign: "left", lineHeight: "inherit",
             cursor: "pointer", color: "inherit", font: "inherit", background: "none",
           },

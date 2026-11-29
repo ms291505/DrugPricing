@@ -108,8 +108,15 @@ export default function FdaSearchPanel({ view, layout, navigation, standaloneAct
       onClearSearch={handleClearSearch}
       canClearSearch={applied || proprietaryName !== "" || nonProprietaryName !== "" || criteria.labelers.length > 0}
       terms={[
-        { id: "proprietaryName", label: "Brand name", placeholder: "e.g. Eliquis", value: proprietaryName, onChange: setProprietaryName },
-        { id: "nonProprietaryName", label: "Generic name", placeholder: "e.g. apixaban", value: nonProprietaryName, onChange: setNonProprietaryName },
+        // Each suggests on its own; the other field's draft doesn't narrow it.
+        {
+          id: "proprietaryName", label: "Brand name", placeholder: "e.g. Eliquis", value: proprietaryName, onChange: setProprietaryName,
+          suggest: { source: "brand", includeOtc: criteria.includeOtc },
+        },
+        {
+          id: "nonProprietaryName", label: "Generic name", placeholder: "e.g. apixaban", value: nonProprietaryName, onChange: setNonProprietaryName,
+          suggest: { source: "generic", includeOtc: criteria.includeOtc },
+        },
         {
           kind: "labelers", id: "labelers", label: "Labeler", placeholder: "e.g. Pfizer",
           value: criteria.labelers, onChange: handleLabelersChange,

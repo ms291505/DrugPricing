@@ -2,6 +2,13 @@
   in **NDC**. Choose **Search** or press Enter.
 - A search matches anywhere in the text, regardless of capitalization. For example,
   `loratadine` also matches `desloratadine`.
+- As you type in **Description**, **Brand name** or **Generic name**, the field suggests names
+  that have prices, with likely corrections of a misspelling under **Did you mean**, so `eliqus`
+  offers ELIQUIS. Picking a suggestion fills the field, and **Search** runs it, while typed text
+  still searches as typed. Suggestions follow **OTC drugs** and, in NADAC, the **Dates**. NADAC
+  lists a brand drug by its brand name, so a generic name such as `semaglutide` may suggest
+  nothing there. On a phone, these fields open a full-screen list, where a tapped suggestion or
+  **Done** fills the field and **Cancel** or the browser's Back button keeps what it had.
 - If a search returns no matches, check the spelling or try a shorter term of at least five
   characters.
 - A search that matches more than 200,000 results shows a message above the results instead
