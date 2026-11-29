@@ -11,9 +11,14 @@ public interface INadacRepository
 
   /// <summary>
   /// Every description search matches, at least the search's minimum length, with its NDC count
-  /// and price dates. Cached for <see cref="Constants.CacheDuration.Reference"/>.
+  /// and price dates. Cached for <see cref="Constants.CacheDuration.Reference"/> under the
+  /// calendar's <paramref name="lastAsOfDate"/>, so a newer calendar reads fresh names.
   /// </summary>
-  Task<List<NadacName>> ListNamesAsync(int minLength, CancellationToken cancellationToken = default);
+  Task<List<NadacName>> ListNamesAsync(
+    DateOnly lastAsOfDate,
+    int minLength,
+    CancellationToken cancellationToken = default
+  );
 
   /// <summary>
   /// Returns all NADAC prices within specified date range matching a search term, or

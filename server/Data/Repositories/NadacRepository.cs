@@ -36,11 +36,13 @@ public class NadacRepository : INadacRepository
   }
 
   public async Task<List<NadacName>> ListNamesAsync(
+    DateOnly lastAsOfDate,
     int minLength,
     CancellationToken cancellationToken = default
   )
   {
-    if (_cache.TryGetValue(CacheKeys.NadacNames, out List<NadacName>? cachedNames))
+    var cacheKey = CacheKeys.NadacNames(lastAsOfDate, minLength);
+    if (_cache.TryGetValue(cacheKey, out List<NadacName>? cachedNames))
       return cachedNames!;
 
     // Each NDC's price dates in one hash aggregate (about 0.6 s on dev), then each description's
@@ -73,7 +75,7 @@ public class NadacRepository : INadacRepository
       )
       .ToListAsync(cancellationToken);
 
-    return _cache.SetList(CacheKeys.NadacNames, names, CacheDuration.Reference);
+    return _cache.SetList(cacheKey, names, CacheDuration.Reference);
   }
 
   public async Task<LimitedRows<List<NadacPrice>>> ListSearchResultsAsync(
