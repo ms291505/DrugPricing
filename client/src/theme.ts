@@ -12,7 +12,7 @@ import type { ColorMode } from './library/settings';
  *
  * There are two themes, picked in Settings (`colorMode`): the app's own dark theme, and MUI's
  * default light theme with grey surfaces, a teal primary, flat bordered cards, and the custom
- * roles (`chart`, `inverse`, `chartDialogBackdrop`).
+ * roles (`chart`, `inverse`, `dialogBackdrop`).
  *
  * Pinned charts store their series colors. A stored color from either palette is drawn in the
  * same slot of the current one (`themedSeriesColor`), so a pin follows the mode; a color from an
@@ -34,17 +34,15 @@ declare module '@mui/material/styles' {
     chart: ChartPalette;
     inverse: InversePalette;
     /**
-     * The backdrop behind the price change chart dialog (`PriceChangeChartDialog`). The dialog
-     * drops MUI's dark-theme elevation overlay, so its paper is the cards' `background.paper`,
-     * which the chart's colors are checked against (`chartPalette.test.ts`); being no lighter
-     * than the cards behind it, it needs a deeper backdrop than MUI's in the dark theme.
+     * The backdrop behind dialogs. Their paper uses the cards' `background.paper`, which
+     * chart colors are checked against; in dark mode it needs a deeper backdrop to stand apart.
      */
-    chartDialogBackdrop: string;
+    dialogBackdrop: string;
   }
   interface PaletteOptions {
     chart?: ChartPalette;
     inverse?: InversePalette;
-    chartDialogBackdrop?: string;
+    dialogBackdrop?: string;
   }
 }
 
@@ -138,6 +136,12 @@ const PHONE_FAB_SCROLL_PADDING = 16 + 40 + 8;
 /** Shared by both modes: everything but the palette. */
 const SHARED_OPTIONS: ThemeOptions = {
   "components": {
+    "MuiDialog": {
+      "styleOverrides": {
+        "paper": { backgroundImage: "none" },
+        "backdrop": ({ theme }) => ({ backgroundColor: theme.palette.dialogBackdrop }),
+      },
+    },
     "MuiCssBaseline": {
       "styleOverrides": theme => ({
         html: {
@@ -202,7 +206,7 @@ export const darkTheme = createTheme({
       "contrastText": COLORS.inkOnLight
     },
     "chart": { "series": CHART_SERIES_COLORS, "rise": COLORS.orange, "drop": COLORS.green },
-    "chartDialogBackdrop": COLORS.deepShade,
+    "dialogBackdrop": COLORS.deepShade,
   },
 });
 
@@ -239,7 +243,7 @@ export const lightTheme = createTheme({
     // Rises and drops in the theme's error and success colors, as in the dark theme.
     "chart": { "series": LIGHT_CHART_SERIES_COLORS, "rise": COLORS.red, "drop": COLORS.forestGreen },
     // MUI's own: a light dialog has no overlay to drop, so it looks as any other.
-    "chartDialogBackdrop": COLORS.shade,
+    "dialogBackdrop": COLORS.shade,
   },
   // Flat surfaces: cards and the app bar get a thin border in place of a drop shadow. Menus,
   // popovers and dialogs (elevation 8 and up) keep their shadow, since they float over the page.
