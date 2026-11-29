@@ -212,6 +212,18 @@ export default function SearchPanel({
       >
         Clear search
       </Button>
+      {/* On a narrow panel it joins the actions above, full width and touch-sized like them,
+          through its wrappers (a box and a tooltip's span). */}
+      {stacked && standaloneAction && (
+        <Box sx={{
+          display: "flex", minWidth: 0,
+          "& > *": { flex: 1, ml: 0 },
+          "& span:has(> .MuiButton-root)": { display: "flex", flex: 1 },
+          "& .MuiButton-root": { minHeight: 44, flex: 1 },
+        }}>
+          {standaloneAction}
+        </Box>
+      )}
     </>
   );
 
@@ -289,11 +301,7 @@ export default function SearchPanel({
           >
             Clear filters
           </Button>
-          {/* Its button is touch-sized on a narrow panel, like Search and Clear search. */}
-          {standaloneAction && <Box sx={{
-            display: "flex", flex: stacked ? "1 0 100%" : "0 1 auto", ml: "auto", minWidth: 0,
-            ...stacked && { "& .MuiButton-root": { minHeight: 44 } },
-          }}>
+          {standaloneAction && !stacked && <Box sx={{ display: "flex", flex: "0 1 auto", ml: "auto", minWidth: 0 }}>
             {standaloneAction}
           </Box>}
         </Box>
