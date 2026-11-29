@@ -356,7 +356,7 @@ Panels:
 
 ## PRs
 
-Feature branch off `dev`, PRs into `dev`:
+Feature branches off `autocomplete`, PRs into `autocomplete` (decided 2026-11-29):
 
 1. No contacts AutoFill: the `search` names and ids in `SearchPanel`, checked on a real iPhone.
    Small, and it fixes the shipped Labeler field, so it can ship before the rest.
