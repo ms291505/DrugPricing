@@ -19,15 +19,15 @@ Decided with the author:
   free text keeps working (the search stays a contains match).
 - Misspellings return likely replacements, shown under a "Did you mean" group.
 - **Matching runs in the browser**, as the Labeler field's does (decided 2026-11-29). The server
-  sends each page's name list once, and nothing typed leaves the browser.
+  sends each source's list on first use. Typing and choosing a drug name happen locally.
+  Submitting Search sends the term in the existing POST. Typed Labeler text stays in the browser.
 - **Only priced names are suggested.** Typed text still searches every listing, including
   FDA's "Results without prices".
 - **On a phone, suggestions open in a full-screen picker, not a dropdown** (decided 2026-11-29),
   for the three new fields and the shipped Labeler field. Safari's keyboard takes about half the
   screen, so the dropdown flips above the field for a long list and stays below it for a short
-  one. The picker never searches: Done (or the keyboard's done key) fills the field and closes,
-  and the user taps Search on the panel. This is the phone-only interaction client/AGENTS.md
-  asks a plan to give a reason for.
+  one. The three drug-name pickers fill a draft for Search. Labeler Done applies the final chips.
+  In all four pickers, Back discards edits and keeps the user on the current panel and tab.
 - **Safari's contacts AutoFill is turned off on every term field** (found 2026-11-29 on an
   iPhone, in the shipped Labeler field). It ships first, on its own.
 
@@ -38,10 +38,9 @@ by both ETL paths, and a `GET /api/suggestions?term=` called per keystroke. Sinc
 Labeler field shipped with a matcher in the browser (`library/labelers.ts`), and
 [docs/production.md](../production.md) documented the production path. What changed, and why:
 
-- **Typed text stays in the browser.** The old endpoint put each typed prefix in a URL, which
-  nginx, request logging and tracing record with the client's address and the time, and cached
-  results under the term on the server. AGENTS.md's privacy rules keep search terms out of URLs
-  and off the server; the Labeler field already meets them by matching locally.
+- **Suggestion requests carry no search terms.** The old endpoint put typed prefixes in a URL
+  visible to proxies and request logs. Local matching needs only the reference list. Submitted
+  searches keep their terms in the POST body and out of logs.
 - **No request per keystroke.** Cloudflare rate-limits the API and Bot Fight Mode is on
   (production guide), so debounced keystroke requests risk challenges for fast typists. A list
   fetched once per session sends one request per page.
@@ -108,17 +107,22 @@ names need their own rules where the labeler ones don't fit (Approach, step 2):
 draft's `DISTINCT ON ("Ndc") … ORDER BY "AsOfDate" DESC` takes 11.8 s: don't use it. The FDA
 names query takes 0.13 s. The Pi 4 is slower, so both are warmed at startup.
 
-**Kept from the 2026-11-16 facts:**
+**Eligibility for suggestions**
 
-- "OTC" follows each page's own rule. NADAC hides OTC per price row (`price.isOtc` in
-  `library/searchCriteria.ts`), so a name's last Rx as-of date is the last date of any non-OTC
-  row. FDA: a product is OTC when its `ProductTypeName` is `HUMAN OTC DRUG` (`isFdaProductOtc`).
+- With OTC excluded, `refineNadac` hides an entire NDC when its latest row in the effective
+  window is OTC. Keep first and last Rx dates per description as an approximation. In dev,
+  0 of 42,603 NDCs had both Rx and OTC rows, and none of 7,157,174 NDC/date pairs had
+  conflicting flags. Using any Rx row inside the window agreed with the latest-row rule in
+  the default year, latest week, and historical year tested. In the historical window
+  (2024-11-06 through 2025-11-12 after snapping), 9 of 5,135 descriptions spanned a gap with
+  no Rx price inside it. The other two windows had zero such gaps. FDA uses the product's
+  `HUMAN OTC DRUG` type (`isFdaProductOtc`).
 - `NonProprietaryName` is a `text[]` split on `;`, but only 2 active products have more than one
   element: in practice it holds one name, often a combination ("acetaminophen and codeine
   phosphate"). Casing varies (19,557 spellings of 15,834 lower-case names).
 - NADAC's server applies the dates, so a suggested name with no price in them returns an empty
   table that `hiddenResultsHint` can't explain (about one NADAC name in seven under the default
-  12 months). NADAC suggestions therefore follow both ends of the search dates: a name is offered
+  12 months). NADAC suggestions therefore follow both ends of the snapped search window: a name is offered
   when its last as-of date is on or after the start and its first is on or before the end. The
   end matters for a custom window that ends in the past, which would otherwise suggest names
   first priced after it. A name priced before and after the window but not inside it still
@@ -144,7 +148,7 @@ From [docs/production.md](../production.md) (verified by the owner 2026-11-29):
 
 - **Cloudflare compresses API responses to the browser (Brotli), but nothing compresses the
   tunnel hop.** The API has no compression middleware and nginx gzips only HTML, so each fetch of
-  the NADAC list crosses the tunnel at about 816 KB, like the 728 KB labeler list today. The
+  the measured NADAC payload with last dates alone crosses the tunnel at about 816 KB, like the 728 KB labeler list today. The
   future-work item "Response compression" (nginx `gzip_types application/json`) covers both;
   this plan doesn't depend on it.
 - **API responses aren't cached at the edge** (`DYNAMIC`, no `Cache-Control`), so each new
@@ -164,9 +168,11 @@ Follow endpoint → service → repository, cache in the repository, as the labe
 (`FdaProductRepository.ListLabelerGroupsAsync`). Neither endpoint is a search, so neither takes
 a term, a row count or a limit.
 
-- **`GET nadac-prices/names`** → `{ data: NadacName[] }`, one row per `"NdcDescriptionLower"` in
+- **`GET nadac-prices/names`** → `{ data: NadacName[], asOfDates: string[] }`, one row per `"NdcDescriptionLower"` in
   `DrugPackages` (what the search matches):
   - `Name`: a display form (`MIN("NdcDescription")`).
+  - Return the global sorted calendar once per response using the same cached
+    `ListAsOfDatesAsync` that Search uses. Omit names shorter than the search minimum.
   - `NdcCount`: the name's NDCs, for ranking.
   - `FirstAsOfDate` and `LastAsOfDate`: the earliest and latest as-of dates of any of its NDCs'
     prices.
@@ -207,19 +213,26 @@ a term, a row count or a limit.
 - **`library/drugNames.ts`** (pure, unit tested in `drugNames.test.ts`):
   - `normalizeDrugName`: lower case, punctuation as spaces except a decimal point between digits
     ("0.5") and `%`.
-  - Words with a digit match only exactly, never by edit or prefix, so "10" never becomes "20".
-  - For the FDA fields, typed words with a digit and unit words (`mg`, `mcg`, `ml`, `g`, `%`,
-    `unit`, `units`) are ignored when the term has other words, so "metformin hcl 500" can
-    suggest a metformin name. NADAC keeps them, since its descriptions hold strengths. The
-    future-work item "Block searches for generic terms" plans a unit and strength word list of
-    its own; whichever lands second uses the other's list.
+  - Across all tiers, a retained token containing a digit must match a whole normalized
+    token exactly. Apply that boundary to direct prefix and substring matches as well as fuzzy
+    matches. Keep digit-bearing tokens out of joins so joining words cannot bypass the rule.
+    For example, "drug 10" excludes "DRUG 100 MG", and "0.5" excludes "10.5".
+  - For FDA, recognize strength expressions before matching. Ignore standalone numbers
+    (including decimals) and strength units (`mg`, `mcg`, `ml`, `g`, `%`, `unit`, `units`),
+    including a number immediately followed by one of those units, when another name token
+    remains. Thus "metformin hcl 500" can suggest metformin, while "vitamin B12" still
+    requires B12. NADAC retains strengths. Share the unit list with the planned generic-term
+    search check when both features exist.
   - Ranking inside a tier: cost, then weight (NADAC `ndcCount`, FDA `productCount`), then
     shorter, then alphabetical. Check it against the dev lists (the bench below) so long mixes
     don't outrank common names.
-  - `offeredNadacName(name, { includeOtc, dates })`, where `dates` is the search's
-    `DateWindow`: with `includeOtc` it reads `firstAsOfDate` and `lastAsOfDate`, without it the
-    Rx pair (and a name with no Rx dates is never offered). Offered when the last date is on or
-    after `dates.start` and the first is on or before `dates.end`; an open end skips its check.
+  - `offeredNadacName(name, { includeOtc, dates })`, where `dates` is the effective window.
+    Snap each requested bound against the response's global calendar before filtering names.
+    Use the last loaded day on or before the start and the first on or after the end.
+    Clamp out-of-range bounds to the nearest loaded day, and leave open bounds open.
+    An empty calendar yields no suggestions. When OTC is included, use `firstAsOfDate`
+    and `lastAsOfDate`. Otherwise require both Rx dates and use those. Offer a name when
+    its date range overlaps the effective window, including either boundary.
     The API's date strings become `Date`s in `src/api/types.ts`, compared by `getTime()` against
     the window's numbers.
   - `offeredFdaName(name, { includeOtc })`: every name with `includeOtc`, else `hasRx`. "Results
@@ -228,7 +241,10 @@ a term, a row count or a limit.
     no suggest term to check, so nothing is duplicated.
 - `src/api/types.ts` and the endpoint files: `getNadacNames(signal)` and `getFdaNames(signal)`.
 - **Hooks**, modeled on `useFdaLabelers`: `useNadacNames(enabled)` and `useFdaNames(enabled)`,
-  `staleTime` and `gcTime` `Infinity`, the indexes built once in `useMemo` (FDA: one per field).
+  with infinite `staleTime` and `gcTime`. Share indexes by fetched list identity across
+  mounted observers, including hidden workspace tabs. Build one NADAC index per list and
+  one each for FDA Brand and Generic per FDA list. Component-local `useMemo` repeats the
+  build for every mounted field.
   Speed is under 10 ms a keystroke for the priced lists on a Mac, so no Web Worker or debounce.
 - **`Components/SearchPanel/SuggestField.tsx`** (beside `LabelerField`): MUI `Autocomplete`
   with `freeSolo`, so the page's draft string stays the source of truth and restored tabs and
@@ -269,25 +285,27 @@ a term, a row count or a limit.
   - **The dialog** is full screen: the field's label as its title, a text box at the top, the
     matches filling the space down to the keyboard, and Cancel and Done. The same matcher and
     groups as the dropdown, and the same notes (Labeler's "Can't find a company?").
-  - **The dialog edits a copy.** Done writes it to the panel's draft and closes; Cancel, Esc and
-    browser Back close without writing, so the field is as it was when the dialog opened.
-  - **It never searches.** The text box has `enterKeyHint="done"`, so the keyboard's key says
-    "done", not "Go". MUI renders the dialog outside the panel's `<form>`, so the key can't
-    submit it; keep it out of the form. After closing, the user taps Search, which lights up
-    when the terms changed.
-  - **Suggestion fields:** tapping a suggestion fills the field and closes. The done key keeps
-    the typed text and closes, like Done.
-  - **Labeler:** a pick adds a chip, shown at the top of the dialog, and clears the text, and the
-    dialog stays open for another pick. The done key picks the top match when there is one and
-    does nothing when there isn't, as Enter does in the dropdown. Done closes, discarding
-    unpicked text as `clearOnBlur` does today. The code limit and its message work as in the
-    dropdown.
+  - **Dismissal and Back.** Edit a local copy. Cancel, Escape, and browser Back discard it.
+    On open, push a marked history entry for the same route. Back consumes that entry and
+    dismisses the picker on the same panel and workspace tab. Every other close path consumes
+    the picker entry once so the next Back navigates normally. Only consume the entry owned
+    by this picker. Discard temporary edits if its page or tab becomes hidden.
+  - Keep the picker outside the search form and give its text box `enterKeyHint="done"`.
+    In Description, Brand, and Generic, tapping a suggestion accepts its text and closes.
+    Done or the keyboard's done key accepts free text and closes. Search submits the draft.
+  - **Labeler.** Add or remove chips locally. A pick clears the text and leaves the dialog
+    open. The keyboard's done key picks the top available match as Enter does today. Keep
+    the existing code limit and message. The Done button discards unpicked text and compares
+    the final chips with the opening set by choice identity, independent of chip order.
+    Call the existing Labeler change handler once if the set changed. Equal sets just close.
+    A commit can refine loaded rows or load results for the applied name. An unsubmitted
+    name draft stays available for Search.
   - **The keyboard must open with the dialog.** iOS opens it only when the input is focused
     within the tap. Render the dialog with no transition and focus the text box as it mounts
     (React flushes a click's state update before the event ends). If the keyboard still stays
     closed on a real iPhone, focus a hidden input inside the tap, then move focus to the text
     box. Check this first, before building the rest.
-  - **Closing returns focus** to the button on the panel, which doesn't open the keyboard.
+  - When the picker closes and its panel is visible, return focus to the opening button.
   - Follow the accessibility skill: a labeled dialog, 44px targets, and the status line for
     matches and notes as `LabelerField` has. On a phone, check that the list's end stays above
     the keyboard (size the dialog with `100dvh`), and that scrolling the list doesn't take focus
@@ -295,11 +313,10 @@ a term, a row count or a limit.
 - **No contacts AutoFill** (`SearchPanel`, its own PR first). Safari ignores `autocomplete="off"`
   (which MUI already sets on the Labeler input) and offers contacts on the term fields: it reads
   "Brand name" and "Generic name" as a contact form, and Labeler probably as a company field.
-  Put `search` in every term input's `name` and `id` (`search-labelers`,
-  `search-proprietary-name`…), which Safari's AutoFill skips. This is the usual workaround, not
-  yet confirmed on this app: check it on a real iPhone (the Simulator offers contacts only when a
-  My Card contact is set). The picker's text box gets the same. Nothing in the client selects a
-  field by its id or name (2026-11-29), so the rename changes only the attributes.
+  Give each input a stable search-oriented `name` such as `search-labelers`. Combine that
+  prefix with React `useId()` for each mounted control's `id`, including the picker input.
+  Pass the resulting ID to MUI so its label, listbox, and active option reference the same
+  instance. Check the AutoFill workaround on a real iPhone.
 
 Panels:
 
@@ -309,7 +326,7 @@ Panels:
   term that has one, in both layouts. The pages don't render fields or fetch the lists.
 - `Components/NadacSearch/NadacSearchPanel.tsx`: Description gets
   `{ source: "nadac", includeOtc: criteria.includeOtc, dates }`, where `dates` is
-  `resolveSearchDates(criteria.dates, lastAsOfDate)` (the dates the search would load, with
+  `resolveSearchDates(criteria.dates, lastAsOfDate)` (the requested window, with
   `useLastAsOfDate().forDisplay`, as `DatesField` uses). Changing Dates or OTC changes what is
   suggested at once, with no fetch. The NDC field stays plain.
 - `Components/FdaSearch/FdaSearchPanel.tsx`: Brand name (`brand`) and Generic name (`generic`),
@@ -326,7 +343,7 @@ Panels:
 - Update the published [Searching article](../../client/src/content/help/searching.md) with the
   suggestion and spelling-correction behavior, that NADAC lists a brand drug by its brand
   name, so a generic name may suggest nothing on the NADAC page, and that on a phone the
-  suggestions open full screen and Done fills the field without searching.
+  drug-name picks fill a draft, Labeler Done applies the chips, and Back discards picker edits.
 - Update the [keyboard article](../../client/src/content/help/keyboard-and-screen-readers.md):
   in the suggestion fields, the arrow keys move through suggestions, Enter picks the highlighted
   one without searching, and Enter with none highlighted searches what was typed. In Labeler,
@@ -358,7 +375,8 @@ PRs 2 and 3 are independent; 4 needs both.
   `worktree-servers` skill):
   - `curl` both endpoints: row counts near the table (7,616 NADAC; 3,471 brand and 2,073
     generic, less the short names), no name under 5 characters, and SAIZEN 5 MG VIAL with a
-    `lastAsOfDate` in 2024-10.
+    `lastAsOfDate` in 2024-10. Check the NADAC response calendar against the distinct loaded
+    as-of dates in ascending order. Measure the final payload including all four dates and the calendar.
   - From the EF log, time both queries in psql with `EXPLAIN ANALYZE` (about 0.6 s and 0.13 s
     on dev).
   - Startup warms both lists before the first request.
@@ -368,6 +386,11 @@ PRs 2 and 3 are independent; 4 needs both.
   name, "10 mg" not matching a 20 MG description, and both `offered…` filters, NADAC's with an
   open window, an open start, and a custom window that ends before a name's first date),
   `npm run lint`, `npm run build`.
+- Exercise numeric boundaries in all matching paths, including substring and joined-word
+  candidates. Cover "drug 10" against "DRUG 100 MG", decimals, FDA "500mg" beside a drug
+  name, and "vitamin B12" beside candidates with and without B12. Test both bounds between
+  weekly releases, including a name priced only on the snapped start or end, and bounds
+  outside the loaded calendar.
 - Bench: time the matcher on the dev lists (each field's worst keystroke under 10 ms on a Mac)
   and once in Chrome with 4× CPU throttling.
 - Browser, on the dev workspace at desktop width: type "eliqus" on a NADAC tab and see "Did you
@@ -379,13 +402,22 @@ PRs 2 and 3 are independent; 4 needs both.
   per page per session and none per keystroke; reload a restored FDA tab and confirm no names
   request goes out until a field is focused. Check the compact layout in a narrow workspace pane
   too: it keeps the dropdown.
+- With several same-source tabs mounted, verify a single index build per fetched list and
+  field across tabs. Check that IDs are unique and that the visible field's label and
+  keyboard selection target its own input and options.
 - Phone, first in Safari in the iOS Simulator, then on a real iPhone (`npm run dev:phone`,
   [phone testing](../phone-testing.md)), for Labeler, Description, Brand and Generic: tapping
   the field opens the picker with the keyboard up; the list stays above the keyboard, short or
-  long; scrolling it keeps the keyboard; the keyboard's key says "done" and never searches; Cancel
-  and Back leave the field as it was; Done fills it and Search lights up; Labeler takes several
-  picks before Done. On the real iPhone, no contacts AutoFill on any term field, on the panel or
-  in the picker.
+  long, and scrolling it keeps the keyboard. Verify the done key's field-specific behavior.
+  In standalone Search and a workspace tab, Back discards edits, restores focus to the
+  opener on the same panel, and a second Back navigates normally. Repeat after Done and
+  Cancel to check that neither leaves an extra Back step. Check Escape and the real
+  iPhone's contacts AutoFill on the panel and in the picker.
+- On the phone, apply Eliquis, type apixaban as an unsubmitted name, then edit several
+  Labeler chips. Done commits once against Eliquis and preserves the apixaban draft.
+  Verify local refinement when the loaded results cover the picks, a load when widening
+  beyond them, and no search request with no applied name. Cancel, Back, unchanged Done,
+  and adding then removing the same chip produce no update, including after a 422.
 - Production (the owner's checks after deploy; agents never access the Pi): time the first
   request to each names endpoint after the service restarts and an hour later, and check
   `journalctl -u drugpricing` for warming errors.
