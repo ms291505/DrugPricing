@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import {
   Autocomplete, Box, Chip, Link, List, ListItemButton, ListItemIcon, ListSubheader, TextField, Typography, useMediaQuery, useTheme,
@@ -24,6 +24,15 @@ export const COMPANY_HELP_SECTION = helpSectionId("Finding a company's products"
 /** An option: a pick, with how it matched. Picks restored from a tab have no match. */
 type Option = LabelerChoice & { match?: LabelerMatch };
 
+/**
+ * The dropdown's last row, which opens the Help section instead of picking. An option, so the
+ * arrow keys reach it: focus stays in the text box while the popup is open, and the popup closes
+ * when focus leaves, so a link in it would be mouse-only.
+ */
+type HelpRow = { help: "company" | "hint" | "noMatch" };
+type Row = Option | HelpRow;
+const isHelpRow = (row: Row): row is HelpRow => "help" in row;
+
 const sameChoice = (a: LabelerChoice, b: LabelerChoice) => a.name === b.name && a.codes.join() === b.codes.join();
 /** The same labelers, in any order. */
 const sameChoices = (a: LabelerChoice[], b: LabelerChoice[]) =>
@@ -31,6 +40,7 @@ const sameChoices = (a: LabelerChoice[], b: LabelerChoice[]) =>
 
 const MATCHES_GROUP = "Matches";
 const FUZZY_GROUP = "Did you mean";
+const HELP_GROUP = "Help";
 const groupOf = (option: Option) => option.match!.tier <= 3 ? MATCHES_GROUP : FUZZY_GROUP;
 
 const NO_MATCH = "No labelers match. Products are listed under the company that registered the NDC, which may be a subsidiary. Search by brand name to see the labeler.";
@@ -38,6 +48,7 @@ const HINT = "Not the company you meant? Search by brand name to see the labeler
 const LOAD_FAILED = "Labelers couldn’t load. Reload the page to try again.";
 const TOO_SHORT = "Type at least 2 letters of a company name.";
 const TOO_MANY = "Too many labelers to search at once. Remove one to add another.";
+const COMPANY_HELP = "Can’t find a company?";
 
 type Props = {
   /** The input's id, unique on the page, and its name. */
@@ -53,8 +64,6 @@ type Props = {
   size: "small" | "medium",
   /** Fewer chips while closed, on narrow layouts. */
   limitTags?: number,
-  /** The Help link's least height: 24px, 44 on narrow layouts. */
-  minTarget?: number,
 };
 
 /**
@@ -66,7 +75,7 @@ type Props = {
  * (`TermPicker`), since the keyboard leaves a dropdown no room. The picker edits a copy of the
  * picks; Done applies them in one change.
  */
-export default function LabelerField({ id, name, label, placeholder, value, onChange, includeOtc, includeWithoutPrices, size, limitTags, minTarget = 24 }: Props) {
+export default function LabelerField({ id, name, label, placeholder, value, onChange, includeOtc, includeWithoutPrices, size, limitTags }: Props) {
   const { openHelp } = useGlobalModalActions();
   const pageVisible = usePageVisible();
   const phone = useMediaQuery(useTheme().breakpoints.down("sm"), { noSsr: true });
@@ -90,6 +99,9 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
   // After the commit, not in a frame: a close from browser Back renders later than a tap's, and
   // focus moved while the dialog's focus trap is still mounted would be pulled back and lost.
   const returnFocus = useRef(false);
+  // Whether the help row is highlighted by the mouse resting on it: Enter then leaves it alone,
+  // as it would a link the pointer is over. Arrow keys and clicks still open Help.
+  const helpUnderMouse = useRef(false);
   useEffect(() => {
     if (pickerOpen || !returnFocus.current) return;
     returnFocus.current = false;
@@ -110,7 +122,6 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
   const anyBlocked = options.some(wouldPassLimit) || pickedCodes >= MAX_LABELER_CODES && normalizeLabeler(inputValue).length >= MIN_LABELER_TERM_LENGTH;
   // Matches, but none where a word starts with the term: the company may be listed under another name.
   const showHint = !!result && result.matches.length > 0 && !result.wordStart;
-  const lastGroup = options.some(option => option.match!.tier === 4) ? FUZZY_GROUP : MATCHES_GROUP;
 
   const openCompanyHelp = () => openHelp("searching", { section: COMPANY_HELP_SECTION });
   const learnMore = (
@@ -126,30 +137,23 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
   );
 
   const typedEnough = normalizeLabeler(inputValue).length >= MIN_LABELER_TERM_LENGTH;
+  const noMatch = !!result && typedEnough && result.matches.length === 0;
   const noOptionsText = isError ? LOAD_FAILED
     : !typedEnough ? TOO_SHORT
     : <>{NO_MATCH} {learnMore}</>;
+  // Help on finding a company, only with matches (the hint's wording replaces the question when it
+  // applies) or with none: never while too little is typed, loading, or after a failed load.
+  const helpRow: HelpRow | null = isError ? null
+    : options.length > 0 ? { help: showHint ? "hint" : "company" }
+    : noMatch ? { help: "noMatch" }
+    : null;
   // The popup's notes aren't read out (the combo box announces options only), so the status
   // line under the field says them too, hidden from sight since the popup shows them.
   const spokenNote = inputValue === "" ? ""
     : isError ? LOAD_FAILED
-    : result && typedEnough && result.matches.length === 0 ? NO_MATCH
+    : noMatch ? NO_MATCH
     : showHint ? HINT
     : "";
-
-  const companyHelp = (
-    // In the tab order after the field, for keyboards: the popup's Learn more closes with it.
-    <Link
-      component="button"
-      type="button"
-      variant="caption"
-      onMouseDown={event => event.preventDefault()}
-      onClick={openCompanyHelp}
-      sx={{ display: "block", textAlign: "left", minHeight: minTarget }}
-    >
-      Can’t find a company?
-    </Link>
-  );
 
   if (phone) {
     const openPicker = () => {
@@ -195,7 +199,6 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
     return (
       <Box sx={{ minWidth: 0 }}>
         <TermOpener ref={openerRef} id={id} label={label} placeholder={placeholder} onOpen={openPicker} values={value.map(choice => choice.name)} limitTags={limitTags} size={size} />
-        {companyHelp}
         <TermPicker
           open={pickerOpen}
           label={label}
@@ -230,17 +233,19 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
             <Box sx={{ px: 2, pb: 2 }}>
               {anyBlocked && <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>{TOO_MANY}</Typography>}
               {pickerNote && <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>{pickerNote}</Typography>}
-              {showHint && <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>{HINT} {learnMore}</Typography>}
-              <Link
-                component="button"
-                type="button"
-                variant="body2"
-                onMouseDown={event => event.preventDefault()}
-                onClick={openCompanyHelp}
-                sx={{ display: "block", textAlign: "left", minHeight: 44 }}
-              >
-                Can’t find a company?
-              </Link>
+              {helpRow?.help === "hint" && <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>{HINT} {learnMore}</Typography>}
+              {helpRow?.help === "company" && (
+                <Link
+                  component="button"
+                  type="button"
+                  variant="body2"
+                  onMouseDown={event => event.preventDefault()}
+                  onClick={openCompanyHelp}
+                  sx={{ display: "block", textAlign: "left", minHeight: 44 }}
+                >
+                  {COMPANY_HELP}
+                </Link>
+              )}
             </Box>
           )}
           status={status}
@@ -279,49 +284,75 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
     );
   }
 
+  const rows: Row[] = helpRow ? [...options, helpRow] : options;
+  // The help row must never be what Enter picks without the arrow keys.
+  const anyPickable = options.some(option => !wouldPassLimit(option));
+  const helpText = (row: HelpRow) => row.help === "company" ? COMPANY_HELP : row.help === "hint" ? HINT : NO_MATCH;
+
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Autocomplete<Option, true, false, false>
+      <Autocomplete<Row, true, false, false>
         multiple
         // Enter picks the top match while the list is open, and searches once it's closed.
-        autoHighlight
+        autoHighlight={anyPickable}
         id={id}
         size={size}
         limitTags={limitTags}
-        options={options}
+        options={rows}
         value={value}
-        onChange={(_, picks) => onChange(picks.map(({ name, codes }) => ({ name, codes })))}
+        onChange={(_, picks, __, details) => {
+          if (details && isHelpRow(details.option)) {
+            openCompanyHelp();
+            return;
+          }
+          onChange(picks.filter((row): row is Option => !isHelpRow(row)).map(({ name, codes }) => ({ name, codes })));
+        }}
         inputValue={inputValue}
-        // Picking clears the text; so does leaving the field (`clearOnBlur`), so unpicked text never waits silently.
+        // Picking clears the text, the help row included; so does leaving the field (`clearOnBlur`),
+        // so unpicked text never waits silently.
         onInputChange={(_, text) => setInputValue(text)}
+        onHighlightChange={(_, row, reason) => { helpUnderMouse.current = !!row && isHelpRow(row) && reason === "mouse"; }}
+        onKeyDown={(event: KeyboardEvent<HTMLDivElement> & { defaultMuiPrevented?: boolean }) => {
+          if (event.key === "Enter" && helpUnderMouse.current) event.defaultMuiPrevented = true;
+        }}
         onFocus={() => setUsed(true)}
         filterOptions={x => x}
-        isOptionEqualToValue={sameChoice}
-        getOptionLabel={option => option.name}
-        getOptionKey={option => option.codes.join()}
-        getOptionDisabled={wouldPassLimit}
-        groupBy={groupOf}
+        isOptionEqualToValue={(row, choice) => !isHelpRow(row) && !isHelpRow(choice) && sameChoice(row, choice)}
+        getOptionLabel={row => isHelpRow(row) ? helpText(row) : row.name}
+        getOptionKey={row => isHelpRow(row) ? `help-${row.help}` : row.codes.join()}
+        getOptionDisabled={row => !isHelpRow(row) && wouldPassLimit(row)}
+        groupBy={row => isHelpRow(row) ? HELP_GROUP : groupOf(row)}
         loading={isLoading}
         loadingText="Loading labelers…"
         noOptionsText={noOptionsText}
-        renderOption={({ key, ...props }, option) => (
+        renderOption={({ key, ...props }, row) => isHelpRow(row) ? (
+          <li key={key} {...props}>
+            {row.help === "company" ? (
+              <Typography variant="body2" color="primary">{COMPANY_HELP}</Typography>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                {helpText(row)}
+                {" "}
+                <Box component="span" sx={{ color: "primary.main", textDecoration: "underline" }}>Learn more</Box>
+              </Typography>
+            )}
+          </li>
+        ) : (
           <li key={key} {...props}>
             <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2">{option.name}</Typography>
-              {option.match?.listedAs && <Typography variant="caption" color="text.secondary">Listed as {option.match.listedAs}</Typography>}
+              <Typography variant="body2">{row.name}</Typography>
+              {row.match?.listedAs && <Typography variant="caption" color="text.secondary">Listed as {row.match.listedAs}</Typography>}
             </Box>
           </li>
         )}
-        renderGroup={params => (
+        renderGroup={params => params.group === HELP_GROUP ? (
+          <li key={params.key}>
+            <Box component="ul" sx={{ p: 0, borderTop: options.length > 0 ? 1 : 0, borderColor: "divider" }}>{params.children}</Box>
+          </li>
+        ) : (
           <li key={params.key}>
             <ListSubheader component="div" sx={{ top: -8, lineHeight: "32px" }}>{params.group}</ListSubheader>
             <Box component="ul" sx={{ p: 0 }}>{params.children}</Box>
-            {/* Not an option: arrow keys move between options only, and it isn't read as one. */}
-            {showHint && params.group === lastGroup && (
-              <Typography role="presentation" variant="body2" color="text.secondary" sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider" }}>
-                {HINT} {learnMore}
-              </Typography>
-            )}
           </li>
         )}
         renderInput={params => (
@@ -338,7 +369,6 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
         {anyBlocked ? TOO_MANY : ""}
         <Box component="span" sx={visuallyHidden}>{spokenNote}</Box>
       </Typography>
-      {companyHelp}
     </Box>
   );
 }

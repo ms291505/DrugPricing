@@ -37,7 +37,7 @@ and pick it from the list. Spelling doesn't have to be exact: `pfeizer` offers P
 together, while **Cancel** or the browser's Back button closes it and keeps the picks you had. If a name matches too many results to show, picking a labeler can
 bring it under the limit. The list offers the labelers whose products the page would
 show, so check **OTC drugs** or **Results without prices** to see more. **Can't find a
-company?** under the field opens this section.
+company?** at the end of the list opens this section.
 
 A labeler is the company that registered the NDC (see the [glossary](/help/glossary)), which
 isn't always the company you know. A parent company's products may be listed under a
