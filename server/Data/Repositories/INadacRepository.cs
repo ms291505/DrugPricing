@@ -10,6 +10,17 @@ public interface INadacRepository
   Task<List<DateOnly>> ListAsOfDatesAsync(CancellationToken cancellationToken = default);
 
   /// <summary>
+  /// Every description search matches, at least the search's minimum length, with its NDC count
+  /// and price dates. Cached for <see cref="Constants.CacheDuration.Reference"/> under the
+  /// calendar's <paramref name="lastAsOfDate"/>, so a newer calendar reads fresh names.
+  /// </summary>
+  Task<List<NadacName>> ListNamesAsync(
+    DateOnly lastAsOfDate,
+    int minLength,
+    CancellationToken cancellationToken = default
+  );
+
+  /// <summary>
   /// Returns all NADAC prices within specified date range matching a search term, or
   /// "too many rows" without loading any when more than <paramref name="limit"/> match.
   /// </summary>

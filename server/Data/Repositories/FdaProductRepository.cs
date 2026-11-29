@@ -81,6 +81,66 @@ public class FdaProductRepository : IFdaProductRepository
     return _cache.SetList(CacheKeys.FdaLabelerGroups, LabelerGroups.Group(rows), CacheDuration.Reference);
   }
 
+  public async Task<List<FdaName>> ListNamesAsync(
+    int minLength,
+    CancellationToken cancellationToken = default
+  )
+  {
+    var cacheKey = CacheKeys.FdaNames(minLength);
+    if (_cache.TryGetValue(cacheKey, out List<FdaName>? cachedNames))
+      return cachedNames!;
+
+    // One row per field and lower-cased, trimmed name of active products, kept when one of its
+    // products has a priced package (in DrugPackages), as the labeler list defines priced.
+    // Each product counts once per name: a generic name its array repeats (after trimming and
+    // lower-casing) is skipped after its first spelling. That lets the outer count be count(*),
+    // a hash aggregate (0.42 s on dev); count(DISTINCT "Id") sorts 140K rows to disk (0.86 s).
+    var names = await _db
+      .Database.SqlQuery<FdaName>(
+        $"""
+        WITH priced AS (
+          SELECT DISTINCT k."ProductNdc"
+          FROM "FdaPackages" k
+          JOIN "DrugPackages" d ON d."Ndc" = k."NdcPackageCodeStripped"
+          WHERE k."DelistedAt" IS NULL
+        ),
+        products AS (
+          SELECT
+            p."ProprietaryName",
+            p."NonProprietaryName",
+            lower(p."ProductTypeName") <> 'human otc drug' AS is_rx,
+            r."ProductNdc" IS NOT NULL AS is_priced
+          FROM "FdaProducts" p
+          LEFT JOIN priced r ON r."ProductNdc" = p."ProductNdc"
+          WHERE p."DelistedAt" IS NULL
+        ),
+        names AS (
+          SELECT 'brand' AS field, btrim("ProprietaryName") AS name, is_rx, is_priced FROM products
+          UNION ALL
+          SELECT 'generic', btrim(g.generic), is_rx, is_priced
+          FROM products, unnest("NonProprietaryName") WITH ORDINALITY AS g(generic, i)
+          WHERE NOT EXISTS (
+            SELECT 1
+            FROM unnest("NonProprietaryName") WITH ORDINALITY AS e(generic, j)
+            WHERE e.j < g.i AND lower(btrim(e.generic)) = lower(btrim(g.generic))
+          )
+        )
+        SELECT
+          field AS "Field",
+          min(name) AS "Name",
+          count(*)::int AS "ProductCount",
+          bool_or(is_rx AND is_priced) AS "HasRx"
+        FROM names
+        WHERE char_length(name) >= {minLength}
+        GROUP BY field, lower(name)
+        HAVING bool_or(is_priced)
+        """
+      )
+      .ToListAsync(cancellationToken);
+
+    return _cache.SetList(cacheKey, names, CacheDuration.Reference);
+  }
+
   public async Task<LimitedRows<List<FdaProductDetail>>> ListAdvancedSearchResultsAsync(
     AdvancedFdaSearchRequest request,
     int limit,

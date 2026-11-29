@@ -49,6 +49,23 @@ public class NadacService
     return (asOfDates.Min(), asOfDates.Max());
   }
 
+  /// <summary>
+  /// Every description long enough to search, and every as-of date in ascending order, which the
+  /// client snaps the search window to before filtering names. The calendar is read first and the
+  /// names are cached under its last date, so the names are never older than the calendar sent
+  /// with them: after a weekly load, the latest week has suggestions once the calendar shows it.
+  /// </summary>
+  public async Task<(List<NadacName> names, List<DateOnly> asOfDates)> ListNamesAsync(
+    CancellationToken cancellationToken = default
+  )
+  {
+    var asOfDates = await _nadacRepo.ListAsOfDatesAsync(cancellationToken);
+    var names = asOfDates.Count == 0
+      ? []
+      : await _nadacRepo.ListNamesAsync(asOfDates[^1], MIN_NDC_DESCRIPTION_LENGTH, cancellationToken);
+    return (names, asOfDates);
+  }
+
   public bool ValidateNdcDescription(string ndcDescription)
   {
     return (ndcDescription.Length >= MIN_NDC_DESCRIPTION_LENGTH);

@@ -107,6 +107,13 @@ names need their own rules where the labeler ones don't fit (Approach, step 2):
 draft's `DISTINCT ON ("Ndc") … ORDER BY "AsOfDate" DESC` takes 11.8 s: don't use it. The FDA
 names query takes 0.13 s. The Pi 4 is slower, so both are warmed at startup.
 
+Measured as built (PR 2, 2026-11-29): the NADAC query with all four dates takes 0.64 s, and its
+response with the calendar is 1.26 MB raw, 96 KB gzipped. The FDA query, which counts every
+active product of a priced name once, takes 0.42 s (a hash join, each product's generic names
+deduplicated, and `count(*)`; `count(DISTINCT)` sorted 140K rows to disk at 0.86 s), and its
+response is 455 KB raw, 69 KB gzipped. The names are cached under the calendar's last date, so
+a load that advances the calendar refreshes them with it.
+
 **Eligibility for suggestions**
 
 - With OTC excluded, `refineNadac` hides an entire NDC when its latest row in the effective
