@@ -17,7 +17,7 @@ import type { ChartContext } from "../ResultsSection/PriceChangeChartDialog";
  */
 export default function PinnedPriceChangeList({ item }: { item: PriceChangeListItem }) {
   const { histories, thresholdPercent, dateWindow, source } = item;
-  // Not on `item`, which changes whenever the card is collapsed or resized.
+  // Not on `item`, which changes whenever the card is renamed or resized.
   const groups = useMemo(() => priceChangeListGroups({ histories, thresholdPercent }), [histories, thresholdPercent]);
   // The list's own width: a pinned card can be half or full width, in a pane of any width.
   const [ref, widthTier] = useWidthTier<HTMLDivElement>();

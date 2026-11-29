@@ -48,12 +48,8 @@ export const PinnedItemsProvider = ({ children, initial }: ProviderProps) => {
     });
   }, []);
 
-  const setAllCollapsed = useCallback((collapsed: boolean) => {
-    setPinnedItems(prev => prev.map(item => item.collapsed === collapsed ? item : { ...item, collapsed }));
-  }, []);
-
-  const actions = useMemo(() => ({ addItems, updateItem, removeItem, moveItem, setAllCollapsed }),
-    [addItems, updateItem, removeItem, moveItem, setAllCollapsed]);
+  const actions = useMemo(() => ({ addItems, updateItem, removeItem, moveItem }),
+    [addItems, updateItem, removeItem, moveItem]);
 
   return (
     <PinActionsContext.Provider value={actions}>
