@@ -10,12 +10,13 @@ it ships. The code and pull request preserve the implementation history.
 Plan: [docs/plans/autocomplete.md](plans/autocomplete.md). Suggestions as the user types in the NADAC
 Description, FDA Brand name and FDA Generic name fields, including likely corrections of
 misspellings ("eliqus" → ELIQUIS) under "Did you mean". Picking one fills the field; Search
-still runs the search, and suggestions follow the page's Include boxes (OTC, results without
-prices). Built on pg_trgm: one materialized view of NADAC descriptions and FDA brand and
-generic names (refreshed by both ETL paths), served by one `suggestions` endpoint. Dosage
-form and route fields are out of scope; the labeler search has its own plan (above).
+still runs the search, and suggestions follow the page's OTC box and NADAC's dates. Matching
+runs in the browser, as the Labeler field's does (revised 2026-11-29): the server sends the
+priced NADAC descriptions and FDA brand and generic names once per session, and the Labeler
+matcher, moved to a shared module, matches them, so nothing typed leaves the browser. Dosage
+form and route fields are out of scope.
 
-Size: medium. One PR, or two (database + server, then client).
+Size: medium. Two PRs (shared matcher + server lists, then the client field).
 
 Left out of the plan, to revisit once it ships:
 
@@ -179,8 +180,8 @@ results so stale-price indicators use the correct publication date.
   (3 PACK)" is stored as "AJOVY 225 MG/1.5 ML AUTOINJECT", so typing the name the table shows
   finds nothing. Either update the stored description to the latest, or search every
   description an NDC has had. Either way it changes what typed searches find. Autocomplete's
-  view reads `DrugPackages` too ([docs/plans/autocomplete.md](plans/autocomplete.md)), so it
-  follows the fix with no change of its own. Small.
+  NADAC names list reads `DrugPackages` too ([docs/plans/autocomplete.md](plans/autocomplete.md)),
+  so it follows the fix with no change of its own. Small.
 - **Back the WCAG 2.2 AA target with checks** (from PR 64's review). The rules in the accessibility skill
   can't show conformance on their own, and nothing lints accessibility today. Add
   `eslint-plugin-jsx-a11y`, run axe (DevTools or Lighthouse) once per page type (Welcome, each
@@ -243,6 +244,17 @@ results so stale-price indicators use the correct publication date.
 - **Labeler suggestions narrowed by the other terms** (only the labelers that make Eliquis).
 - **Parent-company aliases** ("Bristol-Myers Squibb" → E.R. Squibb & Sons): the data doesn't
   hold them, and a hand-kept table would go stale.
+
+### Several terms in one search field ("or")
+
+Let the NADAC Description and FDA Brand and Generic name fields hold several terms, as chips
+like the Labeler field's, and search for any of them (OZEMPIC, WEGOVY or RYBELSUS); separate
+fields still narrow each other. Left out of the autocomplete plan (2026-11-29). Ideas from that
+discussion: a picked suggestion could match its name exactly while typed text stays a contains
+match, which would let short names (YAZ, SOMA) be picked without lowering the minimum; the
+request's name becomes a list with a count limit like `MaxLabelerCodes`; check whether Npgsql
+translates `ILIKE ANY` with an escape character. It reaches saved tabs (a `VERSION` bump),
+tab and chart labels, the hidden-results hint, and Help.
 
 ### Previous and Next in the change chart dialog
 
