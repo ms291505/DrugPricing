@@ -14,7 +14,7 @@ plan should schedule those conversations rather than guess the answers.
 
 The plan can still ship in several PRs. This split came out of the walkthrough:
 
-- **Polish PR:** items 1, 2, 3, 6, 7, and 8. These are copy and layout changes with nothing
+- **Polish PR:** items 1, 2, 3, 6, and 7. These are copy and layout changes with nothing
   left to decide, so one reviewer can check them all in one browser pass.
 - **Items 4 and 9:** each has one small open question (below). If Mike answers them while the
   plan is written, fold them into the polish PR; otherwise give each its own PR.
@@ -26,9 +26,11 @@ The plan can still ship in several PRs. This split came out of the walkthrough:
 - **10 before 11.** Item 10 decides which surfaces get the Paper color, and item 11 sets the
   dialogs' surface, so doing 11 first risks restyling the dialogs twice.
 - **1 and 2 change the same sentence** (the Welcome tagline), so keep them in one PR.
-- **6, 7, and 8 change the same part of the chart cards** (the header, the bar caption under it,
-  and the chevron beside the title, in `ExplorerGridItem` and `BarViz`), so keep them in one PR
-  to avoid conflicts.
+- **6 and 7 change the same part of the chart cards** (the header and the bar caption under it,
+  in `ExplorerGridItem` and `BarViz`), so keep them in one PR to avoid conflicts. Item 8, removing
+  card collapsing, was handed to another agent on its own on 2026-11-29, so the numbers skip 8.
+  It removes the chevron beside the card title in `ExplorerGridItem`, so if it hasn't merged
+  when 6 and 7 start, expect conflicts in the card header.
 - Items 4, 5, and 9 are independent.
 - **3 overlaps the [autocomplete plan](autocomplete.md).** Its PR 3 adds a full-screen phone
   picker (`TermPicker`) to `LabelerField` that shows the same notes as the dropdown, "Can't
@@ -72,16 +74,6 @@ There are no users yet, so no item needs to preserve saved data from older versi
 - **7. Bar chart card: move the legend caption below the chart.** "Dot: latest price · line:
    lowest to highest over these dates" sits above the chart, beside the Latest and Average
    toggle. Move it below the chart, above the View data and Download CSV buttons.
-- **8. Explorer cards: remove collapsing for now.** Remove the chevron beside every explorer
-   card's title (`ExplorerGridItem`), the Pinned section's Collapse all and Expand all button
-   (`PinnedSection.tsx`), any default-collapsed system cards, and the `collapsed` field on pinned
-   items, including where it's saved and read. No compatibility work is needed because there
-   are no users yet, and the field-by-field loader ignores the old value left in Mike's own
-   browser. Add an entry to `docs/future-work.md` for designing how explorer items can be
-   minimized, and update the docs that describe collapsing: `client/CHARTS.md` (the collapse
-   toggle), the "Selection and system-card collapse state aren't saved" line in
-   `client/AGENTS.md` and the `persisted-state` skill, and the backlog's "Card header targets on
-   the narrow tier" entry, which lists the collapse toggle among the small header buttons.
 
 ### Small, with one open question each
 
