@@ -24,7 +24,8 @@ export const COLUMN_BOUNDS: Readonly<Record<string, ColumnBounds>> = {
   ndcPackageCode: { min: 120, max: 120 },
   productNdc: { min: 120, max: 120 },
   ndc: { min: 120, max: 120 },
-  // The widest price ("$1,234.56/each") plus the stale marker; a phone shows it beside the checkbox and NDC.
+  // The widest price ("$1,234.56/each") plus the stale marker. On a phone it fits beside the
+  // checkbox and Brand Name in FDA tables, or the checkbox and NDC in the NADAC table.
   latestPrice: { min: 90, max: 125 + STALE_MARKER_WIDTH },
   latestPriceDate: { min: 110, max: 165, narrow: { max: 135 } },
   minPrice: { min: 85, max: 130 },

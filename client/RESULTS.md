@@ -8,8 +8,10 @@ same way), and `createPriceColumns` (`priceColumns.tsx`) shows them, each price 
 sorted by unit first. Each unit's summary is `stale` when its latest price is before
 `currentAsOfDate` (`library/prices.ts`: the shown dates' snapped end, capped at app-init's last
 loaded as-of date, not the rows' own newest date, which it falls back to only when app-init fails); Latest Price shows a warning triangle with
-the date, so Latest Price Date is hidden by default. A row without prices can't be selected. Keep Latest Price second or third:
-on a phone it must show without scrolling. Both FDA tables lead with Brand Name and order Latest Price second on narrow tables (`narrowOrder`, from the table's own width tier), so the checkbox and complete price fit on a phone.
+the date, so Latest Price Date is hidden by default. A row without prices can't be selected. On a
+narrow table, keep Latest Price second or third so it shows without scrolling. Both FDA tables lead
+with Brand Name and put Latest Price fourth on wider tables and second on narrow tables
+(`narrowOrder`, from the table's own width tier), so the checkbox and complete price fit on a phone.
 
 `ResultFooter` puts Columns and Reset columns beside pagination; below the table's own `sm`
 width it omits Reset and keeps Columns and pagination on one row. Reset is disabled when the
