@@ -2,7 +2,7 @@
 
 Design rules for the cards on the search pages and the recharts charts they draw. Read this
 before changing anything in `Components/Charts/`, `Components/ExplorerGrid/`, or the chart
-helpers in `src/library/`. `AGENTS.md` keeps a short list of the rules that matter everywhere.
+helpers in `src/library/`. [AGENTS.md](AGENTS.md) keeps a short list of the rules that matter across the client.
 
 ## Explorer items: system vs. pinned
 

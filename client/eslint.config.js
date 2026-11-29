@@ -67,9 +67,9 @@ export default defineConfig([
         selector,
         message: "Name colors in src/theme.ts and use a theme role here (e.g. \"text.secondary\" or theme.palette.divider).",
       })), {
-        // Focus moves from code follow the rules in AGENTS.md (UI conventions, Accessibility).
+        // Focus moves from code follow the accessibility skill (.agents/skills/accessibility/SKILL.md).
         selector: "CallExpression[callee.property.name='focus'][callee.object.property.name='currentTarget']",
-        message: "Don't focus the clicked control from its handler: it shows a focus ring after a tap. See the Accessibility rule in AGENTS.md.",
+        message: "Don't focus the clicked control from its handler: it shows a focus ring after a tap. See .agents/skills/accessibility/SKILL.md.",
       }],
     },
   },

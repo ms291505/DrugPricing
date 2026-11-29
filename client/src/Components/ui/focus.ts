@@ -1,7 +1,7 @@
 /**
- * Focus helpers. The rules they serve are in AGENTS.md (UI conventions, Accessibility): move
- * focus from code only when the user would otherwise lose their place, and never because
- * something new appeared.
+ * Focus helpers. The rules they serve are in the accessibility skill
+ * (`.agents/skills/accessibility/SKILL.md`): move focus from code only when the user would
+ * otherwise lose their place, and never because something new appeared.
  *
  * The one pattern for that case: when the user's own action removes the control that has focus
  * (a card's Close, a pin's Remove, Close tab), focus would fall to `<body>` and the next Tab
