@@ -132,6 +132,19 @@ results so stale-price indicators use the correct publication date.
   cell focus, seen in the iOS Simulator, 2026-11-22). The focus and touch cleanup kept the
   DataGrid's focus handling on purpose; decide whether the outline after a tap is worth styling
   away (for example, only under `:focus-visible`). Small.
+- **Typing in the Columns filter, then Tab and Space, toggles a hidden column** (found while
+  testing PR 102, reproduced on `dev` 2026-11-29). MUI X filters the Columns panel 150ms after
+  typing (`columnFilterDebounceMs`), so a quick Tab lands on a checkbox from the unfiltered list.
+  Space toggles that column (Brand Name for "price"), the checkbox then unmounts, and focus falls
+  to `<body>` (to the dialog frame in the expanded table). `searchDebounceMs: 0` in
+  `ResultTable`'s `slotProps.columnsManagement` fixed it in a local test. Small.
+- **FDA name suggestions open after Search when the names list loads late** (found while testing
+  PR 102, reproduced on `dev` 2026-11-29). The names list is fetched on the field's first focus.
+  If Search runs before it arrives, `SuggestField` has set `open` from typing, but MUI calls
+  `onClose` on blur only while its popup is open, and with no suggestions it isn't. When the list
+  arrives the suggestions open under the field with focus elsewhere, and neither a click away nor
+  Escape closes them. Close on blur (or open only while the input has focus). Desktop only:
+  phones use the picker. Small.
 - **Scan presets could run the scan** at their percent (`type="submit"`). Today a preset only
   fills the field, so after choosing one by keyboard, Enter presses the preset again and Tab
   reaches Scan. A behavior change; decide separately.
