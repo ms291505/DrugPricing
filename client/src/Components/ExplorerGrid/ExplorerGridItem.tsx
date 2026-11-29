@@ -230,23 +230,14 @@ export default function ExplorerGridItem({
         </Box>
         {details || subtitle
           ? (
-            // Two rows on a desktop, the details over the subtitle; one smaller row when compact,
-            // in the same order. Inline text when compact, not flex, so the spaces and the " · "
-            // between the parts are read.
-            <Typography component="div" variant="body2" sx={compact
-              ? { gridColumn: "1 / -1", color: "text.secondary", "& .MuiChip-root": { verticalAlign: "middle" } }
-              : { gridColumn: "2 / -1", display: "flex", flexDirection: "column" }}>
-              {details
-                ? (
-                  <Box component="span" sx={compact ? {} : {
-                    display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.5, fontWeight: 500,
-                  }}>
-                    {details}
-                  </Box>
-                )
-                : null}
-              {details && subtitle ? <Box component="span" sx={compact ? {} : { display: "none" }}> · </Box> : null}
-              {subtitle ? <Box component="span" sx={compact ? {} : { color: "text.secondary" }}>{subtitle}</Box> : null}
+            // Keep details and the series count in reading order on a wrapping line.
+            <Typography component="div" variant="body2" sx={{
+              gridColumn: compact ? "1 / -1" : "2 / -1", color: "text.secondary",
+              "& .MuiChip-root": { verticalAlign: "middle" },
+            }}>
+              {details ? <Box component="span" sx={compact ? {} : { fontWeight: 500 }}>{details}</Box> : null}
+              {details && subtitle ? <Box component="span"> · </Box> : null}
+              {subtitle ? <Box component="span">{subtitle}</Box> : null}
             </Typography>
           )
           : null

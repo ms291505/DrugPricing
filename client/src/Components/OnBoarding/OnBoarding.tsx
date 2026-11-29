@@ -16,7 +16,7 @@ export default function OnBoarding({ showHeading = true }: { showHeading?: boole
           sx={{ pb: 3 }}
         >
           <Typography variant="body1">
-            Look up a drug’s NADAC, compare products and packages, and see when the benchmark changed and by how much. DrugPricing uses two public sources.
+            Look up a drug’s National Average Drug Acquisition Cost (NADAC), compare products and packages, and see notable price changes. DrugPricing uses two public sources.
           </Typography>
           <Box component="ol" sx={{ typography: 'body1', pl: 3 }}>
             <li>The Centers for Medicare &amp; Medicaid Services (CMS) publishes the National Average Drug Acquisition Cost (NADAC) weekly. It estimates what retail community pharmacies pay per unit to buy drugs, from invoices pharmacies voluntarily submit to a monthly survey. CMS supplies the price history.</li>

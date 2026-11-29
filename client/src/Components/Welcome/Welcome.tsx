@@ -1,4 +1,4 @@
-import { Box, Button, Divider, Link, Paper, Stack, Typography } from "@mui/material";
+import { Box, Button, Divider, Link, Paper, Stack, Tooltip, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router";
 import { useGlobalModalActions } from "../../Context/globalModalContexts";
 import { IDEAS } from "./ideas";
@@ -13,7 +13,9 @@ export default function Welcome() {
         <Stack spacing={2} sx={{ alignItems: "center", textAlign: "center" }}>
           <Typography id="welcome-heading" variant="h3" component="h1" sx={{ fontWeight: 500, fontSize: { xs: "2.5rem", sm: "3rem" } }}>DrugPricing</Typography>
           <Typography variant="h6" component="p" sx={{ color: "text.secondary", fontWeight: 400, maxWidth: "36em" }}>
-            Look up a drug’s NADAC, compare products and packages, and see when the benchmark changed and by how much.
+            Look up a drug’s <Tooltip title="National Average Drug Acquisition Cost" describeChild enterTouchDelay={0}>
+              <Box component="button" type="button" sx={{ font: "inherit", color: "inherit", background: "none", border: 0, p: 0, minHeight: 44, cursor: "pointer", textDecoration: "underline", textDecorationStyle: "dotted", textUnderlineOffset: "0.2em" }}>NADAC</Box>
+            </Tooltip>, compare products and packages, and see notable price changes.
           </Typography>
           {/* A grid of equal columns, so side by side both buttons take the wider label's width. */}
           <Box sx={{ display: "grid", gridAutoFlow: { xs: "row", sm: "column" }, gridAutoColumns: "1fr", gap: 2, pt: 2, width: { xs: "100%", sm: "auto" } }}>

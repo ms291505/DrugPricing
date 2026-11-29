@@ -50,7 +50,6 @@ export default function BarViz({ nadacPrices, title, colors, dateWindow = FULL_W
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
-        <Typography variant="caption" color="text.secondary">{caption}</Typography>
         <ToggleButtonGroup
           size="small"
           exclusive
@@ -71,6 +70,7 @@ export default function BarViz({ nadacPrices, title, colors, dateWindow = FULL_W
           <UnitBarChart nadacPrices={unitPrices} pricingUnit={pricingUnit} title={title} colors={colors} barValue={value} />
         )}
       />
+      <Typography variant="caption" color="text.secondary">{caption}</Typography>
       {bounds
         ? <ChartData title={title} chartType="bar" bounds={bounds} toCsv={() => barCsv(barDataRows(nadacPrices, dateWindow, value))}>
           <BarDataTable prices={nadacPrices} dateWindow={dateWindow} barValue={value} bounds={bounds} />
