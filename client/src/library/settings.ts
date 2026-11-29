@@ -28,8 +28,8 @@ export const DEFAULT_COLUMN_OVERRIDES: TableColumnOverrides = Object.freeze({
 
 // Latest Price Date is hidden: a stale latest price carries a marker with its date instead.
 export const DEFAULT_HIDDEN_COLUMNS: Record<ResultTableType, string[]> = {
-  fdaProduct: ["latestPriceDate", "minPrice", "maxPrice", "nonProprietaryName", "routeName", "labelerName", "productTypeName", "packageCount"],
-  fdaPackage: ["latestPriceDate", "minPrice", "maxPrice", "productNdc", "nonProprietaryName", "samplePackage", "dosageFormName", "routeName", "labelerName", "productTypeName"],
+  fdaProduct: ["latestPriceDate", "minPrice", "maxPrice", "routeName", "labelerName", "productTypeName", "packageCount"],
+  fdaPackage: ["latestPriceDate", "minPrice", "maxPrice", "productNdc", "samplePackage", "routeName", "labelerName", "productTypeName"],
   nadac: ["latestPriceDate", "minPrice", "maxPrice"],
 };
 

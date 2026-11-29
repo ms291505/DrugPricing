@@ -19,7 +19,7 @@ export type ColumnBounds = Bounds & { medium?: Partial<Bounds>, narrow?: Partial
  * grid shows it whole in a tooltip. Only the long text columns are tiered; most have one pair.
  */
 export const COLUMN_BOUNDS: Readonly<Record<string, ColumnBounds>> = {
-  proprietaryName: { min: 70, max: 150, narrow: { max: 120 } },
+  proprietaryName: { min: 70, max: 150, narrow: { max: 100 } },
   // Fixed: wide enough for the complete stored identifier (tabular digits).
   ndcPackageCode: { min: 120, max: 120 },
   productNdc: { min: 120, max: 120 },
@@ -36,7 +36,7 @@ export const COLUMN_BOUNDS: Readonly<Record<string, ColumnBounds>> = {
   packageDescription: { min: 120, max: 320, medium: { max: 250 }, narrow: { max: 180 } },
   ndcDescription: { min: 100, max: 420, medium: { max: 350 }, narrow: { max: 220 } },
   // Generic names join every ingredient; labelers are company names.
-  nonProprietaryName: { min: 100, max: 200, medium: { max: 150 }, narrow: { max: 130 } },
+  nonProprietaryName: { min: 100, max: 180, medium: { max: 150 }, narrow: { max: 130 } },
   labelerName: { min: 75, max: 200, medium: { max: 150 }, narrow: { max: 120 } },
   samplePackage: { min: 50, max: 75 },
   // "TABLET: FILM COATED" is about 150px.
