@@ -13,68 +13,24 @@ import { createPriceColumns } from "./priceColumns";
 const PRICE_COLUMNS = createPriceColumns<FdaPackageRow>();
 
 const COLUMNS: GridColDef<FdaPackageRow>[] = [
-  {
-    field: "proprietaryName",
-    headerName: "Brand Name",
-  },
-  {
-    field: "ndcPackageCode",
-    headerName: "Package NDC",
-    cellClassName: "ndc-cell"
-  },
+  { field: "proprietaryName", headerName: "Brand Name" },
+  { field: "ndcPackageCode", headerName: "Package NDC", cellClassName: "ndc-cell" },
+  { field: "nonProprietaryName", headerName: "Generic Name", valueGetter: (_, row) => row.nonProprietaryName.join(", ") },
   PRICE_COLUMNS.latest,
-  PRICE_COLUMNS.latestDate,
   activityColumn<FdaPackageRow>(),
-  {
-    field: "strengthNumber",
-    headerName: "Strength",
-    valueGetter: (_, row) => formatStrength(row),
-  },
-  {
-    field: "packageDescription",
-    headerName: "Package Description",
-  },
+  { field: "dosageFormName", headerName: "Form", valueGetter: (_, row) => row.dosageFormName.replace(", ", ": ") },
+  { field: "strengthNumber", headerName: "Strength", valueGetter: (_, row) => formatStrength(row) },
+  { field: "packageDescription", headerName: "Package Description" },
+  { field: "routeName", headerName: "Route", valueGetter: (_, row) => row.routeName.join(", ") },
+  { field: "labelerName", headerName: "Labeler" },
+  PRICE_COLUMNS.latestDate,
   ...PRICE_COLUMNS.range,
-  {
-    field: "productTypeName",
-    headerName: "OTC Drug",
-    valueGetter: (_, row) => isFdaProductOtc(row.productTypeName) ? "Yes" : "No",
-  },
-  {
-    field: "productNdc",
-    headerName: "Product NDC",
-    cellClassName: "ndc-cell"
-  },
-  {
-    field: "nonProprietaryName",
-    headerName: "Generic Name",
-    valueGetter: (_, row) => (row.nonProprietaryName.join(", "))
-  },
-  {
-    field: "samplePackage",
-    headerName: "Sample",
-    valueGetter: (_, row) => (row.samplePackage ? "Yes" : "No"),
-  },
-  {
-    field: "dosageFormName",
-    headerName: "Form",
-    valueGetter: (_, row) => (row.dosageFormName.replace(", ", ": "))
-  },
-  {
-    field: "routeName",
-    headerName: "Route",
-    valueGetter: (_, row) => (row.routeName.join(", "))
-  },
-  {
-    field: "labelerName",
-    headerName: "Labeler",
-  },
+  { field: "productTypeName", headerName: "OTC Drug", valueGetter: (_, row) => isFdaProductOtc(row.productTypeName) ? "Yes" : "No" },
+  { field: "productNdc", headerName: "Product NDC", cellClassName: "ndc-cell" },
+  { field: "samplePackage", headerName: "Sample", valueGetter: (_, row) => row.samplePackage ? "Yes" : "No" },
 ];
 
-// The order on a narrow table (a phone): the NDC and Latest Price lead, so the price shows without
-// scrolling (checkbox 44 + NDC 120 + price up to 145 with a stale marker = 309px). Wider tables use
-// COLUMNS' own order.
-const NARROW_ORDER = ["ndcPackageCode", "latestPrice", "proprietaryName", "strengthNumber", "packageDescription", "priceActivity", "latestPriceDate"];
+const NARROW_ORDER = ["proprietaryName", "latestPrice", "ndcPackageCode"];
 
 // Package NDC: the `ndc` of package-level prices.
 const getRowId = (row: FdaPackageRow) => row.ndcPackageCode;

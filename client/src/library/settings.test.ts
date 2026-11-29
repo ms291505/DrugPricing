@@ -29,6 +29,17 @@ describe("column visibility overrides", () => {
     expect(columnOverridesFromModel(hidden, model)).toEqual({});
   });
 
+  it("applies FDA defaults while respecting saved visibility choices", () => {
+    for (const table of ["fdaProduct", "fdaPackage"] as const) {
+      const defaults = DEFAULT_HIDDEN_COLUMNS[table];
+      expect(defaults).not.toContain("nonProprietaryName");
+      expect(defaults).not.toContain("dosageFormName");
+      expect(defaults).toEqual(expect.arrayContaining(["routeName", "labelerName"]));
+      expect(columnVisibilityModel(defaults, { nonProprietaryName: false, routeName: true }))
+        .toMatchObject({ nonProprietaryName: false, routeName: true, labelerName: false });
+    }
+  });
+
   it("never saves the selection checkbox from input or from a grid change", () => {
     expect(readColumnOverrides({ nadac: { [RESULT_SELECTION_FIELD]: false, latestPrice: false } }).nadac)
       .toEqual({ latestPrice: false });
