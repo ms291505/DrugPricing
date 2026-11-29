@@ -137,6 +137,11 @@ export type NameMatchOptions<T> = {
    * of a longer word, and never inside a join ("10" doesn't find "100"). Index with the same rule.
    */
   exact?: (word: string) => boolean,
+  /**
+   * The term's last word, though exact, may also be the start of a longer word: a number still
+   * being typed ("50" finds "500"). For a fallback when the term matches nothing exactly.
+   */
+  openLast?: boolean,
 };
 
 /** Each matched spelling's lowest cost, keyed by entry, then spelling. */
@@ -149,14 +154,19 @@ function setLower(costs: Costs, { entry, spelling }: Occurrence, cost: number) {
   if (current === undefined || cost < current) bySpelling.set(spelling, cost);
 }
 
-function vocabularyCosts(word: string, vocabulary: Map<string, Occurrence[]>, exact: boolean): Costs {
+/** How a typed word matches vocabulary: `wordCost`, only an equal word, or an equal word or its prefix. */
+type WordMode = "fuzzy" | "exact" | "prefix";
+
+const prefixCost = (word: string, entry: string) => entry === word ? 0 : entry.startsWith(word) ? PREFIX_COST : null;
+
+function vocabularyCosts(word: string, vocabulary: Map<string, Occurrence[]>, mode: WordMode): Costs {
   const costs: Costs = new Map();
-  if (exact) {
+  if (mode === "exact") {
     for (const occurrence of vocabulary.get(word) ?? []) setLower(costs, occurrence, 0);
     return costs;
   }
   for (const [entry, occurrences] of vocabulary) {
-    const cost = wordCost(word, entry);
+    const cost = mode === "prefix" ? prefixCost(word, entry) : wordCost(word, entry);
     if (cost === null) continue;
     for (const occurrence of occurrences) setLower(costs, occurrence, cost);
   }
@@ -173,6 +183,7 @@ function fuzzyMatches<T>(
   term: string,
   ignoredWords: Set<string> | undefined,
   exact: ((word: string) => boolean) | undefined,
+  openLast: boolean,
 ): Map<number, { cost: number, spelling: number }> {
   const all = term.split(" ");
   const meaningful = ignoredWords ? all.filter(word => !ignoredWords.has(word)) : all;
@@ -183,7 +194,9 @@ function fuzzyMatches<T>(
     if (!current || cost < current.cost) best.set(entry, { cost, spelling });
   };
 
-  const perWord = words.map(word => vocabularyCosts(word, index.words, !!exact?.(word)));
+  const modeOf = (word: string, i: number): WordMode =>
+    !exact?.(word) ? "fuzzy" : openLast && i === words.length - 1 ? "prefix" : "exact";
+  const perWord = words.map((word, i) => vocabularyCosts(word, index.words, modeOf(word, i)));
   for (const [entry, bySpelling] of perWord[0]) {
     for (const [spelling, firstCost] of bySpelling) {
       let cost = firstCost;
@@ -200,7 +213,7 @@ function fuzzyMatches<T>(
   if (all.length > 1 && !(exact && all.some(exact))) {
     const joined = all.join("");
     for (const vocabulary of [index.words, index.joins]) {
-      for (const [entry, bySpelling] of vocabularyCosts(joined, vocabulary, false)) {
+      for (const [entry, bySpelling] of vocabularyCosts(joined, vocabulary, "fuzzy")) {
         for (const [spelling, cost] of bySpelling) consider(entry, spelling, cost);
       }
     }
@@ -235,7 +248,7 @@ export function matchNames<T>(index: NameIndex<T>, term: string, options: NameMa
   const matched = new Set<number>();
   const termWords = term.split(" ");
   const wholeStart = !!options.exact?.(termWords[0]);
-  const wholeEnd = !!options.exact?.(termWords.at(-1)!);
+  const wholeEnd = !options.openLast && !!options.exact?.(termWords.at(-1)!);
   const tierIn = (form: string): MatchTier | null => wholeStart || wholeEnd
     ? boundedTier(form, term, wholeStart, wholeEnd)
     : form.startsWith(term) ? 1 : form.includes(" " + term) ? 2 : form.includes(term) ? 3 : null;
@@ -258,7 +271,7 @@ export function matchNames<T>(index: NameIndex<T>, term: string, options: NameMa
     if (best !== null) add(e, best, 0, bestSpelling);
   });
 
-  for (const [entry, { cost, spelling }] of fuzzyMatches(index, term, options.ignoredWords, options.exact)) {
+  for (const [entry, { cost, spelling }] of fuzzyMatches(index, term, options.ignoredWords, options.exact, !!options.openLast)) {
     if (!matched.has(entry) && options.offered(index.entries[entry])) add(entry, 4, cost, spelling);
   }
 

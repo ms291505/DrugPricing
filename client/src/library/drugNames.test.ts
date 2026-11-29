@@ -31,6 +31,13 @@ describe("normalizeDrugName", () => {
     expect(normalizeDrugName("0.5% cream.")).toBe("0.5 % cream");
     expect(normalizeDrugName("Dr. Smith's 2.5mg")).toBe("dr smith s 2.5mg");
   });
+
+  it("keeps a number's value: thousands separators go and a leading decimal point gets its zero", () => {
+    expect(normalizeDrugName("ACETAMINOPHEN 1,000 MG/30 ML")).toBe("acetaminophen 1000 mg 30 ml");
+    expect(normalizeDrugName("10,000,000 units")).toBe("10000000 units");
+    expect(normalizeDrugName("eliquis .5")).toBe("eliquis 0.5");
+    expect(normalizeDrugName("1,2-diol")).toBe("1 2 diol");
+  });
 });
 
 describe("suggestions on the dev names", () => {
@@ -51,6 +58,26 @@ describe("suggestions on the dev names", () => {
     expect(fdaNames("generic", "metformin hcl 500").some(name => /^metformin/i.test(name))).toBe(true);
     expect(fdaNames("generic", "metformin 500mg").some(name => /^metformin/i.test(name))).toBe(true);
     expect(nadacNames("metformin hcl 500")).toContain("METFORMIN HCL 500 MG TABLET");
+  });
+
+  it("matches a number with punctuation by its value", () => {
+    expect(nadacNames("eliquis .5")).not.toContain("ELIQUIS 5 MG TABLET");
+    const otc = { includeOtc: true, window: FULL_WINDOW };
+    expect(nadacNames("acetaminophen 1000 mg", otc)).toContain("ACETAMINOPHEN 1,000 MG/30 ML");
+    expect(nadacNames("acetaminophen 1,000", otc)).toContain("ACETAMINOPHEN 1,000 MG/30 ML");
+    expect(nadacNames("acetaminophen 000 mg", otc)).not.toContain("ACETAMINOPHEN 1,000 MG/30 ML");
+  });
+
+  it("matches FDA names with a typed strength whole first, and never against a different strength", () => {
+    expect(fdaNames("brand", "metformin er 750 mg")).toEqual(["Metformin ER 750 mg"]);
+    expect(fdaNames("generic", "metformin er 750 mg")).toEqual(["Metformin ER 750 mg"]);
+    expect(fdaNames("brand", "gynazole 10")).not.toContain("gynazole 1");
+    expect(fdaNames("brand", "gynazole 1")).toContain("gynazole 1");
+  });
+
+  it("completes a strength still being typed when nothing matches it whole", () => {
+    expect(nadacNames("metformin hcl 50")).toContain("METFORMIN HCL 500 MG TABLET");
+    expect(nadacNames("metformin hcl 50 ")).toEqual([]);
   });
 
   it("ranks common short names above long mixes", () => {
@@ -92,7 +119,19 @@ describe("numbers match whole words only", () => {
     // "drug10" isn't a join of DRUG and 10, and "drgu 10" corrects only the letters.
     expect(names("drug10")).toEqual([]);
     expect(names("drgu 10")).toEqual(["DRUG 10 MG TABLET"]);
-    expect(names("drgu 1")).toEqual([]);
+  });
+
+  it("except a last number still being typed after a name, when nothing matches whole", () => {
+    // DRUG 10 matches whole, so DRUG 100 waits for a third digit.
+    expect(names("drug 10")).toEqual(["DRUG 10 MG TABLET"]);
+    expect(names("drug 1")).toEqual(["DRUG 10 MG TABLET", "DRUG 100 MG TABLET"]);
+    expect(names("drgu 1")).toEqual(["DRUG 10 MG TABLET", "DRUG 100 MG TABLET"]);
+    // A space, a unit, or no name ends the completion; "0.5" never becomes "10.5".
+    expect(names("drug 1 ")).toEqual([]);
+    expect(names("drug 1 mg")).toEqual([]);
+    expect(names("11")).toEqual([]);
+    expect(names("cream 0.5")).toEqual(["CREAM 0.5% TUBE"]);
+    expect(names("cream 10")).toEqual(["CREAM 10.5% TUBE"]);
   });
 
   it("keeps a word like B12 that isn't a strength", () => {

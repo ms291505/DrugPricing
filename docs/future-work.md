@@ -13,10 +13,6 @@ full-screen picker for those fields and Labeler on phones.
 
 Left out, to revisit:
 
-- **A number must be typed in full.** A word with a digit matches only an equal word (so `10`
-  never finds `100`), which means suggestions disappear while a strength is half typed
-  (`metformin hcl 50` on the way to `500`). If that reads as broken, let the last typed word
-  match a number's prefix while the others stay whole.
 - **The 5-character search minimum blocks short names.** 17 priced brand names (YAZ, SOMA,
   AZOR, ONFI, ELLA…) and the generic urea can't be searched on their own, so suggestions leave
   them out. `LikePattern` now stops `_____` matching everything, which was the minimum's first

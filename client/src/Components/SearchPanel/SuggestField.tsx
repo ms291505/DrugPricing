@@ -71,8 +71,11 @@ export default function SuggestField({ id, name, label, placeholder, value, onCh
   const pickerInputRef = useRef<HTMLInputElement>(null);
   // On a phone the opener is the first term that Clear search and a new tab focus.
   const openerFirstTermRef = useForkRef(openerRef, inputRef as Ref<HTMLButtonElement>);
-  // Leaving phone mode (a phone turned to landscape) unmounts the picker: drop its edits there.
+  // Crossing the breakpoint unmounts one form of the field: leaving phone mode (a phone turned
+  // to landscape) drops the picker's edits, and entering it closes the dropdown, so coming back
+  // doesn't reopen it without a keystroke.
   if (!phone && pickerOpen) setPickerOpen(false);
+  if (phone && open) setOpen(false);
   // Back on the opener once the picker has closed, unless the page went out of sight. After the
   // commit, so a close from browser Back doesn't lose focus to the dialog's focus trap.
   const returnFocus = useRef(false);
