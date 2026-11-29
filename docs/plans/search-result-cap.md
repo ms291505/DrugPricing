@@ -122,8 +122,8 @@ Cloudflare handles rate limiting, and the app currently has no use for the clien
 ## Steps
 
 One feature branch, `feat/search-result-cap`, off `coordinated-work`, with one PR into
-`coordinated-work`; it ships with the [labeler search](fda-strength-activity-labeler.md) and
-[search privacy](search-privacy.md) plans. The labeler search and search privacy change 4 wait
+`coordinated-work`; it ships with the FDA labeler search and the
+[search privacy changes](search-privacy.md). The labeler search and search privacy change 4 wait
 for this PR to merge, so it goes first. Steps 1 through 5 are server changes, 6 and 7 are client changes, and 8
 is docs.
 
