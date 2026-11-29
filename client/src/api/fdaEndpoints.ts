@@ -1,19 +1,17 @@
 import type { FdaProductDetail } from "../library/types";
-import { createApiPath, parseErrorMessage } from "./api";
+import { createApiPath, postJson, toApiError } from "./api";
 import { mapFdaProductSearchResponse, type AdvancedFdaSearchRequest, type FdaProductSearchResponse, } from "./types";
 import type { FdaProductSearchResult } from "../library/types";
+import type { LabelerGroup } from "../library/labelers";
 
 export const getAdvancedFdaSearchReqults = async (
-  request: AdvancedFdaSearchRequest
+  request: AdvancedFdaSearchRequest,
+  signal?: AbortSignal,
 ): Promise<FdaProductSearchResult> => {
-  const params = new URLSearchParams();
-  params.append("jsonString", JSON.stringify(request));
-  const response = await fetch(createApiPath(`fda-products/advanced-search?${params}`), {
-    method: "GET",
-  });
+  const response = await postJson("fda-products/advanced-search", request, signal);
 
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response));
+    throw await toApiError(response);
   }
 
   const body = await response.json() as unknown as FdaProductSearchResponse;
@@ -28,3 +26,16 @@ export const getAdvancedFdaSearchReqults = async (
     { products: products }
   );
 }
+
+/**
+ * Every labeler group, for the Labeler field to match typed text against in the browser. The
+ * request holds nothing the user typed.
+ */
+export const getFdaLabelers = async (signal?: AbortSignal): Promise<LabelerGroup[]> => {
+  const response = await fetch(createApiPath("fda-products/labelers"), { signal });
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+  const body = await response.json() as { data: LabelerGroup[] };
+  return body.data;
+};

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isValidNadacSearch, nadacTabTitle } from "./nadacSearch";
+import { toStoredNadacNdc } from "./ndc";
 import { MIN_NDC_DESCRIPTION_LENGTH } from "./constants";
 
 describe("nadacTabTitle", () => {
@@ -35,5 +36,25 @@ describe("isValidNadacSearch", () => {
     for (const [description, ndc] of [["abcd ", ""], ["  abc  ", "308"], ["eliquis", ""], ["", "3089321"]]) {
       expect(isValidNadacSearch(description, ndc)).toBe(nadacTabTitle(description, ndc) !== null);
     }
+  });
+});
+
+describe("NADAC NDC validation", () => {
+  it.each(["1234", "123456789012", "12a45"])("refuses invalid supplied NDC %s even with a valid description", ndc => {
+    expect(isValidNadacSearch("eliquis", ndc)).toBe(false);
+    expect(isValidNadacSearch("", ndc)).toBe(false);
+    expect(nadacTabTitle("eliquis", ndc)).toBeNull();
+  });
+
+  it.each(["12345", "12345678901"])("accepts boundary NDC %s", ndc => {
+    expect(isValidNadacSearch("", ndc)).toBe(true);
+    expect(isValidNadacSearch("eliquis", ndc)).toBe(true);
+  });
+
+  it("checks the normalized length of undashed and dashed input", () => {
+    expect(isValidNadacSearch("eliquis", toStoredNadacNdc("00001234"))).toBe(false);
+    expect(isValidNadacSearch("", toStoredNadacNdc("000012345"))).toBe(true);
+    expect(isValidNadacSearch("", toStoredNadacNdc("11788-037-60"))).toBe(true);
+    expect(isValidNadacSearch("", toStoredNadacNdc("00003-0893-21"))).toBe(true);
   });
 });

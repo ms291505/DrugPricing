@@ -6,13 +6,13 @@ import useNewSearchResult from "../../hooks/useNewSearchResult";
 import usePriceChangeScans from "../../hooks/usePriceChangeScans";
 import useAddedCharts from "../../hooks/useAddedCharts";
 import { useFdaSearchContext } from "../../Context/FdaSearchContext";
-import { fdaResultsLabel, fdaRowCount, hiddenResultsHint, revealFda } from "../../library/searchCriteria";
+import { fdaResultsLabel, fdaRowCount, hiddenResultsHint, narrowToLabelers, revealFda } from "../../library/searchCriteria";
 import { foundMessage, type Noun } from "../../library/searchToasts";
 import { selectedChartPrices } from "../../library/chartSeries";
 import type { FdaResultDetailLevel } from "../../library/types";
-import PriceChangesSection from "../ResultsSection/PriceChangesSection";
 import SearchResultToast from "../ui/SearchResultToast";
-import ResultsSection, { AddedChartCards, HiddenResultsNotice, ResultsReport, ResultsToolbar } from "../ResultsSection";
+import ResultsSection, { HiddenResultsNotice, ResultCards, ResultsReport, ResultsToolbar, TooManyRowsNotice } from "../ResultsSection";
+import { isTooManyRows } from "../../library/apiErrors";
 import DetailLevelSelect from "./DetailLevelSelect";
 import NadacHandoffNotice from "./NadacHandoffNotice";
 
@@ -32,9 +32,11 @@ type Props = {
  * prop is memoized) so the search panel's keystrokes don't re-render it.
  */
 export default memo(function FdaResults({ view }: Props) {
-  const { isLoading, isSuccess, data } = useFdaSearch();
+  const { isLoading, isSuccess, data, error } = useFdaSearch();
   const { criteria, loaded, lastSearch, fdaResultDetailLevel, selectedRows, setCriteria } = useFdaSearchContext();
   const resultKey = useNewSearchResult(lastSearch, isSuccess);
+  // The load as a fetch narrowed to the picks would hold it, whether or not it was filtered here.
+  const narrowedData = useMemo(() => data && narrowToLabelers(data, criteria.labelers), [data, criteria.labelers]);
   const { products, dateWindow, hidden } = view;
   // The table, Line / Bar and added charts draw at the detail level; price change lists and their
   // scans list packages at every level.
@@ -68,14 +70,15 @@ export default memo(function FdaResults({ view }: Props) {
         status={compact => <ResultsReport scans={scans} charts={charts} compact={compact} />}
         notice={
           <>
-            <NadacHandoffNotice result={isSuccess ? data : undefined} dateWindow={dateWindow} loaded={loaded} />
+            <NadacHandoffNotice result={isSuccess ? narrowedData : undefined} dateWindow={dateWindow} loaded={loaded}
+              labelersPicked={criteria.labelers.length > 0} />
+            {isTooManyRows(error) && <TooManyRowsNotice message={error.message} />}
             {hint && <HiddenResultsNotice hint={hint} noun={noun} onShow={() => setCriteria(prev => revealFda(prev, hint))} />}
           </>
         }
-        priceChanges={<PriceChangesSection source={packageSource} scans={scans} />}
         table={table}
       >
-        <AddedChartCards source={levelSource} charts={charts} />
+        <ResultCards chartSource={levelSource} charts={charts} packageSource={packageSource} scans={scans} />
       </ResultsSection>
     </>
   );

@@ -3,11 +3,11 @@ keeps its data and dates when you change the search. Pin one drug’s chart, the
 another to compare them.
 
 The standalone **FDA search** and **NADAC search** share their Pinned collection, so you can
-compare charts from both sources. Each **Workspace tab** has its own separate pins.
+compare charts from both sources. Each **workspace tab** has its own separate pins.
 
 On a pinned chart you can do the following.
 
-- Select the dates chip to change the chart’s own date window.
+- Select the dates chip under the title to change the chart’s own date window.
 - Turn on **Match scale** in the menu on each line chart you want to compare on the same
   price axis. The charts must use the same pricing unit.
 - Check the search source badge under the title to see which search found the data. All

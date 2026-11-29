@@ -1,6 +1,6 @@
 using DrugPricing.Constants;
+using DrugPricing.Data;
 using DrugPricing.Data.Repositories;
-using DrugPricing.Models;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace DrugPricing.Services;
@@ -22,6 +22,10 @@ public class CacheWarmingService : IHostedService
     var nadacService = scope.ServiceProvider.GetRequiredService<NadacService>();
 
     await WarmAsOfDates(nadacRepo, cancellationToken);
+    // The repository caches the labeler groups itself.
+    await scope
+      .ServiceProvider.GetRequiredService<IFdaProductRepository>()
+      .ListLabelerGroupsAsync(cancellationToken);
     await WarmDefaultSearches(nadacRepo, cache, nadacService, cancellationToken);
   }
 
@@ -54,14 +58,22 @@ public class CacheWarmingService : IHostedService
 
     var today = DateOnly.FromDateTime(DateTime.Today);
 
-    var maxDate = await nadacService.SnapMaxSearchDateAsync(today);
-    var minDate = await nadacService.SnapMinSearchDateAsync(maxDate.AddYears(-1));
+    var maxDate = await nadacService.SnapMaxSearchDateAsync(today, cancellationToken);
+    var minDate = await nadacService.SnapMinSearchDateAsync(maxDate.AddYears(-1), cancellationToken);
 
     foreach (var searchTerm in searchTerms)
     {
       var cacheKey = CacheKeys.NadacSearch(searchTerm, "", minDate, maxDate);
-      var prices = await nadacRepo.ListSearchResultsAsync(searchTerm, "", minDate, maxDate);
-      cache.Set<List<NadacPrice>>(cacheKey, prices, CacheDuration.Default);
+      var rows = await nadacRepo.ListSearchResultsAsync(
+        searchTerm,
+        "",
+        minDate,
+        maxDate,
+        SearchLimits.MaxRows,
+        cancellationToken
+      );
+      if (rows.TryGetRows(out var prices))
+        cache.SetList(cacheKey, prices, CacheDuration.Default);
     }
   }
 

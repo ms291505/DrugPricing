@@ -1,7 +1,7 @@
 /**
- * Focus helpers. The rules they serve are in AGENTS.md (UI conventions, Accessibility): move
- * focus from code only when the user would otherwise lose their place, and never because
- * something new appeared.
+ * Focus helpers. The rules they serve are in the accessibility skill
+ * (`.agents/skills/accessibility/SKILL.md`): move focus from code only when the user would
+ * otherwise lose their place, and never because something new appeared.
  *
  * The one pattern for that case: when the user's own action removes the control that has focus
  * (a card's Close, a pin's Remove, Close tab), focus would fall to `<body>` and the next Tab
@@ -16,8 +16,9 @@
  * Focus targets found through the DOM use data attributes, not class names or text:
  * `data-collapse-toggle` (`ExplorerGridItem`'s collapse button), `data-card-heading` (its
  * heading), `data-results-heading` (`ResultsSection`'s `h2`), `data-first-term` (the search
- * panel's first text field), `data-price-change-list` (each list card's grid item) and
- * `data-pinned-item` (each pinned card's grid item).
+ * panel's first text field), `data-price-change-list` (each list card's grid item),
+ * `data-pinned-item` (each pinned card's grid item) and `data-tab-creator` (a blank tab's search
+ * chooser).
  */
 
 /**

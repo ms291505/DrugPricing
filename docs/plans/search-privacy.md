@@ -132,6 +132,11 @@ doesn't build that, but nothing in it should assume there is only one:
 
 ### 3. Tell users what's saved and where
 
+> **Revised 2026-11-27.** The fresh-workspace note and the Search caption were removed, and the
+> drawer note was cut to one line that links to a section of Help, which now holds the detail.
+> The current copy is in [Search privacy copy](../content/search-privacy-copy.md); the wording
+> below is the original proposal.
+
 Draft the copy in `docs/content/` first and follow the writing style guide. Proposed wording:
 
 - **A fresh workspace explains itself.** The new tab page (`Components/TabCreator/TabCreator.tsx`)
@@ -230,11 +235,18 @@ change 4 the URL no longer has the term, but the log is noise either way.
 
 ## Order
 
-1. Change 1 (server stdout), shipped alone to `main` as soon as possible.
+One feature branch, `feat/search-privacy`, off `coordinated-work`, with one PR into
+`coordinated-work`; it ships with the [result cap](search-result-cap.md) and
+[labeler search](fda-strength-activity-labeler.md) plans. Each step below can be a mini-PR into
+the feature branch.
+
+1. Change 1 (server stdout). It ships with the rest, not alone to `main`.
 2. Changes 2 and 3 together: moving Search to `sessionStorage` without the copy would lose
    users' work without telling them.
-3. Change 4, coordinated with the search result cap plan.
-4. Changes 5 and 6 with whichever lands last.
+3. Change 4, only after the result cap PR has merged into `coordinated-work` (the feature branch
+   then merges `coordinated-work` in). Both rewrite the search calls in `api/api.ts` and the
+   search endpoints.
+4. Changes 5 and 6 with change 4.
 
 ## Checks
 
