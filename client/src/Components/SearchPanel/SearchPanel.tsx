@@ -19,7 +19,7 @@ export type SearchPanelLayout = "desktop" | "compact";
 
 /** A term: a draft that waits for Search. A text field, or the Labeler combo box. */
 export type TermField = {
-  /** The input's id and name. */
+  /** The term's key, which names its input: `search-<id>`. */
   id: string,
   label: string,
   placeholder?: string,
@@ -125,6 +125,12 @@ export default function SearchPanel({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreId = useId();
   const includeId = useId();
+  // Each input's name says it's a search, and its id is unique to this panel, since workspace tabs
+  // mount several panels. Safari ignores `autocomplete="off"` and offered contacts on these fields
+  // ("Brand name" reads as a contact form); "search" in the name and id is the known workaround.
+  const termId = useId();
+  const inputName = (term: TermField) => `search-${term.id}`;
+  const inputId = (term: TermField) => `${inputName(term)}-${termId}`;
   const firstTermRef = useRef<HTMLInputElement>(null);
   const moreFiltersRef = useRef<HTMLButtonElement>(null);
   // Clear search remounts Dates: its own state (Custom picked, typed dates waiting to apply)
@@ -147,7 +153,8 @@ export default function SearchPanel({
   const renderTerm = (term: TermField) => term.kind === "labelers" ? (
     <Box key={term.id} sx={{ flex: stacked ? "none" : term.flex ?? 1, minWidth: 0, alignSelf: stacked ? "stretch" : "flex-start" }}>
       <LabelerField
-        name={term.id}
+        id={inputId(term)}
+        name={inputName(term)}
         label={term.label}
         placeholder={term.placeholder}
         value={term.value}
@@ -165,8 +172,8 @@ export default function SearchPanel({
       inputRef={term === terms[0] ? firstTermRef : undefined}
       slotProps={term === terms[0] ? { htmlInput: { "data-first-term": true } } : undefined}
       size={desktop ? "medium" : "small"}
-      id={term.id}
-      name={term.id}
+      id={inputId(term)}
+      name={inputName(term)}
       label={term.label}
       placeholder={term.placeholder}
       error={!!term.error}
