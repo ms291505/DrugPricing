@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Box, Button, CircularProgress, Collapse, FormControl, FormGroup, FormLabel, Paper, TextField, Typography } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import useWidthTier from "../../hooks/useWidthTier";
@@ -6,6 +6,7 @@ import type { ChartDates } from "../../library/dates";
 import { fromKeyboard } from "../ui/focus";
 import DatesField from "./DatesField";
 import LabelerField from "./LabelerField";
+import SuggestField, { type SuggestSource } from "./SuggestField";
 import type { LabelerChoice } from "../../library/labelers";
 import IncludeCheckbox from "./IncludeCheckbox";
 import { moreFiltersLayout } from "../../library/moreFilters";
@@ -17,7 +18,10 @@ import { moreFiltersLayout } from "../../library/moreFilters";
  */
 export type SearchPanelLayout = "desktop" | "compact";
 
-/** A term: a draft that waits for Search. A text field, or the Labeler combo box. */
+/**
+ * A term: a draft that waits for Search. A text field, with suggestions when it has a `suggest`
+ * source, or the Labeler combo box.
+ */
 export type TermField = {
   /** The term's key, which names its input: `search-<id>`. */
   id: string,
@@ -26,7 +30,7 @@ export type TermField = {
   /** Its share of the row beside the other terms (default 1). */
   flex?: number,
 } & (
-  | { kind?: "text", value: string, onChange: (value: string) => void, error?: string }
+  | { kind?: "text", value: string, onChange: (value: string) => void, error?: string, suggest?: SuggestSource }
   | {
     kind: "labelers",
     value: LabelerChoice[],
@@ -132,7 +136,8 @@ export default function SearchPanel({
   const termId = useId();
   const inputName = (term: TermField) => `search-${term.id}`;
   const inputId = (term: TermField) => `${inputName(term)}-${termId}`;
-  const firstTermRef = useRef<HTMLInputElement>(null);
+  // The first term's input, or on a phone the button that opens its picker.
+  const firstTermRef = useRef<HTMLElement>(null);
   // The standalone action is mounted in a different place on a narrow panel, so crossing that
   // width (a phone turned to landscape) replaces its button. When it had focus, the new one takes
   // it, or the user's place is lost to the page. The old wrapper's ref is detached while it's
@@ -180,10 +185,26 @@ export default function SearchPanel({
         minTarget={stacked ? 44 : 24}
       />
     </Box>
+  ) : term.suggest ? (
+    <SuggestField
+      key={term.id}
+      id={inputId(term)}
+      name={inputName(term)}
+      label={term.label}
+      placeholder={term.placeholder}
+      value={term.value}
+      onChange={term.onChange}
+      error={term.error}
+      suggest={term.suggest}
+      size={desktop ? "medium" : "small"}
+      firstTerm={term === terms[0]}
+      inputRef={term === terms[0] ? firstTermRef : undefined}
+      sx={{ flex: stacked ? "none" : term.flex ?? 1, minWidth: 0 }}
+    />
   ) : (
     <TextField
       key={term.id}
-      inputRef={term === terms[0] ? firstTermRef : undefined}
+      inputRef={term === terms[0] ? firstTermRef as RefObject<HTMLInputElement> : undefined}
       slotProps={term === terms[0] ? { htmlInput: { "data-first-term": true } } : undefined}
       size={desktop ? "medium" : "small"}
       id={inputId(term)}

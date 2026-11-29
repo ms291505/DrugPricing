@@ -91,7 +91,8 @@ contract the user sees.
   screen and leaves a dropdown no room. A narrow workspace pane on a desktop keeps the dropdown.
   The field becomes a button (`TermOpener`); the picker is mounted and its text box focused
   within the tap, or iOS won't open the keyboard. It edits a copy: Labeler's Done applies the
-  picks in one change, and Cancel, Escape, and browser Back discard it. Opening pushes a history
+  picks in one change, a drug-name field's tapped suggestion or Done fills its draft (Search
+  still runs it), and Cancel, Escape, and browser Back discard it. Opening pushes a history
   entry for the same address, and every close other than Back consumes it.
 - **One `SearchPanel` per page** (`library/searchCriteria.ts` holds one criteria object per search
   type). The pages pass it their fields as data and it owns the arrangement, so the two pages can't

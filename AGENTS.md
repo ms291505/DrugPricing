@@ -39,9 +39,10 @@ A drug search can reveal a health condition, so search terms stay with the user.
 - **Never record a search term on the server:** not in stdout, logs, traces, or error reports.
 - **Searches are POSTs** so their terms stay out of URLs, which proxies, access logs, and tracing
   record by default. Keep new searches that way.
-- **Labeler names are matched in the browser** (`client/src/library/labelers.ts`) against the
-  full list `fda-products/labelers` sends, so nothing typed in the Labeler field leaves the
-  browser.
+- **Labeler and drug names are matched in the browser** (`client/src/library/labelers.ts` and
+  `drugNames.ts`) against the full lists `fda-products/labelers`, `nadac-prices/names`, and
+  `fda-products/names` send, so nothing typed in Labeler leaves the browser, and a drug name
+  leaves it only in the Search POST.
 - **The workspace is the only search state kept between visits.** Standalone Search state
   (criteria and shared pins) is in `sessionStorage`, kept until the browser tab closes. Settings
   and the last Search source stay in `localStorage` because they reveal nothing about a search.

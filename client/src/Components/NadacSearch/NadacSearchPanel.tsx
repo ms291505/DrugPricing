@@ -1,4 +1,5 @@
-import { useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLastAsOfDate } from "../../hooks/useAppInit.ts";
 import { NadacOfferContext } from "../../Context/searchNavigation";
 import { useNadacSearchContext } from "../../Context/NadacSearchContext.tsx";
 import { useNadacSearch, type NadacResultView } from "../../hooks/useNadacSearch.ts";
@@ -6,7 +7,7 @@ import useRenameAfterSearch, { useRestoreTitleAfterClear } from "../../hooks/use
 import { toStoredNadacNdc } from "../../library/ndc.ts";
 import { isValidNadacNdc, isValidNadacSearch, nadacTabTitle } from "../../library/nadacSearch.ts";
 import {
-  clearNadacRefine, exclusionCount, nadacActiveFilterCount, NADAC_EXCLUSION_KEYS, type BrandGeneric,
+  clearNadacRefine, exclusionCount, nadacActiveFilterCount, NADAC_EXCLUSION_KEYS, resolveSearchDates, type BrandGeneric,
 } from "../../library/searchCriteria.ts";
 import { includeLabel } from "../../library/searchToasts.ts";
 import SearchPanel, { ChoiceField, ExclusionSelect, type SearchPanelLayout } from "../SearchPanel";
@@ -37,6 +38,10 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   const { isLoading, isError, refetch } = useNadacSearch();
   const renameAfterSearch = useRenameAfterSearch();
   const restoreTitleAfterClear = useRestoreTitleAfterClear();
+
+  // The requested window, as Dates shows it: suggestions follow it before a search runs.
+  const { forDisplay: lastAsOfDate } = useLastAsOfDate();
+  const suggestDates = useMemo(() => resolveSearchDates(criteria.dates, lastAsOfDate), [criteria.dates, lastAsOfDate]);
 
   const offer = useContext(NadacOfferContext);
   // A restored tab shows the search it re-ran. Its NDC is the stored (converted) form.
@@ -105,7 +110,11 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
       onClearSearch={handleClearSearch}
       canClearSearch={criteria.ndcDescription !== "" || criteria.ndc !== "" || ndcDescription !== "" || ndc !== ""}
       terms={[
-        { id: "ndcDescription", label: "Description", value: ndcDescription, onChange: setNdcDescription, flex: 2 },
+        {
+          id: "ndcDescription", label: "Description", value: ndcDescription, onChange: setNdcDescription, flex: 2,
+          // Changing Dates or OTC changes what's suggested at once, with no fetch.
+          suggest: { source: "nadac", includeOtc: criteria.includeOtc, dates: suggestDates },
+        },
         { id: "ndc", label: "NDC", value: ndc, onChange: handleNdcChange, error: ndcError },
       ]}
       dates={criteria.dates}
