@@ -18,6 +18,8 @@ public static class FdaProductEndpoints
     fdaProductGroup.MapPost("/advanced-search", PostAdvancedSearch);
     // A GET: the whole list, with nothing the user typed in it.
     fdaProductGroup.MapGet("/labelers", GetLabelers);
+    // A GET for the same reason: the client matches typed names against the list itself.
+    fdaProductGroup.MapGet("/names", GetNames);
 
     return fdaProductGroup;
   }
@@ -58,5 +60,15 @@ public static class FdaProductEndpoints
   {
     var groups = await fdaProductService.ListLabelerGroupsAsync(cancellationToken);
     return TypedResults.Ok(new { data = groups });
+  }
+
+  /// <summary>Every priced brand and generic name, for the client's name suggestions.</summary>
+  private static async Task<IResult> GetNames(
+    [FromServices] FdaProductService fdaProductService,
+    CancellationToken cancellationToken
+  )
+  {
+    var names = await fdaProductService.ListNamesAsync(cancellationToken);
+    return TypedResults.Ok(new { data = names });
   }
 }

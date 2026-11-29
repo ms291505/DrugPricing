@@ -75,8 +75,10 @@ query it runs, use the [`add-server-search`](.agents/skills/add-server-search/SK
 
 Endpoints whose use isn't obvious from `Endpoints/`: the client reads only the NADAC date range
 from `app-init`, not its name lists; `nadac-prices/advanced-search` is a stub; POST
-`fda-products/advanced-search` is the FDA page's only search; and `fda-products/labelers` sends
-every labeler group.
+`fda-products/advanced-search` is the FDA page's only search; `fda-products/labelers` sends
+every labeler group; and `nadac-prices/names` and `fda-products/names` send every searchable
+description (with its price dates and the as-of calendar) and every priced brand and generic name,
+for the autocomplete fields to match in the browser.
 
 - **Every search counts its rows first and refuses past `SearchLimits.MaxRows`** with a 422
   `too-many-rows` (`Endpoints/SearchErrors.cs`) before loading anything, and returns

@@ -49,6 +49,19 @@ public class NadacService
     return (asOfDates.Min(), asOfDates.Max());
   }
 
+  /// <summary>
+  /// Every description long enough to search, cached by the repository, and every as-of date in
+  /// ascending order, which the client snaps the search window to before filtering names.
+  /// </summary>
+  public async Task<(List<NadacName> names, List<DateOnly> asOfDates)> ListNamesAsync(
+    CancellationToken cancellationToken = default
+  )
+  {
+    var names = await _nadacRepo.ListNamesAsync(MIN_NDC_DESCRIPTION_LENGTH, cancellationToken);
+    var asOfDates = await _nadacRepo.ListAsOfDatesAsync(cancellationToken);
+    return (names, asOfDates);
+  }
+
   public bool ValidateNdcDescription(string ndcDescription)
   {
     return (ndcDescription.Length >= MIN_NDC_DESCRIPTION_LENGTH);

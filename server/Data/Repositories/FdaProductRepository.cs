@@ -81,6 +81,59 @@ public class FdaProductRepository : IFdaProductRepository
     return _cache.SetList(CacheKeys.FdaLabelerGroups, LabelerGroups.Group(rows), CacheDuration.Reference);
   }
 
+  public async Task<List<FdaName>> ListNamesAsync(
+    int minLength,
+    CancellationToken cancellationToken = default
+  )
+  {
+    if (_cache.TryGetValue(CacheKeys.FdaNames, out List<FdaName>? cachedNames))
+      return cachedNames!;
+
+    // One row per field and lower-cased, trimmed name of active products, kept when one of its
+    // products has a priced package (in DrugPackages), as the labeler list defines priced.
+    // count(*), not count(DISTINCT "Id"), keeps it a hash aggregate: no product lists one
+    // generic name twice (0 on dev, 2026-11-29), and the count only ranks.
+    var names = await _db
+      .Database.SqlQuery<FdaName>(
+        $"""
+        WITH priced AS (
+          SELECT DISTINCT k."ProductNdc"
+          FROM "FdaPackages" k
+          JOIN "DrugPackages" d ON d."Ndc" = k."NdcPackageCodeStripped"
+          WHERE k."DelistedAt" IS NULL
+        ),
+        products AS (
+          SELECT
+            p."ProprietaryName",
+            p."NonProprietaryName",
+            lower(p."ProductTypeName") <> 'human otc drug' AS is_rx,
+            r."ProductNdc" IS NOT NULL AS is_priced
+          FROM "FdaProducts" p
+          LEFT JOIN priced r ON r."ProductNdc" = p."ProductNdc"
+          WHERE p."DelistedAt" IS NULL
+        ),
+        names AS (
+          SELECT 'brand' AS field, btrim("ProprietaryName") AS name, is_rx, is_priced FROM products
+          UNION ALL
+          SELECT 'generic', btrim(generic), is_rx, is_priced
+          FROM products, unnest("NonProprietaryName") AS generic
+        )
+        SELECT
+          field AS "Field",
+          min(name) AS "Name",
+          count(*)::int AS "ProductCount",
+          bool_or(is_rx AND is_priced) AS "HasRx"
+        FROM names
+        WHERE char_length(name) >= {minLength}
+        GROUP BY field, lower(name)
+        HAVING bool_or(is_priced)
+        """
+      )
+      .ToListAsync(cancellationToken);
+
+    return _cache.SetList(CacheKeys.FdaNames, names, CacheDuration.Reference);
+  }
+
   public async Task<LimitedRows<List<FdaProductDetail>>> ListAdvancedSearchResultsAsync(
     AdvancedFdaSearchRequest request,
     int limit,

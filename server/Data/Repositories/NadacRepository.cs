@@ -35,6 +35,47 @@ public class NadacRepository : INadacRepository
     return _cache.SetList(CacheKeys.NadacAsOfDates, asOfDates, CacheDuration.Default);
   }
 
+  public async Task<List<NadacName>> ListNamesAsync(
+    int minLength,
+    CancellationToken cancellationToken = default
+  )
+  {
+    if (_cache.TryGetValue(CacheKeys.NadacNames, out List<NadacName>? cachedNames))
+      return cachedNames!;
+
+    // Each NDC's price dates in one hash aggregate (about 0.6 s on dev), then each description's
+    // over its NDCs. Not DISTINCT ON ("Ndc") ... ORDER BY "AsOfDate" DESC, which takes 12 s.
+    var names = await _db
+      .Database.SqlQuery<NadacName>(
+        $"""
+        WITH ndc_dates AS (
+          SELECT
+            "Ndc",
+            min("AsOfDate") AS first_date,
+            max("AsOfDate") AS last_date,
+            min("AsOfDate") FILTER (WHERE NOT "IsOtc") AS first_rx,
+            max("AsOfDate") FILTER (WHERE NOT "IsOtc") AS last_rx
+          FROM "NadacPrices"
+          GROUP BY "Ndc"
+        )
+        SELECT
+          min(d."NdcDescription") AS "Name",
+          count(*)::int AS "NdcCount",
+          min(n.first_date) AS "FirstAsOfDate",
+          max(n.last_date) AS "LastAsOfDate",
+          min(n.first_rx) AS "FirstRxAsOfDate",
+          max(n.last_rx) AS "LastRxAsOfDate"
+        FROM "DrugPackages" d
+        JOIN ndc_dates n ON n."Ndc" = d."Ndc"
+        WHERE char_length(btrim(d."NdcDescriptionLower")) >= {minLength}
+        GROUP BY d."NdcDescriptionLower"
+        """
+      )
+      .ToListAsync(cancellationToken);
+
+    return _cache.SetList(CacheKeys.NadacNames, names, CacheDuration.Reference);
+  }
+
   public async Task<LimitedRows<List<NadacPrice>>> ListSearchResultsAsync(
     string ndcDescription,
     string ndc,

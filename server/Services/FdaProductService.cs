@@ -42,6 +42,12 @@ public class FdaProductService
     CancellationToken cancellationToken = default
   ) => _fdaProductRepo.ListLabelerGroupsAsync(cancellationToken);
 
+  /// <summary>
+  /// Every priced brand and generic name long enough to search, cached by the repository.
+  /// </summary>
+  public Task<List<FdaName>> ListNamesAsync(CancellationToken cancellationToken = default) =>
+    _fdaProductRepo.ListNamesAsync(MIN_NAME_LENGTH, cancellationToken);
+
   public async Task<List<string>> ListUniqueDosageFormNamesAsync()
   {
     var dosageFromNames = await _fdaProductRepo.ListUniqueDosageFormNamesAsync();

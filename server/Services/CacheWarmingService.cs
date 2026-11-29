@@ -22,10 +22,11 @@ public class CacheWarmingService : IHostedService
     var nadacService = scope.ServiceProvider.GetRequiredService<NadacService>();
 
     await WarmAsOfDates(nadacRepo, cancellationToken);
-    // The repository caches the labeler groups itself.
-    await scope
-      .ServiceProvider.GetRequiredService<IFdaProductRepository>()
-      .ListLabelerGroupsAsync(cancellationToken);
+    // The repositories cache the labeler groups and name lists themselves.
+    var fdaService = scope.ServiceProvider.GetRequiredService<FdaProductService>();
+    await fdaService.ListLabelerGroupsAsync(cancellationToken);
+    await nadacService.ListNamesAsync(cancellationToken);
+    await fdaService.ListNamesAsync(cancellationToken);
     await WarmDefaultSearches(nadacRepo, cache, nadacService, cancellationToken);
   }
 
