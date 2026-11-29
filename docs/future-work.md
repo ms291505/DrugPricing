@@ -171,8 +171,21 @@ results so stale-price indicators use the correct publication date.
 - **`fda-products/advanced-search` could take over the `/search` name.** The old
   `/api/fda-products/search` was deleted with the search result cap, so the name is free. Keep it
   a POST with a JSON body: search terms stay out of URLs (see Privacy in AGENTS.md).
-- **The client bundle is over 500 kB,** and `npm run build` warns about the chunk size. Split it
-  (lazy routes, or a manual chunk for MUI X and recharts) once load time matters.
+- **Defer Search and Workspace code until the first visit** (2026-11-28).
+  `App.tsx` imports both up front and mounts Workspace even on Welcome, so the first page
+  downloads MUI X Data Grid and Recharts. In a temporary production build, lazy-loading those
+  routes and the standalone pinned section reduced initial JavaScript from 490 kB to 191 kB
+  gzipped (61%). The largest deferred search chunk was 513 kB minified, still over Vite's
+  500 kB warning threshold. These figures measure build output. Browser load times are still
+  to be measured.
+  - Load each feature on its first visit, then keep it mounted so navigating away and back
+    preserves its state. Compare cold loads for Welcome, direct FDA and NADAC links, and a
+    restored Workspace.
+  - The [deploy workflow](../.github/workflows/deploy.yml) removes old hashed assets. An open
+    tab can fail to load a deferred chunk after deployment. Handle `vite:preloadError` by
+    offering a refresh. See [Vite's load error handling](https://vite.dev/guide/build.html#load-error-handling).
+  - If direct Search loads are still slow, defer MUI X Data Grid until results appear and
+    Recharts until a chart needs to render.
 - **The price columns' number filters ignore units.** A column-menu filter such as Latest Price
   `> 0.05` compares $/each with $/mL (`ResultTables/priceColumns.tsx`). Sorting already groups by
   unit (`compareUnitPrices`). Make the filters unit-aware (a custom filter operator that also
