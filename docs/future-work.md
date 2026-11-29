@@ -5,30 +5,6 @@ it ships. The code and pull request preserve the implementation history.
 
 ## Decided
 
-### FDA strength and price activity filters, and a labeler search (2026-11-27)
-
-Plan: [docs/plans/fda-strength-activity-labeler.md](plans/fda-strength-activity-labeler.md).
-Strength and Price activity (Dropped, Rose, Dipped or spiked, Stable, Insufficient history) are
-new FDA refine filters. Labeler is a new load field, a combo box that narrows a brand or
-generic name search to the companies picked; a labeler alone isn't a search (decided
-2026-11-27). The server groups the 7,821 labeler spellings into about 5,100 labelers by
-normalized name and labeler code and caches the list. The client matches typed text against it
-in memory, misspellings included ("pfeizer" → Pfizer), and the search sends labeler codes.
-Matching runs in the client, which has the unit tests and keeps typed text in the browser.
-
-Size: medium. Two PRs (the filters, client only; then the labeler search, after the result cap).
-
-Left out of the plan, to revisit once it ships:
-
-- **"Search this labeler" from a results row**, which turns Help's "Finding a company's
-  products" steps into one click. It needs the row's labeler codes (the product NDC's first
-  segment) and a name for the chip; decide where it lives with the row details drawer idea.
-- **Group the More filters "Labeler in results" list by labeler group**, so Dr. Reddy's is one
-  entry, not one per spelling. The client would need each product's group.
-- **Labeler suggestions narrowed by the other terms** (only the labelers that make Eliquis).
-- **Parent-company aliases** ("Bristol-Myers Squibb" → E.R. Squibb & Sons): the data doesn't
-  hold them, and a hand-kept table would go stale.
-
 ### Search autocomplete with misspelling suggestions (2026-11-02)
 
 Plan: [docs/plans/autocomplete.md](plans/autocomplete.md). Suggestions as the user types in the NADAC
@@ -73,15 +49,16 @@ response, and its price change list (about 4,000,000 characters) is far over
   "calcium" (285) are among the most common words in NADAC descriptions, and "sodium chloride",
   "potassium chloride" and "calcium carbonate" are drugs. Only suffix forms count as salt words;
   those three searches are allowed examples in the shared tests.
-- **Both ends enforce it**, like the minimum lengths:
-  - The client doesn't search. The field shows why ("Add a drug name: "tablet" describes a
-    form, not a drug"), and Search stays disabled. See `library/searchCriteria.ts`,
-    `nadacSearch.ts` and `fdaNadacHandoff.ts`, which check the minimums today.
-  - The server returns 400 for a blocked term, even when an NDC is also given. Today
-    `NadacPriceEndpoints.GetWithSearch` handles a too-short description differently: it blanks
-    it and returns 400 only when description and NDC are both empty, so `ndcDescription=tablet`
-    with an NDC would silently drop "tablet". See `NadacService.ValidateNdcDescription` and
-    `FdaProductService.ValidateNameSearch`, and their callers in `Endpoints/`.
+- **Both the client and server would enforce the rule.**
+  - The client would disable Search and explain the blocked term in the field, for example,
+    “Add a drug name. ‘tablet’ describes a dosage form.” The browser can use the typed word in
+    this local message. See `library/searchCriteria.ts`, `nadacSearch.ts`, and
+    `fdaNadacHandoff.ts`, which check the minimums today.
+  - The server would return 400 for a blocked term even with a valid NDC, using a message
+    that omits the search text, such as “Include a drug name in your search.”
+    Today `NadacPriceEndpoints.PostSearch` searches “tablet” because it meets the five-character
+    minimum. With a valid NDC, it searches using both. A shorter description such as “tab”
+    is dropped, so the endpoint searches by NDC alone or returns 400 if no NDC was supplied.
 - **Scope:** NADAC description and the FDA brand and generic name fields. NDC search is not
   affected.
 - **The server owns every search rule and serves it in `/api/app-init`.**
@@ -106,8 +83,7 @@ response, and its price change list (about 4,000,000 characters) is far over
     rule as the server (split into words, ignore case and punctuation), with a test on each
     side for the same examples.
   - When app-init fails or hasn't loaded yet, the client skips its own checks and sends the
-    search. The server's 400 must then carry the same readable message, shown by
-    `QueryErrorToast`, so no rule needs a client fallback copy.
+    search. For a blocked term, `QueryErrorToast` shows the server’s generic 400 message.
 - Check the default searches (the list in `Services/CacheWarmingService.cs`), the Help search examples and
   `reporting/TEST_DRUGS.md` against the rule.
 
@@ -256,6 +232,18 @@ results so stale-price indicators use the correct publication date.
 
 ## Ideas
 
+### FDA labeler follow-ups
+
+- **"Pick this labeler" from a results row.** Use the first segment of the product NDC to find
+  the labeler group in the existing picker. Keep the current name search and apply every code
+  in that group, as in Help’s "Finding a company’s products." Decide where to put the action
+  when planning the row details drawer.
+- **Group the More filters "Labeler in results" list by labeler group**, so Dr. Reddy's is one
+  entry, not one per spelling. The client would need each product's group.
+- **Labeler suggestions narrowed by the other terms** (only the labelers that make Eliquis).
+- **Parent-company aliases** ("Bristol-Myers Squibb" → E.R. Squibb & Sons): the data doesn't
+  hold them, and a hand-kept table would go stale.
+
 ### Previous and Next in the change chart dialog
 
 Step through a list's changes without closing the dialog.
@@ -264,10 +252,12 @@ Step through a list's changes without closing the dialog.
 
 One multi-series chart of a group's packages, in the same dialog, for comparing.
 
-### Browser Back closes dialogs
+### Close a dialog with Back and stay on the current page
 
-On a phone, Back with a full-screen dialog open leaves the page; Help has the same problem. It
-needs a history entry when a dialog opens.
+Global dialogs such as Help already close when Back or Forward navigates away. Give both
+global and local dialogs a history entry when they open so pressing Back dismisses the
+dialog and keeps the user on the same page. This also applies to full-screen dialogs on phones.
+If you dismiss the dialog with Close or Escape, the next Back returns to the previous page.
 
 ### Smaller search responses (2026-11-12)
 
