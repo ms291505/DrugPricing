@@ -1,8 +1,9 @@
 # AGENTS
 
 Orientation for coding and review agents, and the entry point for project guidance (`CLAUDE.md`
-only points here). Chart and card design rules are in [client/CHARTS.md](client/CHARTS.md).
-Procedures for one kind of change are skills, listed under [Skills](#skills).
+only points here). Client rules are in [client/AGENTS.md](client/AGENTS.md): read it before
+editing or reviewing `client/`. Procedures for one kind of change are skills, listed under
+[Skills](#skills).
 
 The [documentation index](docs/README.md) includes the [writing style guide](docs/README.md#writing-style). Keep implementation
 plans in `docs/plans/`, review observations in `docs/reviews/`, and draft user-facing copy in
@@ -97,261 +98,21 @@ dotnet ef migrations add <Name>
 
 ## Client (`client/`)
 
-`src/App.tsx` (router, theme, React Query) · `src/api/` (calls; `types.ts` maps wire types to
-domain types, including date strings to `Date`) · `src/library/` (domain types and pure logic,
-unit tested) · `src/hooks/` · `src/Context/` (global and per-tab state; per-tab provider stacks
-in `TabProviders.tsx`; every context lives here, even one with a single provider and reader such
-as `pageVisibility.ts`, so others can find and reuse it) · `src/theme.ts` (every color; see Theme below) ·
-`src/library/constants.ts`.
+React 19 + TypeScript + Vite + MUI. **Read [client/AGENTS.md](client/AGENTS.md) before editing or
+reviewing `client/`**: it holds the client rules, and Claude Code loads it with
+`client/CLAUDE.md` once a client file is read. Chart and card rules are in
+[client/CHARTS.md](client/CHARTS.md), and result tables in [client/RESULTS.md](client/RESULTS.md).
 
-Feature folders in `src/Components/`: `Workspace/` (the primary UI), `NadacSearch/`, `FdaSearch/`,
-`SearchPanel/` and `ResultsSection/` (the frames and fields both search pages are built from),
-`Charts/` (`LineViz`, `BarViz`, `UnitSplit`, legend, View data), `ExplorerGrid/` (the card system
-both pages share), `ResultTables/` (the NADAC, FDA product and FDA package results tables), plus
-supporting UI. Each search page is its panel (`*SearchPanel`), its results (`*Results`, in a
-`ResultsSection`) and `PinnedSection`. A results page's charts read a `ChartSource` (its shown
-prices, loaded prices, origin, colors and dates at one series level; `useNadacChartSource`,
-`useFdaChartSource`). NADAC has one; FDA has two, its detail level and packages, and price
-change lists always take the package one. `Collection/` is a proof of concept: a registered tab type
-the tab creator doesn't offer (see "Workspace redo" in docs/future-work.md).
-
-### Result tables
-
-Each search uses `ResultTable` for paging, selection, and columns. Build rows in
-`library/resultRows.ts` using the same unit summaries as their charts. Keep Latest Price
-visible on phones, save only column visibility overrides, and preserve the keyboard focus
-and selection rules when changing chart actions. See [Result tables and search charts](client/RESULTS.md)
-for the layout, price activity, and chart card behavior.
-
-### Workspace
-
-`WorkspaceContext` owns the tabs, `layoutMode` and `paneAssignment`; `TabInstance` renders a
-tab's provider and page from `library/tabTypeRegistry.ts`. Hidden tabs stay mounted.
-
-- **A workspace always has a tab.** Startup falls back to one blank tab, and closing the only tab
-  leaves a blank one: `removeTab` passes the reducer a `fallback` and returns the tab that takes
-  over the pane, which the drawer focuses after a keyboard close.
-  "Clear workspace" (`clearWorkspace`, the reducer's `reset`) starts over with one blank tab and
-  deletes every tab's saved state; it takes two clicks (`ui/ConfirmButton`).
-- **Keep imports acyclic and provider modules component-only**, or dev hot updates break.
-  `tabTypeRegistry.ts` imports every page, so `library/tabType.ts` (types, default titles)
-  imports no components. The workspace contexts and hooks are in `Context/workspaceContexts.ts`
-  (null defaults that throw outside the provider), and `WorkspaceContext.tsx` exports only the
-  provider.
-- **A tab switch must not re-render hidden tabs.** The context is split into narrow hooks:
-  `useWorkspaceTabs`/`useWorkspaceTab(id)`, `useWorkspacePanes` (changes on every switch),
-  `useMobileDrawer` (every tab tap on a phone), and `useWorkspaceActions` (stable). Code inside a
-  tab or drawer row must not read the panes or the drawer state; don't bring back one catch-all
-  value. `workspaceReducer` (`library/workspace.ts`) keeps the identity of every tab it doesn't
-  change, and `TabInstance`/`DrawerTab` are `memo`'d on that. `TabInstance` also memoizes its
-  page element, so showing or hiding a tab doesn't re-render the page.
-- Hidden panes use `content-visibility: hidden` (else `display: none`), all in one grid cell, so
-  showing a tab reuses its layout and its charts see no resize. Split layouts would need their
-  own grid.
-- A search tab is renamed after each search while its title follows its search: the default, or
-  the title the previous search gave it (`titleFollowsSearch`; NADAC: `nadacTabTitle` in
-  `library/nadacSearch.ts`; FDA: `fdaTabTitle`). Clear search gives such a tab back its default
-  title (`titleAfterClear`); a name the user chose is never replaced. Reading the tab list
-  re-renders a page on every tab change, so only the search panels read it
-  (`useRenameAfterSearch`, `useRestoreTitleAfterClear`), and `NadacResults` and `FdaResults` are
-  `memo`'d.
-
-### Standalone Search navigation
-
-`/search/fda` and `/search/nadac` mount each source on its first visit, then keep it mounted
-across all routes (`KeptPage`, using the workspace tabs' shared `hiddenPaneSx` and
-`PageVisibleContext`). Memoized page elements preserve state and avoid route-switch renders;
-`KeptPage` restores each page's document scroll. Source tabs live inside the standalone search
-panels; workspace tabs omit them. `/search` returns to the last source (FDA initially), saved
-under `drugpricing.v<VERSION>.last-search-source`, separate from Settings. Bare and unknown
-addresses always show Welcome. Legacy
-`/fda-search` and `/nadac-search` addresses redirect. Empty FDA results offer a one-click
-handoff to standalone NADAC through the stable action in `Context/searchNavigation.ts`;
-only that explicit handoff changes NADAC's draft and runs the copied terms.
-
-Standalone criteria providers (`Context/StandaloneSearchProviders.tsx`) inherit a single
-`PinnedItemsProvider` around just the two `/search` sources, with one `PinnedSection` below
-the active source. Their criteria and shared snapshots live in `sessionStorage` (the
-shared ones under `drugpricing.v<VERSION>.search-pins`), moved there from `localStorage` once by
-`migrateStandaloneSearchState`; `loadSearchPins` merges legacy standalone pins, and
-`saveSearchPins` clears the old copies only after a successful shared save. Workspace
-`TabProviders` still give each tab its own pins. Never lift the standalone pin provider around
-the workspace.
-
-Standalone Search's Add search to workspace action is an outlined button, like Clear search, at
-the right of the More filters and Clear filters row, once a search has been run; narrow panels
-give it its own wrapped row, where it is touch-sized. No caption beside it: Help's "Workspace
-tabs and what they save" explains that Search state stays in the browser tab (removed
-2026-11-27). The action renders inside the source provider and copies applied criteria with
-fixed dates, FDA detail level and all shared pins. Workspace tabs omit the action.
-`addSearchTab` writes initial tab state before dispatching an add with `show`, so the provider's
-first read restores it; a failed save opens no tab.
-`WorkspaceReadOnlyContext` is separate from tabs, panes and stable actions. Only controls that
-depend on write availability read it. The action checks storage's read-only flag again at click.
-
-### Data rules that apply everywhere
+Rules for every layer that the client shows most:
 
 - **Dates:** API dates are calendar days that `new Date("YYYY-MM-DD")` reads as UTC midnight.
-  Every display goes through the UTC helpers in `library/dates.ts`; local formatting shows the
-  day before in the Americas.
+  Every display goes through the UTC helpers in `client/src/library/dates.ts`; local formatting
+  shows the day before in the Americas.
 - **Never assume one price per NDC per date.** At FDA product level, several packages share a
-  series; charts and tables average them per date (`seriesByDate` in `library/prices.ts`, which
-  holds the price math both share).
-- **Never put two pricing units on one axis** (`UnitSplit`) **or in one figure.** A few products
-  (19 as of 2026-11, EA and GM) have packages priced in different units; the FDA product table
-  shows them as "Mixed units" with their latest price date (`summarizeByUnit`).
-- **Price axes may exaggerate a change at most `MAX_AXIS_EXAGGERATION` times** (`fittedPriceAxis`);
-  don't fit tighter.
-- **Pinned items are snapshots**: searches and filters never change them, and system items
-  (derived from the search) are never stored; a pinned copy of a price change list is a snapshot
-  of its packages' shown prices, not the card. A change to one redraws only its card: read the
-  narrow hooks in `Context/pinnedItemsContexts.ts`, never the whole list from a card. Details in
-  [client/CHARTS.md](client/CHARTS.md).
-- **Search criteria** (`library/searchCriteria.ts`): one
-  object per search type, edited in one panel per page (`SearchPanel`). The pages pass it their
-  fields as data and it owns the arrangement, so the two can't drift apart. It has two layouts,
-  picked by the panel's own width (`useWidthTier`), never the window's: `desktop` from `md` up
-  (heading, description, full-height fields) and `compact` below (no heading, small fields).
-  In both, the filter groups share a row and wrap when they don't fit. More filters groups its
-  lists by concept (`FilterGroup`: Drug details, then Pricing), and its columns follow the
-  fields and the panel's tier (`moreFiltersLayout`). Workspace tabs force
-  `compact` (`panelLayout`). A new arrangement is a new `SearchPanelLayout`, not a prop that
-  changes wording. *Load* fields (text terms, FDA's Labeler picks, Dates) go to the server
-  unless what's loaded holds them (`nextLoad`); *refine* fields narrow the loaded result in
-  the client, never fetching. **The user never has to know which is
-  which:** only the text terms wait for Search, and every other field, Dates and Labeler picks included, applies
-  at once (typed dates after a short pause).
-  Search is disabled while the terms are the search on screen (unless it failed), so it lighting
-  up is the hint to press it. **Clear search**, beside it, puts every field back to a new tab's
-  (`clearSearch`, `useSearchLoad`'s `clear`), so nothing loads; pins, the tab and FDA's detail
-  level stay. `nextLoad` keeps what's loaded when only the dates narrowed.
-  Each page calls its view hook once (`useRefinedNadacSearch`/`useRefinedFdaSearch`) and passes
-  the result down: the refined rows (`refineNadac`/`refineFda`), the dates shown, the
-  from-results lists' options and the hidden counts. Chart provenance and colors read the loaded
-  result. A from-results list offers what the page could show before exclusions
-  (`*FilterOptions`), so it never lists a value an Include box hides. FDA's Strength list
-  matches `strengthLabel` ("Not listed" when a product has none) and sorts by number
-  (`compareStrength`). FDA's Price activity list is a fixed refine field, like the Include boxes:
-  a new search keeps it. It hides packages whose activity category (`PriceActivity.category`,
-  what the row's label says) is excluded, never packages without prices or in two units, and
-  always lists all five categories, so an exclusion carried to a result without that category
-  stays visible. `refinePackage` skips the activity work while nothing is excluded and caches
-  each loaded package's category by dates and excluded units (`packageCategory`), since the page
-  refines several times per change. Activity is judged over the shown dates even when
-  refining over every loaded date (`refineFda`'s `activityDates`, for `loadedPrices`), so charts
-  get the packages the table shows. Tabs hold criteria
-  through `useSearchLoad`. FDA always loads sample and no-price packages and hides them by
-  default, and both pages hide OTC by default (Include boxes, each with a "(N hidden)" count).
-  When the filters hide every result, the table says why and offers the fix
-  (`hiddenResultsHint`).
-- **Search dates** default to the last `DEFAULT_NADAC_SEARCH_MONTHS` of loaded data (ending
-  today if `app-init` fails) on both pages, and are the window of everything on the page (there
-  is no separate chart dates control). NADAC's server snaps both dates to loaded as-of dates;
-  FDA's filters strictly, so the client widens its request (`widenToAsOfDates`) and snaps the
-  same way (`fdaShownDates`). The snap reaches less than one week (as-of dates are weekly).
-  On a narrow panel the Dates presets take the whole row as equal 44px buttons with short
-  labels (`ChartDatesControl`'s `fill`), as do a pinned chart's on a phone (below `sm`, by
-  window width, like the dialogs); wider panels and desktop pinned charts keep the small group.
-- React Query doesn't refetch on focus or reconnect: every mounted tab would refetch at once.
-- **A search's toasts show only while its page is on screen** (`PageVisibleContext` in
-  `Context/pageVisibility.ts`): a workspace tab while shown on the workspace route, a standalone
-  page while mounted. Errors (`QueryErrorToast`) come back each time the page is shown. Results
-  ("N products found") (`SearchResultToast`) show once per Search,
-  waiting if it arrived while hidden, and never for the search a restored tab re-runs on load
-  or for a change of dates, fetched or not (`useNewSearchResult`). App-wide toasts: failed storage writes, another window's changes, Pin.
-
-### UI conventions
-
-- **Multi-line JSX goes in parentheses, starting on its own line** (`return (`, `=> (`, `= (`),
-  with the closing `)` under the line that opened it. ESLint enforces it
-  (`@stylistic/jsx-wrap-multilines`), but `--fix` adds the parentheses without reindenting, so
-  indent the block yourself.
-- **Same behavior on every screen.** Layout adapts to the width tier; interaction doesn't. A
-  phone-only or desktop-only interaction needs a stated reason in its plan.
-- **Accessibility: WCAG 2.2 Level AA.** Start with semantic HTML and MUI's built-in keyboard and
-  focus behavior. Give controls accessible names and visible keyboard focus, keep a logical
-  navigation order, and make status messages available to screen readers (an always-mounted
-  `role="status"` line; new content doesn't take focus). Add custom focus handling only for a
-  specific usability problem, and say why in a comment beside it. Try the flow with a keyboard
-  first: if you can tell where you are and continue, keep the default. Helpers are in
-  `Components/ui/focus.ts`. Two project rules for touch: don't focus a text field from code unless
-  `fromKeyboard(event)` or the user asked to type (it opens the phone keyboard), and no
-  `event.currentTarget.focus()` in click handlers (ESLint rejects it). Custom `&:hover` styles go
-  inside `@media (hover: hover)`; open or selected states need their own look. Targets are at
-  least 24px (2.5.8); 44px on narrow layouts.
-- **Theme:** `src/theme.ts` is the only place a color is written. It names each one once in
-  `COLORS`, maps them to MUI roles, and adds two custom roles: `palette.chart` (series, `rise`,
-  `drop`) and `palette.inverse` (light surfaces: the tab button, `HtmlTooltip`). Components use
-  roles only (`"text.secondary"` in `sx`, `theme.palette.divider` in code, via `useTheme`, never
-  by importing `theme`). ESLint rejects hex, `rgb()`/`hsl()` and named colors elsewhere in `src/`
-  (tests are exempt).
-  There are two themes, `darkTheme` (the app's own) and `lightTheme` (MUI's default plus the
-  custom roles), picked by the `colorMode` setting (`THEMES`, applied in `App.tsx`). Pinned charts
-  store series colors, so `ChartItemBody` redraws them in the current palette's slot
-  (`themedSeriesColor`). To retheme, edit `COLORS` and run `npm test`; the steps are at the top of
-  `theme.ts`. Corners
-  come from `BORDER_RADIUS` there (`shape.borderRadius`; `sx` `borderRadius: 1` is one unit).
-- **Global modal** (`openModal`, `openHelp`) is an MUI `Dialog`: 600px (`maxWidth="sm"`), full
-  screen below `sm`, its title and close button in one header row (`TitleBar`). It owns the
-  width, height and padding; its contents bring no `Container`, outer padding or page heading
-  (`About` and `OnBoarding` take `showHeading={false}`). Settings apply at once, so it has no
-  Save button. The phone drawer closes before a modal opens and passes `returnFocus` (its
-  toggle). Openers read only `useGlobalModalActions` (stable); `GlobalModal` alone reads the
-  open modal, so Help buttons in every tab don't re-render. Browser Back closes a modal; a
-  modal that navigates closes itself. The price change chart dialog is a local `Dialog`, not this
-  one, because Pin inside it needs the tab's pin provider, which the root-level modal is outside.
-- **Help** is a catalog (`library/help.ts`; topic IDs are URLs, never rename one) and one
-  Markdown article per topic in `src/content/help/`, shown in the modal and at `/help/:topic`.
-  A direct `/help` load avoids workspace storage providers. Same-tab Help navigation keeps
-  the existing app and search pages mounted. `openHelp(topic, { section })` opens a topic at one
-  of its `##` headings, whose id is `helpSectionId(heading)`; renaming such a heading breaks
-  the links to it.
-- **Settings** (`library/settings.ts`, `SettingsContext`) hold app-wide preferences most people
-  never change (`barStyle`, `colorMode`, `autoPinCharts`), plus per-table column visibility overrides
-  (`columnOverrides`) edited from the results footer. They are saved once under
-  `drugpricing.v<VERSION>.settings` and
-  validated field by field. Other windows follow a change (`watchSettings`). The panel opens
-  from the gear in the app bar and from Settings in the workspace drawer. New preferences go
-  here, not in the search panel.
-
-### Persistence (`library/persist.ts`)
-
-The workspace and each search tab's state (search criteria, detail level, pinned
-items) go to `localStorage` and are restored on load; a restored tab re-runs its
-search when first shown (`active` → `searchEnabled`). Selection and system-card collapse state
-aren't saved.
-
-- Keys: `drugpricing.v<VERSION>.workspace` and `.tab.<tabId>`. Bump `VERSION` only when old data
-  would be misread; a new field is optional with a default. `pruneStoredState` deletes keys
-  outside the current prefix and state for tabs no longer in the workspace.
-- Every read is validated field by field with its own default, so one bad pin never costs the
-  others. Failed writes warn once with a toast.
-- Tab providers load once on mount and save on every change. Blank tabs save nothing. Closing a
-  tab or changing its type removes its state. Standalone pages use `STANDALONE_TAB_IDS`.
-- **The workspace is the only search state kept between visits.** Standalone Search state (criteria
-  and shared pins) is in `sessionStorage`, kept until the browser tab closes; Settings and the
-  last Search source stay in `localStorage` because they reveal nothing about a search.
-- **Several windows:** when another window writes a value this one didn't, `watchOtherWindows`
-  makes this one read-only and asks for a reload, or pruning would delete the other's tabs.
-- Anything that resets state when data loads undoes a restore. Store restorable state so it
-  needs no reset: filters store *exclusions*, and a search for new terms clears them
-  explicitly (`apply*Search`). Tabs saved before criteria existed are read into criteria
-  (`legacy*Criteria` in `persist.ts`) instead of bumping `VERSION`.
-
-```bash
-npm run dev      # Vite; copy .env.example to .env.development (VITE_API_URL)
-npm run build    # tsc -b && vite build
-npm run lint
-npm test         # Vitest, src/library/*.test.ts
-npm run dev:phone  # HTTPS dev server for a real phone; see [docs/phone-testing.md](docs/phone-testing.md)
-```
-
-The first phone check is Safari in the Xcode iOS Simulator on `http://localhost:5173`: real iOS
-WebKit (taps don't focus buttons, sticky hover, the on-screen keyboard), and `localhost` is a
-secure context, so `crypto.randomUUID()` works. It has no VoiceOver.
-
-Tests run in Node (no DOM, no component tests) with `TZ=America/Chicago`, so local-time date
-bugs fail. `persist.test.ts` re-imports the module per test because it keeps module state.
+  series; charts and tables average them per date (`seriesByDate` in `library/prices.ts`).
+- **The workspace is the only search state kept between visits.** Standalone Search state
+  (criteria and shared pins) is in `sessionStorage`, kept until the browser tab closes; Settings
+  and the last Search source stay in `localStorage` because they reveal nothing about a search.
 
 ## ETL (`etl/`) — Python 3.13
 
@@ -413,6 +174,10 @@ before doing or reviewing that kind of work.
 | Skill | File | Use before doing or reviewing |
 | --- | --- | --- |
 | `worktree-servers` | [.agents/skills/worktree-servers/SKILL.md](.agents/skills/worktree-servers/SKILL.md) | Starting, checking, or stopping dev servers from a worktree; changes to the slot scripts or worktree configs |
+| `add-search-field` | [.agents/skills/add-search-field/SKILL.md](.agents/skills/add-search-field/SKILL.md) | Adding or changing a NADAC or FDA search field or filter, or how Search, Clear search, load, and refine behave |
+| `persisted-state` | [.agents/skills/persisted-state/SKILL.md](.agents/skills/persisted-state/SKILL.md) | Adding or changing anything saved to `localStorage` or `sessionStorage`, or `library/persist.ts` |
+| `accessibility` | [.agents/skills/accessibility/SKILL.md](.agents/skills/accessibility/SKILL.md) | Adding or changing a control, dialog, menu, status message, focus behavior, touch target, or narrow layout |
+| `theme` | [.agents/skills/theme/SKILL.md](.agents/skills/theme/SKILL.md) | Adding a color, palette role, or chart series color, or retheming |
 
 ## Conventions
 

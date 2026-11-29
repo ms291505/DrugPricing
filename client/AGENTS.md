@@ -1,0 +1,184 @@
+# Client AGENTS
+
+Rules for editing or reviewing `client/`, kept to the ones that are easy to break without reading
+the code first. The root [AGENTS.md](../AGENTS.md) holds the rules for every layer, and its
+[Skills](../AGENTS.md#skills) table lists the procedures for one kind of change. Chart and card
+rules are in [CHARTS.md](CHARTS.md), and result tables and price activity are in
+[RESULTS.md](RESULTS.md).
+
+## Map
+
+`src/App.tsx` (router, theme, React Query) · `src/api/` (calls; `types.ts` maps wire types to
+domain types, including date strings to `Date`) · `src/library/` (domain types and pure logic,
+unit tested) · `src/hooks/` · `src/Context/` (global and per-tab state; per-tab provider stacks in
+`TabProviders.tsx`) · `src/theme.ts` (every color) · `src/library/constants.ts`.
+
+Every context lives in `src/Context/`, even one with a single provider and reader such as
+`pageVisibility.ts`, so others can find and reuse it.
+
+Feature folders in `src/Components/`: `Workspace/` (the primary UI), `NadacSearch/`, `FdaSearch/`,
+`SearchPanel/` and `ResultsSection/` (the frames and fields both search pages are built from),
+`Charts/`, `ExplorerGrid/` (the card system both pages share), `ResultTables/`, plus supporting
+UI. Each search page is its panel (`*SearchPanel`), its results (`*Results`, in a
+`ResultsSection`), and `PinnedSection`. A results page's charts read a `ChartSource` (its shown
+prices, loaded prices, origin, colors, and dates at one series level). NADAC has one; FDA has two,
+its detail level and packages, and price change lists always take the package one.
+`Collection/` is a proof of concept: a registered tab type the tab creator doesn't offer (see
+"Workspace redo" in [docs/future-work.md](../docs/future-work.md)).
+
+## Workspace
+
+`WorkspaceContext` owns the tabs, `layoutMode`, and `paneAssignment`; `TabInstance` renders a
+tab's provider and page from `library/tabTypeRegistry.ts`. Hidden tabs stay mounted.
+
+- **A workspace always has a tab.** Startup falls back to one blank tab, closing the only tab
+  leaves a blank one, and Clear workspace starts over with one blank tab and deletes every tab's
+  saved state. Clear workspace takes two clicks (`ui/ConfirmButton`).
+- **Keep imports acyclic and provider modules component-only**, or dev hot updates break.
+  `tabTypeRegistry.ts` imports every page, so `library/tabType.ts` imports no components. The
+  workspace contexts and hooks are in `Context/workspaceContexts.ts`, and `WorkspaceContext.tsx`
+  exports only the provider.
+- **A tab switch must not re-render hidden tabs.** The context is split into narrow hooks:
+  `useWorkspaceTabs`/`useWorkspaceTab(id)`, `useWorkspacePanes` (changes on every switch),
+  `useMobileDrawer` (every tab tap on a phone), and `useWorkspaceActions` (stable). Code inside a
+  tab or drawer row must not read the panes or the drawer state; don't bring back one catch-all
+  value. `workspaceReducer` keeps the identity of every tab it doesn't change, `TabInstance` and
+  `DrawerTab` are `memo`'d on that, and `TabInstance` memoizes its page element.
+- Hidden panes use `content-visibility: hidden`, all in one grid cell, so showing a tab reuses its
+  layout and its charts see no resize. Split layouts would need their own grid.
+- **A search tab's title follows its search until the user names the tab.** It's renamed after
+  each search while it has the default title or the one the previous search gave it, and Clear
+  search gives it back its default title. A name the user chose is never replaced. Reading the tab
+  list re-renders a page on every tab change, so only the search panels read it
+  (`useRenameAfterSearch`, `useRestoreTitleAfterClear`), and `NadacResults` and `FdaResults` are
+  `memo`'d.
+
+## Standalone Search
+
+- `/search/fda` and `/search/nadac` mount each source on its first visit, then keep it mounted
+  across all routes (`KeptPage`). `/search` returns to the last source (FDA at first). Bare and
+  unknown addresses always show Welcome, and the legacy `/fda-search` and `/nadac-search`
+  addresses redirect.
+- Source tabs and Add search to workspace are in the standalone search panels only; workspace
+  tabs omit them.
+- Empty FDA results offer a one-click handoff to standalone NADAC
+  (`Context/searchNavigation.ts`). Only that handoff changes NADAC's draft and runs the copied
+  terms.
+- **One `PinnedItemsProvider` wraps just the two `/search` sources**
+  (`Context/StandaloneSearchProviders.tsx`), with one `PinnedSection` below the active source.
+  Never lift it around the workspace: workspace `TabProviders` give each tab its own pins.
+- **Add search to workspace** is an outlined button, like Clear search, at the right of the More
+  filters and Clear filters row once a search has been run, and on its own touch-sized row on
+  narrow panels. It has no caption beside it (removed 2026-11-27): Help's "Workspace tabs and what
+  they save" explains that Search state stays in the browser tab. It copies the applied criteria
+  with fixed dates, the FDA detail level, and all shared pins, and a failed save opens no tab.
+  Only controls that depend on write availability read `WorkspaceReadOnlyContext`.
+
+## Search behavior
+
+Before adding or changing a search field or filter, use the
+[`add-search-field`](../.agents/skills/add-search-field/SKILL.md) skill. The rules here are the
+contract the user sees.
+
+- **The user never has to know which fields load and which refine.** Only the text terms wait for
+  Search; every other field, Dates and Labeler picks included, applies at once (typed dates after
+  a short pause). Search is disabled while the terms are the search on screen, unless it failed,
+  so it lighting up is the hint to press it.
+- **Clear search** puts every field back to a new tab's, so nothing loads; the pins, the tab, and
+  FDA's detail level stay.
+- **One `SearchPanel` per page** (`library/searchCriteria.ts` holds one criteria object per search
+  type). The pages pass it their fields as data and it owns the arrangement, so the two pages can't
+  drift apart. Its layout follows the panel's own width (`useWidthTier`), never the window's:
+  `desktop` from `md` up and `compact` below, and workspace tabs force `compact`. A new
+  arrangement is a new `SearchPanelLayout`, not a prop that changes wording.
+- **Search dates** default to the last `DEFAULT_NADAC_SEARCH_MONTHS` of loaded data (ending today
+  if `app-init` fails) on both pages, and they're the window for everything on the page: there's
+  no separate chart dates control. On a narrow panel the Dates presets fill the row as equal 44px
+  buttons (`ChartDatesControl`'s `fill`), as do a pinned chart's on a phone (below `sm`, by window
+  width, like the dialogs).
+- React Query doesn't refetch on focus or reconnect: every mounted tab would refetch at once.
+- **A search's toasts show only while its page is on screen** (`PageVisibleContext`): a workspace
+  tab while shown on the workspace route, a standalone page while mounted. Errors come back each
+  time the page is shown. A result toast ("N products found") shows once per Search, waiting if it
+  arrived while hidden, and never for the search a restored tab re-runs on load or for a change of
+  dates (`useNewSearchResult`). App-wide toasts are failed storage writes, another window's
+  changes, and Pin.
+
+## Charts and results
+
+- **Never put two pricing units on one axis** (`UnitSplit`) **or in one figure.** A few products
+  have packages priced in different units; the FDA product table shows them as "Mixed units"
+  (`summarizeByUnit`).
+- **Price axes may exaggerate a change at most `MAX_AXIS_EXAGGERATION` times**
+  (`fittedPriceAxis`); don't fit tighter.
+- **Pinned items are snapshots**, and a change to one redraws only its card. See
+  [CHARTS.md](CHARTS.md#explorer-items-system-vs-pinned).
+- Result tables build their rows in `library/resultRows.ts` from the same unit summaries as their
+  charts, keep Latest Price visible on phones, and save only column visibility overrides. See
+  [RESULTS.md](RESULTS.md) before changing a table, price activity, or a chart action.
+
+## UI conventions
+
+- **Multi-line JSX goes in parentheses, starting on its own line** (`return (`, `=> (`, `= (`),
+  with the closing `)` under the line that opened it. ESLint enforces it
+  (`@stylistic/jsx-wrap-multilines`), but `--fix` adds the parentheses without reindenting, so
+  indent the block yourself.
+- **Same behavior on every screen.** Layout adapts to the width tier; interaction doesn't. A
+  phone-only or desktop-only interaction needs a stated reason in its plan.
+- **Accessibility: UI targets WCAG 2.2 Level AA.** Before adding or changing a control, a dialog or
+  menu, focus handling, a status message, or a touch target, use the
+  [`accessibility`](../.agents/skills/accessibility/SKILL.md) skill. Two touch rules are easy to
+  break in a small edit: don't focus a text field from code unless `fromKeyboard(event)` or the
+  user asked to type (it opens the phone keyboard), and targets are 44px on narrow layouts (24px
+  elsewhere).
+- **Theme: every color is written only in `src/theme.ts`**, and components use palette roles.
+  Before adding a color, a role, or a chart series color, or retheming, use the
+  [`theme`](../.agents/skills/theme/SKILL.md) skill.
+- **Global modal** (`openModal`, `openHelp`) is an MUI `Dialog` that owns the width, height, and
+  padding (600px, full screen below `sm`, title and close button in `TitleBar`). Its contents
+  bring no `Container`, outer padding, or page heading (`About` and `OnBoarding` take
+  `showHeading={false}`). Settings apply at once, so it has no Save button. Openers read only
+  `useGlobalModalActions` (stable); `GlobalModal` alone reads the open modal, so Help buttons in
+  every tab don't re-render. The phone drawer closes before a modal opens and passes `returnFocus`
+  (its toggle). Browser Back closes a modal, and a modal that navigates closes itself. The price change chart dialog is a local
+  `Dialog` because Pin inside it needs the tab's pin provider, which the root-level modal is
+  outside.
+- **Help** is a catalog (`library/help.ts`) and one Markdown article per topic in
+  `src/content/help/`, shown in the modal and at `/help/:topic`. Topic IDs are URLs: never rename
+  one. `openHelp(topic, { section })` links to a `##` heading (`helpSectionId(heading)`), so
+  renaming that heading breaks the link.
+- **Settings** (`library/settings.ts`, `SettingsContext`) hold app-wide preferences most people
+  never change, plus per-table column visibility overrides. New preferences go here, not in the
+  search panel.
+
+## Persistence
+
+The workspace and each search tab's state (search criteria, detail level, and pinned items) go to
+`localStorage` and are restored on load; a restored tab re-runs its search when first shown.
+Selection and system-card collapse state aren't saved. Before adding or changing anything saved
+to `localStorage` or `sessionStorage`, use the
+[`persisted-state`](../.agents/skills/persisted-state/SKILL.md) skill.
+
+- Every read is validated field by field with its own default, so one bad pin never costs the
+  others.
+- **Several windows:** when another window writes a value this one didn't, this one becomes
+  read-only and asks for a reload, or pruning would delete the other's tabs.
+- **Anything that resets state when data loads undoes a restore.** Store restorable state so it
+  needs no reset.
+
+## Commands and testing
+
+```bash
+npm run dev      # Vite; copy .env.example to .env.development (VITE_API_URL)
+npm run build    # tsc -b && vite build
+npm run lint
+npm test         # Vitest, src/library/*.test.ts
+npm run dev:phone  # HTTPS dev server for a real phone; see docs/phone-testing.md
+```
+
+The first phone check is Safari in the Xcode iOS Simulator on `http://localhost:5173`: real iOS
+WebKit (taps don't focus buttons, sticky hover, the on-screen keyboard), and `localhost` is a
+secure context, so `crypto.randomUUID()` works. It has no VoiceOver.
+
+Tests run in Node (no DOM, no component tests) with `TZ=America/Chicago`, so local-time date bugs
+fail.

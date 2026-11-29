@@ -173,7 +173,7 @@ export default function ExplorerGridItem({
         </IconButton>
         {actions
           ? (
-            // Touch-sized on a phone (AGENTS.md: 44px on narrow layouts); the row has room for them.
+            // Touch-sized on a phone (client/AGENTS.md: 44px on narrow layouts); the row has room for them.
             <Box sx={{
               gridColumn: 3, gridRow: 1, display: "flex", alignItems: "center", gap: 0.5,
               ...compact && { "& .MuiIconButton-root": { width: 44, height: 44 } },
