@@ -1,7 +1,7 @@
 # Help copy: searches that match too many results
 
 Draft for the `searching` Help article ([client/src/content/help/searching.md](../../client/src/content/help/searching.md)),
-from [the search result cap plan](../plans/search-result-cap.md). The number follows
+from the search result cap plan (shipped; the plan was removed). The number follows
 `SearchLimits.MaxRows`; if the near-limit check lowers the cap, change it here and in the article.
 
 > - A search that matches more than 200,000 results shows a message above the results instead

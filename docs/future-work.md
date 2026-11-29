@@ -7,7 +7,7 @@ it ships. The code and pull request preserve the implementation history.
 
 ### Search autocomplete follow-ups (2026-11-29)
 
-Autocomplete shipped in four PRs ([docs/plans/autocomplete.md](plans/autocomplete.md)): name
+Autocomplete shipped in four PRs (#94, #96, #98, and #100): name
 suggestions in NADAC Description and FDA Brand and Generic name, matched in the browser, and a
 full-screen picker for those fields and Labeler on phones.
 
@@ -175,7 +175,7 @@ results so stale-price indicators use the correct publication date.
   (3 PACK)" is stored as "AJOVY 225 MG/1.5 ML AUTOINJECT", so typing the name the table shows
   finds nothing. Either update the stored description to the latest, or search every
   description an NDC has had. Either way it changes what typed searches find. Autocomplete's
-  NADAC names list reads `DrugPackages` too ([docs/plans/autocomplete.md](plans/autocomplete.md)),
+  NADAC names list reads `DrugPackages` too,
   so it follows the fix with no change of its own. Small.
 - **Back the WCAG 2.2 AA target with checks** (from PR 64's review). The rules in the accessibility skill
   can't show conformance on their own, and nothing lints accessibility today. Add
@@ -351,7 +351,7 @@ workspace tab (see **Linkable search results**). Two consequences for current st
   meets every threshold and reads "from $0" (`fromZero` in `library/priceActivity.ts`).
 - **"Popular searches" needs search counts,** which nothing records today. The server never
   records a search term (the Privacy rule in AGENTS.md, from
-  [Search privacy](plans/search-privacy.md)), so this needs its own decision: counts only,
+  the search privacy work), so this needs its own decision: counts only,
   without the requester's IP.
 
 ### Linkable search results

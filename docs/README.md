@@ -58,10 +58,7 @@ Start with the [project README](../README.md) for setup, architecture, and deplo
 ## Future work
 
 - [Backlog](future-work.md) for decisions, cleanups, and ideas.
-- [Search autocomplete](plans/autocomplete.md) for name suggestions and spelling corrections.
 - [Observability](plans/observability.md) for proposed self-hosted monitoring.
-- [Search privacy](plans/search-privacy.md) for keeping Search pages to the session, telling
-  users what the workspace saves, and keeping search terms out of server logs and URLs.
 - [FDA labeler follow-ups](future-work.md#fda-labeler-follow-ups) for four ideas about picking,
   grouping, and suggesting labelers and handling parent-company aliases.
 
