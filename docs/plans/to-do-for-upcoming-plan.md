@@ -29,7 +29,14 @@ The plan can still ship in several PRs. This split came out of the walkthrough:
 - **6, 7, and 8 change the same part of the chart cards** (the header, the bar caption under it,
   and the chevron beside the title, in `ExplorerGridItem` and `BarViz`), so keep them in one PR
   to avoid conflicts.
-- Items 3, 4, 5, and 9 are independent.
+- Items 4, 5, and 9 are independent.
+- **3 overlaps the [autocomplete plan](autocomplete.md).** Its PR 3 adds a full-screen phone
+  picker (`TermPicker`) to `LabelerField` that shows the same notes as the dropdown, "Can't
+  find a company?" included. Whichever lands second applies item 3's rule to both the dropdown
+  and the picker.
+- **11 touches the autocomplete plan's picker too:** `TermPicker` is a new `Dialog`, so a shared
+  dialog style reaches it, and it goes full screen "as the global modal goes full screen", so
+  changing `GlobalModal`'s full-screen rule changes the picker's reference.
 
 There are no users yet, so no item needs to preserve saved data from older versions.
 
@@ -54,7 +61,9 @@ There are no users yet, so no item needs to preserve saved data from older versi
    "Labelers couldn't load" messages. Two details for the plan to settle: how it sits beside
    the "Not the company you meant?" hint that shows when matches don't start a word, and how a
    keyboard user reaches a link inside the popup, since focus stays in the field and the arrow
-   keys move through the options (the existing Learn more link has the same question).
+   keys move through the options (the existing Learn more link has the same question). On a
+   phone the autocomplete plan replaces the dropdown with a full-screen picker that shows the
+   same notes, so the same rule applies there (see Dependencies).
 - **6. Chart card header: put the date range and the item count on one line.** Under a card's
    title (for example "Eliquis · USD per each"), "Nov 5, 2025 – Nov 11, 2026" and "3 products"
    are on separate lines. Put them on one line when they fit and wrap only when they don't. Bar
@@ -69,7 +78,10 @@ There are no users yet, so no item needs to preserve saved data from older versi
    items, including where it's saved and read. No compatibility work is needed because there
    are no users yet, and the field-by-field loader ignores the old value left in Mike's own
    browser. Add an entry to `docs/future-work.md` for designing how explorer items can be
-   minimized.
+   minimized, and update the docs that describe collapsing: `client/CHARTS.md` (the collapse
+   toggle), the "Selection and system-card collapse state aren't saved" line in
+   `client/AGENTS.md` and the `persisted-state` skill, and the backlog's "Card header targets on
+   the narrow tier" entry, which lists the collapse toggle among the small header buttons.
 
 ### Small, with one open question each
 
@@ -120,4 +132,8 @@ There are no users yet, so no item needs to preserve saved data from older versi
     sharing the component.
     - In the same pass, look at one more difference: the chart dialog also goes full screen on
       short landscape phones (`max-height: 500px`), while `GlobalModal` goes full screen only
-      below `sm`. Decide whether `GlobalModal` should follow the chart dialog's rule.
+      below `sm`. Decide whether `GlobalModal` should follow the chart dialog's rule, and keep
+      the autocomplete plan's `TermPicker` in step with whatever is decided.
+    - Leave Back-button behavior out of this item: the backlog idea "Close a dialog with Back
+      and stay on the current page" (`docs/future-work.md`) covers it for global and local
+      dialogs alike.
