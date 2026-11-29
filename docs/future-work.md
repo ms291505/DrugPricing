@@ -235,8 +235,8 @@ results so stale-price indicators use the correct publication date.
   It's harmless, since nothing keys off it, but don't copy it: the FDA models dropped that
   default because tombstoning needs an explicit timestamp per run. Small.
 - **Skills for Help topics and ETL changes.** Both are small enough to stay as rules in their
-  guides today. Add a skill for either if that work comes up often
-  ([AGENTS split plan](plans/agents-split-and-skills.md#not-now)).
+  guides today. Add a skill for either, with a row in the root AGENTS.md Skills table, if that
+  work comes up often.
 - **Two global modals are never opened.** Nothing calls `openModal("about")` or
   `openModal("onboarding")`; About and Welcome render only as pages. Remove both entries from
   `GlobalModal` and the `showHeading` props, or wire up an opener. Small.

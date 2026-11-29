@@ -63,9 +63,6 @@ Start with the [project README](../README.md) for setup, architecture, and deplo
   users what the workspace saves, and keeping search terms out of server logs and URLs.
 - [FDA strength, price activity, and labeler](plans/fda-strength-activity-labeler.md) for two
   new FDA filters and a labeler search that corrects misspellings.
-- [AGENTS.md split and skills](plans/agents-split-and-skills.md) for moving client guidance to
-  `client/AGENTS.md` and moving procedures, accessibility, and theme rules into skills that any
-  agent can find.
 
 ## Reviews and analysis
 
