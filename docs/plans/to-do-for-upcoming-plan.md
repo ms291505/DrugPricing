@@ -46,9 +46,15 @@ There are no users yet, so no item needs to preserve saved data from older versi
    drug's NADAC, compare products and packages, and see notable price changes."
 - **3. FDA search panel: "Can't find a company?" shouldn't take its own row.** The link sits by
    itself under the Labeler field, which adds height to the panel and pushes the Include
-   checkboxes (Sample packages, Results without prices) further down. Place it so it doesn't add
-   a row, for example inside or beside the Labeler field, or in its helper text; the exact spot
-   is open.
+   checkboxes (Sample packages, Results without prices) further down. Move it into the Labeler
+   field's dropdown (`LabelerField.tsx`), where it shows whenever the dropdown lists matching
+   labelers. It doesn't show with the no-matches message, which already explains that products
+   are listed under the company that registered the NDC and ends with a Learn more link to the
+   same Help section (`COMPANY_HELP_SECTION`), or with the "Type at least 2 letters" and
+   "Labelers couldn't load" messages. Two details for the plan to settle: how it sits beside
+   the "Not the company you meant?" hint that shows when matches don't start a word, and how a
+   keyboard user reaches a link inside the popup, since focus stays in the field and the arrow
+   keys move through the options (the existing Learn more link has the same question).
 - **6. Chart card header: put the date range and the item count on one line.** Under a card's
    title (for example "Eliquis · USD per each"), "Nov 5, 2025 – Nov 11, 2026" and "3 products"
    are on separate lines. Put them on one line when they fit and wrap only when they don't. Bar
