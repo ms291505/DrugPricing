@@ -73,6 +73,9 @@ describe("suggestions on the dev names", () => {
     expect(fdaNames("generic", "metformin er 750 mg")).toEqual(["Metformin ER 750 mg"]);
     expect(fdaNames("brand", "gynazole 10")).not.toContain("gynazole 1");
     expect(fdaNames("brand", "gynazole 1")).toContain("gynazole 1");
+    expect(fdaNames("brand", "metformin er 750 mcg")).not.toContain("Metformin ER 750 mg");
+    expect(fdaNames("brand", "metformin er 750mcg")).not.toContain("Metformin ER 750 mg");
+    expect(fdaNames("brand", "metformin er 750")).toContain("Metformin ER 750 mg");
   });
 
   it("completes a strength still being typed when nothing matches it whole", () => {
@@ -132,6 +135,21 @@ describe("numbers match whole words only", () => {
     expect(names("11")).toEqual([]);
     expect(names("cream 0.5")).toEqual(["CREAM 0.5% TUBE"]);
     expect(names("cream 10")).toEqual(["CREAM 10.5% TUBE"]);
+  });
+
+  it("completes a typed decimal point only to a decimal", () => {
+    const creams = buildNadacNameIndex({
+      names: ["CREAM 10 MG", "CREAM 10.5 MG", "CREAM 100 MG"].map(n => name(n)),
+      asOfDates: [new Date("2024-01-03"), new Date("2024-12-25")],
+    });
+    const creamNames = (typed: string) => suggestNadacNames(creams, typed, RX_ALL_DATES).map(s => s.name);
+    expect(creamNames("cream 10.")).toEqual(["CREAM 10.5 MG"]);
+    expect(creamNames("cream 10")).toEqual(["CREAM 10 MG"]);
+    const noDecimal = buildNadacNameIndex({
+      names: ["CREAM 10 MG", "CREAM 100 MG"].map(n => name(n)),
+      asOfDates: [new Date("2024-01-03"), new Date("2024-12-25")],
+    });
+    expect(suggestNadacNames(noDecimal, "cream 10.", RX_ALL_DATES)).toEqual([]);
   });
 
   it("keeps a word like B12 that isn't a strength", () => {

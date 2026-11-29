@@ -63,10 +63,32 @@ const NUMBER = /^\d+(\.\d+)?$/;
 const NUMBER_WITH_UNIT = /^\d+(\.\d+)?(mg|mcg|ml|g|%|units?)$/;
 const isStrengthWord = (word: string) => NUMBER.test(word) || STRENGTH_UNITS.has(word) || NUMBER_WITH_UNIT.test(word);
 
-/** The numbers of a normalized name's strengths ("500 mg", "500mg"), not of words like "b12". */
-const strengthNumbers = (normalized: string) => normalized.split(" ")
-  .filter(word => NUMBER.test(word) || NUMBER_WITH_UNIT.test(word))
-  .map(word => /^[\d.]+/.exec(word)![0]);
+/** A strength's number and its unit, when one is written ("750 mg", "750mg", or a bare "750"). */
+type Strength = { number: string, unit: string | null };
+
+const unitOf = (word: string) => word === "unit" ? "units" : word;
+
+/** A normalized name's strengths, not words like "b12". */
+function strengthsOf(normalized: string): Strength[] {
+  const words = normalized.split(" ");
+  const strengths: Strength[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const joined = NUMBER_WITH_UNIT.exec(words[i]);
+    if (joined) {
+      const number = /^[\d.]+/.exec(words[i])![0];
+      strengths.push({ number, unit: unitOf(words[i].slice(number.length)) });
+    } else if (NUMBER.test(words[i])) {
+      const next = words[i + 1];
+      const unit = next !== undefined && STRENGTH_UNITS.has(next) ? unitOf(next) : null;
+      strengths.push({ number: words[i], unit });
+      if (unit) i++;
+    }
+  }
+  return strengths;
+}
+
+/** Equal numbers, and equal units unless one of them isn't written. */
+const sameStrength = (a: Strength, b: Strength) => a.number === b.number && (a.unit === null || b.unit === null || a.unit === b.unit);
 
 /**
  * Most FDA brand and generic names hold no strength, so after the whole term, a typed strength
@@ -124,15 +146,15 @@ export function buildNadacNameIndex({ names, asOfDates }: NadacNameList): NadacN
   return { ...buildWeightedIndex(names, name => name.ndcCount), calendar: asOfDates.map(date => date.getTime()) };
 }
 
-/** An FDA name with its strengths' numbers, which a dropped typed strength must not contradict. */
-type IndexedFdaName = FdaName & { numbers: string[] };
+/** An FDA name with its strengths, which a dropped typed strength must not contradict. */
+type IndexedFdaName = FdaName & { strengths: Strength[] };
 
 export type FdaNameIndexes = Record<FdaNameField, WeightedIndex<IndexedFdaName>>;
 
 /** Indexes the FDA names for `suggestFdaNames`, one index per field. Run once per list. */
 export function buildFdaNameIndexes(names: FdaName[]): FdaNameIndexes {
   const index = (field: FdaNameField) => buildWeightedIndex(
-    names.filter(name => name.field === field).map(name => ({ ...name, numbers: strengthNumbers(normalizeDrugName(name.name)) })),
+    names.filter(name => name.field === field).map(name => ({ ...name, strengths: strengthsOf(normalizeDrugName(name.name)) })),
     name => name.productCount,
   );
   return { brand: index("brand"), generic: index("generic") };
@@ -174,7 +196,8 @@ export const offeredFdaName = (name: FdaName, { includeOtc }: { includeOtc: bool
 /**
  * The NADAC descriptions typed text matches, best first, within the search's dates. Numbers match
  * whole, except that when nothing does, a number still being typed completes
- * (`endsInUnfinishedNumber`): "metformin hcl 50" finds 500 MG on the way there.
+ * (`endsInUnfinishedNumber`): "metformin hcl 50" finds 500 MG on the way there. A typed decimal
+ * point ("cream 10.") completes only to a decimal ("10.5"), never to the whole number.
  */
 export function suggestNadacNames(index: NadacNameIndex, typed: string, { includeOtc, window }: { includeOtc: boolean, window: DateWindow }): NameSuggestion[] {
   const term = normalizeDrugName(typed);
@@ -182,15 +205,18 @@ export function suggestNadacNames(index: NadacNameIndex, typed: string, { includ
   const snapped = snapToCalendar(window, index.calendar);
   if (!snapped) return [];
   const offered = (name: NadacName) => offeredNadacName(name, { includeOtc, window: snapped });
+  const unfinished = endsInUnfinishedNumber(typed, term);
+  // Normalizing drops a trailing decimal point, which here says a decimal is coming.
+  if (unfinished && typed.endsWith(".")) return suggest(index, term + ".", offered, true);
   const whole = suggest(index, term, offered);
-  if (whole.length > 0 || !endsInUnfinishedNumber(typed, term)) return whole;
+  if (whole.length > 0 || !unfinished) return whole;
   return suggest(index, term, offered, true);
 }
 
 /**
  * The brand or generic names typed text matches, best first. When the whole term matches
  * nothing, a typed strength is dropped, and names with a strength other than one typed are left
- * out: "gynazole 10" doesn't suggest "gynazole 1".
+ * out, by number and unit: "gynazole 10" doesn't suggest "gynazole 1", nor "750 mcg" "750 mg".
  */
 export function suggestFdaNames(indexes: FdaNameIndexes, field: FdaNameField, typed: string, { includeOtc }: { includeOtc: boolean }): NameSuggestion[] {
   const normalized = normalizeDrugName(typed);
@@ -200,6 +226,7 @@ export function suggestFdaNames(indexes: FdaNameIndexes, field: FdaNameField, ty
   const whole = suggest(index, normalized, offered);
   const stripped = withoutStrengths(normalized);
   if (whole.length > 0 || stripped === normalized) return whole;
-  const typedNumbers = new Set(strengthNumbers(normalized));
-  return suggest(index, stripped, name => offered(name) && name.numbers.every(number => typedNumbers.has(number)));
+  const typedStrengths = strengthsOf(normalized);
+  const agrees = (name: IndexedFdaName) => name.strengths.every(strength => typedStrengths.some(typed => sameStrength(strength, typed)));
+  return suggest(index, stripped, name => offered(name) && agrees(name));
 }
