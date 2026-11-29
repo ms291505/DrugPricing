@@ -139,7 +139,7 @@ const SHARED_OPTIONS: ThemeOptions = {
     "MuiDialog": {
       "styleOverrides": {
         "paper": { backgroundImage: "none" },
-        "root": ({ theme }) => ({ "& .MuiBackdrop-root": { backgroundColor: theme.palette.dialogBackdrop } }),
+        "backdrop": ({ theme }) => ({ backgroundColor: theme.palette.dialogBackdrop }),
       },
     },
     "MuiCssBaseline": {
