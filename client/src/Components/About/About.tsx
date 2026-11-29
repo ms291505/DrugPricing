@@ -14,7 +14,7 @@ export default function About({ showHeading = true }: { showHeading?: boolean })
       {showHeading && <Typography component="h1" variant="h5">About</Typography>}
       <p>
         DrugPricing lets you look up the National Average Drug Acquisition Cost (NADAC), compare products and packages,
-        and see when the benchmark changed and by how much. The Centers for Medicare &amp; Medicaid Services (CMS)
+        and see notable price changes. The Centers for Medicare &amp; Medicaid Services (CMS)
         publishes NADAC weekly. It estimates what retail community pharmacies pay to buy drugs.
       </p>
 

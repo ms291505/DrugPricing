@@ -1,4 +1,4 @@
-Look up a drug’s National Average Drug Acquisition Cost (NADAC), compare products and packages, and see when the benchmark changed and by how much.
+Look up a drug’s National Average Drug Acquisition Cost (NADAC), compare products and packages, and see notable price changes.
 
 For example, if your plan’s PBM report shows different ingredient costs for two drugs, chart both over the same dates to see whether NADAC shows a similar gap, and whether it was there a year ago. [Things to try](/help/things-to-try) walks through it.
 

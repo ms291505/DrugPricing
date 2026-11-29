@@ -112,8 +112,7 @@ helpers in `src/library/`. [AGENTS.md](AGENTS.md) keeps a short list of the rule
   row of their own; then the title across the card on one line, its name cut with an ellipsis
   and a chart's unit end ("· USD per mL") kept in view; then one smaller row with the details
   and the subtitle. The full title stays the heading's text and the truncation tooltip. Desktop
-  cards, half width included, keep a title of at most two lines, the details line and the
-  subtitle: a chart's unit end always shows, and when the name and the end don't fit two lines
+  cards, half width included, keep a title of at most two lines, the wrapping details and subtitle line: a chart's unit end always shows, and when the name and the end don't fit two lines
   together (a hidden copy of the title, measured with a ResizeObserver, says so), the name takes
   one cut line and the end the second. Both layouts render the same elements in one DOM order
   (toggle, actions, title, details, subtitle) and change only their placement, so crossing
@@ -148,7 +147,7 @@ helpers in `src/library/`. [AGENTS.md](AGENTS.md) keeps a short list of the rule
 - A chart card's header has three parts (`chartTitles.ts`, `ExplorerGridItem`). The title
   names the search, or the one series by its own label, and the currency and unit ("Humira · USD
   per mL"), so the cards a search splits into by unit differ by their headings; it is what a pin
-  stores, and a title the user chose is kept as typed. Under it, on its own line, the details:
+  stores, and a title the user chose is kept as typed. Under it, on a wrapping line with the series count, the details:
   a bar chart's bar value ("Latest price", `barValueLabel`) and every chart's dates
   (`chartDates`; on a pinned card, its Dates control, the dates chip). They are read live, so
   they follow the bar value toggle and the dates, and are never stored in the title. Bar charts
