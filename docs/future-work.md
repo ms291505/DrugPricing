@@ -108,7 +108,7 @@ response, and its price change list (about 4,000,000 characters) is far over
   - When app-init fails or hasn't loaded yet, the client skips its own checks and sends the
     search. The server's 400 must then carry the same readable message, shown by
     `QueryErrorToast`, so no rule needs a client fallback copy.
-- Check the default searches (`server/Data/DefaultSearches.json`), the Help search examples and
+- Check the default searches (the list in `Services/CacheWarmingService.cs`), the Help search examples and
   `reporting/TEST_DRUGS.md` against the rule.
 
 Size: medium. One PR (server, client, Help, AGENTS.md).
@@ -170,8 +170,7 @@ results so stale-price indicators use the correct publication date.
   `Context/workspaceContexts.ts` does for the workspace, with a null default. Dev-only, small.
 - **`fda-products/advanced-search` could take over the `/search` name.** The old
   `/api/fda-products/search` was deleted with the search result cap, so the name is free. Keep it
-  a POST with a JSON body: search terms stay out of URLs (see "Never record a search term" in
-  AGENTS.md).
+  a POST with a JSON body: search terms stay out of URLs (see Privacy in AGENTS.md).
 - **The client bundle is over 500 kB,** and `npm run build` warns about the chunk size. Split it
   (lazy routes, or a manual chunk for MUI X and recharts) once load time matters.
 - **The price columns' number filters ignore units.** A column-menu filter such as Latest Price
@@ -193,7 +192,7 @@ results so stale-price indicators use the correct publication date.
   description an NDC has had. Either way it changes what typed searches find. Autocomplete's
   view reads `DrugPackages` too ([docs/plans/autocomplete.md](plans/autocomplete.md)), so it
   follows the fix with no change of its own. Small.
-- **Back the WCAG 2.2 AA target with checks** (from PR 64's review). The rules in AGENTS.md
+- **Back the WCAG 2.2 AA target with checks** (from PR 64's review). The rules in the accessibility skill
   can't show conformance on their own, and nothing lints accessibility today. Add
   `eslint-plugin-jsx-a11y`, run axe (DevTools or Lighthouse) once per page type (Welcome, each
   search, the workspace, Help, Settings), and do a keyboard-only pass and a VoiceOver pass
@@ -206,7 +205,7 @@ results so stale-price indicators use the correct publication date.
   chart toasts are spoken, and where the cursor lands after a menu's Remove or Close tab.
   Also check that a tap on Unlock doesn't switch `useChartReadout` into announcing.
 - **Card header targets on the narrow tier** (from PR 67's review). A card header's collapse
-  toggle, Pin and a price change list's X are small `IconButton`s, about 34px, and AGENTS.md asks
+  toggle, Pin and a price change list's X are small `IconButton`s, about 34px, and client/AGENTS.md asks
   for 44px on narrow layouts. On a phone the compact header (PR 85) makes them 44px; a card that
   is narrow on a wider window (a workspace pane beside the drawer) still has the small ones.
   Small.
@@ -217,6 +216,21 @@ results so stale-price indicators use the correct publication date.
   (`gridExpandedSortedRowIdsSelector`) as shown, or `disableColumnFilter` on the result tables
   (the page's own filters cover most uses). Small.
 - **Lint for unused exports.** Consider a tool such as `knip` to catch exports with no callers.
+- **`nadac-prices/advanced-search` is a stub,** and its request is bound `[FromBody]` on a GET
+  (`NadacPriceEndpoints.GetWithAdvancedSearch`). Finish it as a POST, or delete it with
+  `ListAdvancedSearchResultsAsync` and `AdvancedSearchRequest`.
+- **NADAC searches are cached only when warmed.** `NadacRepository.ListSearchResultsAsync` reads
+  the cache with `TryGetValue` but never writes it through `SetList`, against the cache rule in
+  AGENTS.md. Only `CacheWarmingService`'s fixed list of searches is cached, for five minutes
+  after startup. Write results within the limit in the repository, or drop the read. Small.
+- **Tests are thin.** There's no server test project, client tests cover `library/` only, and
+  the ETL's fetch, load, and tombstone steps are untested.
+- **`NadacPrice.loaded_at` defaults to `datetime.now()` at import time** (`etl/library/models.py`).
+  It's harmless, since nothing keys off it, but don't copy it: the FDA models dropped that
+  default because tombstoning needs an explicit timestamp per run. Small.
+- **Skills for Help topics and ETL changes.** Both are small enough to stay as rules in their
+  guides today. Add a skill for either if that work comes up often
+  ([AGENTS split plan](plans/agents-split-and-skills.md#not-now)).
 - **Two global modals are never opened.** Nothing calls `openModal("about")` or
   `openModal("onboarding")`; About and Welcome render only as pages. Remove both entries from
   `GlobalModal` and the `showHeading` props, or wire up an opener. Small.
@@ -249,7 +263,7 @@ and 8.2 MB (FDA) for 12 months, 29 MB for all FDA history. Nothing here is decid
   Roughly a tenth of the bytes, by estimate. It would make loading all history cheap enough
   that the search panel's Dates could stop fetching.
 - **Cache the FDA advanced search** on the server; it has no cache code (NADAC's missing
-  `_cache.Set` is under Known rough edges in AGENTS.md).
+  `_cache.Set` is under Cleanups above).
 
 ### Self-hosted observability (2026-11-03)
 
@@ -317,7 +331,7 @@ workspace tab (see **Linkable search results**). Two consequences for current st
   `NOTABLE_PRICE_CHANGE_PERCENT` of 10 (`library/constants.ts`); and a change from $0, which
   meets every threshold and reads "from $0" (`fromZero` in `library/priceActivity.ts`).
 - **"Popular searches" needs search counts,** which nothing records today. The server never
-  records a search term (the rule under the server gotchas in AGENTS.md, from
+  records a search term (the Privacy rule in AGENTS.md, from
   [Search privacy](plans/search-privacy.md)), so this needs its own decision: counts only,
   without the requester's IP.
 
