@@ -39,9 +39,10 @@ A drug search can reveal a health condition, so search terms stay with the user.
 - **Never record a search term on the server:** not in stdout, logs, traces, or error reports.
 - **Searches are POSTs** so their terms stay out of URLs, which proxies, access logs, and tracing
   record by default. Keep new searches that way.
-- **Labeler names are matched in the browser** (`client/src/library/labelers.ts`) against the
-  full list `fda-products/labelers` sends, so nothing typed in the Labeler field leaves the
-  browser.
+- **Labeler and drug names are matched in the browser** (`client/src/library/labelers.ts` and
+  `drugNames.ts`) against the full lists `fda-products/labelers`, `nadac-prices/names`, and
+  `fda-products/names` send, so nothing typed in Labeler leaves the browser, and a drug name
+  leaves it only in the Search POST.
 - **The workspace is the only search state kept between visits.** Standalone Search state
   (criteria and shared pins) is in `sessionStorage`, kept until the browser tab closes. Settings
   and the last Search source stay in `localStorage` because they reveal nothing about a search.
@@ -75,8 +76,10 @@ query it runs, use the [`add-server-search`](.agents/skills/add-server-search/SK
 
 Endpoints whose use isn't obvious from `Endpoints/`: the client reads only the NADAC date range
 from `app-init`, not its name lists; `nadac-prices/advanced-search` is a stub; POST
-`fda-products/advanced-search` is the FDA page's only search; and `fda-products/labelers` sends
-every labeler group.
+`fda-products/advanced-search` is the FDA page's only search; `fda-products/labelers` sends
+every labeler group; and `nadac-prices/names` and `fda-products/names` send every searchable
+description (with its price dates and the as-of calendar) and every priced brand and generic name,
+for the autocomplete fields to match in the browser.
 
 - **Every search counts its rows first and refuses past `SearchLimits.MaxRows`** with a 422
   `too-many-rows` (`Endpoints/SearchErrors.cs`) before loading anything, and returns
@@ -165,7 +168,7 @@ schedule are in the README's [Deployment](README.md#deployment).
 **No agent ever accesses the Pi:** no SSH, no commands, and no reading its files, logs, or cron
 output. Deploys happen only when the author merges to `main`, and anything on the Pi is checked by
 asking the author. When a problem could come from production, say so, and ask the author to check
-the specific setting or service. These live on the Pi outside the repo:
+the specific setting or service. See the [production setup](docs/production.md) for the request path and daily schedule. These live on the Pi outside the repo:
 
 - The client's `.env.production` (`VITE_API_URL`), copied in at build time from
   `/home/ghrunner/config/drugpricing-client/`. Check it when a deploy calls the wrong API.

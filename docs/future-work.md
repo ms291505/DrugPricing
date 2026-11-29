@@ -5,43 +5,13 @@ it ships. The code and pull request preserve the implementation history.
 
 ## Decided
 
-### FDA strength and price activity filters, and a labeler search (2026-11-27)
+### Search autocomplete follow-ups (2026-11-29)
 
-Plan: [docs/plans/fda-strength-activity-labeler.md](plans/fda-strength-activity-labeler.md).
-Strength and Price activity (Dropped, Rose, Dipped or spiked, Stable, Insufficient history) are
-new FDA refine filters. Labeler is a new load field, a combo box that narrows a brand or
-generic name search to the companies picked; a labeler alone isn't a search (decided
-2026-11-27). The server groups the 7,821 labeler spellings into about 5,100 labelers by
-normalized name and labeler code and caches the list. The client matches typed text against it
-in memory, misspellings included ("pfeizer" → Pfizer), and the search sends labeler codes.
-Matching runs in the client, which has the unit tests and keeps typed text in the browser.
+Autocomplete shipped in four PRs ([docs/plans/autocomplete.md](plans/autocomplete.md)): name
+suggestions in NADAC Description and FDA Brand and Generic name, matched in the browser, and a
+full-screen picker for those fields and Labeler on phones.
 
-Size: medium. Two PRs (the filters, client only; then the labeler search, after the result cap).
-
-Left out of the plan, to revisit once it ships:
-
-- **"Search this labeler" from a results row**, which turns Help's "Finding a company's
-  products" steps into one click. It needs the row's labeler codes (the product NDC's first
-  segment) and a name for the chip; decide where it lives with the row details drawer idea.
-- **Group the More filters "Labeler in results" list by labeler group**, so Dr. Reddy's is one
-  entry, not one per spelling. The client would need each product's group.
-- **Labeler suggestions narrowed by the other terms** (only the labelers that make Eliquis).
-- **Parent-company aliases** ("Bristol-Myers Squibb" → E.R. Squibb & Sons): the data doesn't
-  hold them, and a hand-kept table would go stale.
-
-### Search autocomplete with misspelling suggestions (2026-11-02)
-
-Plan: [docs/plans/autocomplete.md](plans/autocomplete.md). Suggestions as the user types in the NADAC
-Description, FDA Brand name and FDA Generic name fields, including likely corrections of
-misspellings ("eliqus" → ELIQUIS) under "Did you mean". Picking one fills the field; Search
-still runs the search, and suggestions follow the page's Include boxes (OTC, results without
-prices). Built on pg_trgm: one materialized view of NADAC descriptions and FDA brand and
-generic names (refreshed by both ETL paths), served by one `suggestions` endpoint. Dosage
-form and route fields are out of scope; the labeler search has its own plan (above).
-
-Size: medium. One PR, or two (database + server, then client).
-
-Left out of the plan, to revisit once it ships:
+Left out, to revisit:
 
 - **The 5-character search minimum blocks short names.** 17 priced brand names (YAZ, SOMA,
   AZOR, ONFI, ELLA…) and the generic urea can't be searched on their own, so suggestions leave
@@ -73,15 +43,16 @@ response, and its price change list (about 4,000,000 characters) is far over
   "calcium" (285) are among the most common words in NADAC descriptions, and "sodium chloride",
   "potassium chloride" and "calcium carbonate" are drugs. Only suffix forms count as salt words;
   those three searches are allowed examples in the shared tests.
-- **Both ends enforce it**, like the minimum lengths:
-  - The client doesn't search. The field shows why ("Add a drug name: "tablet" describes a
-    form, not a drug"), and Search stays disabled. See `library/searchCriteria.ts`,
-    `nadacSearch.ts` and `fdaNadacHandoff.ts`, which check the minimums today.
-  - The server returns 400 for a blocked term, even when an NDC is also given. Today
-    `NadacPriceEndpoints.GetWithSearch` handles a too-short description differently: it blanks
-    it and returns 400 only when description and NDC are both empty, so `ndcDescription=tablet`
-    with an NDC would silently drop "tablet". See `NadacService.ValidateNdcDescription` and
-    `FdaProductService.ValidateNameSearch`, and their callers in `Endpoints/`.
+- **Both the client and server would enforce the rule.**
+  - The client would disable Search and explain the blocked term in the field, for example,
+    “Add a drug name. ‘tablet’ describes a dosage form.” The browser can use the typed word in
+    this local message. See `library/searchCriteria.ts`, `nadacSearch.ts`, and
+    `fdaNadacHandoff.ts`, which check the minimums today.
+  - The server would return 400 for a blocked term even with a valid NDC, using a message
+    that omits the search text, such as “Include a drug name in your search.”
+    Today `NadacPriceEndpoints.PostSearch` searches “tablet” because it meets the five-character
+    minimum. With a valid NDC, it searches using both. A shorter description such as “tab”
+    is dropped, so the endpoint searches by NDC alone or returns 400 if no NDC was supplied.
 - **Scope:** NADAC description and the FDA brand and generic name fields. NDC search is not
   affected.
 - **The server owns every search rule and serves it in `/api/app-init`.**
@@ -106,8 +77,9 @@ response, and its price change list (about 4,000,000 characters) is far over
     rule as the server (split into words, ignore case and punctuation), with a test on each
     side for the same examples.
   - When app-init fails or hasn't loaded yet, the client skips its own checks and sends the
-    search. The server's 400 must then carry the same readable message, shown by
-    `QueryErrorToast`, so no rule needs a client fallback copy.
+    search. For a blocked term, `QueryErrorToast` shows the server’s generic 400 message.
+- The autocomplete plan ignores unit and strength words in FDA suggestion terms
+  (`library/drugNames.ts`). Whichever of the two lands second uses the other's word list.
 - Check the default searches (the list in `Services/CacheWarmingService.cs`), the Help search examples and
   `reporting/TEST_DRUGS.md` against the rule.
 
@@ -183,7 +155,7 @@ results so stale-price indicators use the correct publication date.
     restored Workspace.
   - The [deploy workflow](../.github/workflows/deploy.yml) removes old hashed assets. An open
     tab can fail to load a deferred chunk after deployment. Handle `vite:preloadError` by
-    offering a refresh. See [Vite's load error handling](https://vite.dev/guide/build.html#load-error-handling).
+    offering a refresh. The [hashed asset change](#production-configuration) also fixes the response for missing chunks. See [Vite's load error handling](https://vite.dev/guide/build.html#load-error-handling).
   - If direct Search loads are still slow, defer MUI X Data Grid until results appear and
     Recharts until a chart needs to render.
 - **The price columns' number filters ignore units.** A column-menu filter such as Latest Price
@@ -203,8 +175,8 @@ results so stale-price indicators use the correct publication date.
   (3 PACK)" is stored as "AJOVY 225 MG/1.5 ML AUTOINJECT", so typing the name the table shows
   finds nothing. Either update the stored description to the latest, or search every
   description an NDC has had. Either way it changes what typed searches find. Autocomplete's
-  view reads `DrugPackages` too ([docs/plans/autocomplete.md](plans/autocomplete.md)), so it
-  follows the fix with no change of its own. Small.
+  NADAC names list reads `DrugPackages` too ([docs/plans/autocomplete.md](plans/autocomplete.md)),
+  so it follows the fix with no change of its own. Small.
 - **Back the WCAG 2.2 AA target with checks** (from PR 64's review). The rules in the accessibility skill
   can't show conformance on their own, and nothing lints accessibility today. Add
   `eslint-plugin-jsx-a11y`, run axe (DevTools or Lighthouse) once per page type (Welcome, each
@@ -256,6 +228,29 @@ results so stale-price indicators use the correct publication date.
 
 ## Ideas
 
+### FDA labeler follow-ups
+
+- **"Pick this labeler" from a results row.** Use the first segment of the product NDC to find
+  the labeler group in the existing picker. Keep the current name search and apply every code
+  in that group, as in Help’s "Finding a company’s products." Decide where to put the action
+  when planning the row details drawer.
+- **Group the More filters "Labeler in results" list by labeler group**, so Dr. Reddy's is one
+  entry, not one per spelling. The client would need each product's group.
+- **Labeler suggestions narrowed by the other terms** (only the labelers that make Eliquis).
+- **Parent-company aliases** ("Bristol-Myers Squibb" → E.R. Squibb & Sons): the data doesn't
+  hold them, and a hand-kept table would go stale.
+
+### Several terms in one search field ("or")
+
+Let the NADAC Description and FDA Brand and Generic name fields hold several terms, as chips
+like the Labeler field's, and search for any of them (OZEMPIC, WEGOVY or RYBELSUS); separate
+fields still narrow each other. Left out of the autocomplete plan (2026-11-29). Ideas from that
+discussion: a picked suggestion could match its name exactly while typed text stays a contains
+match, which would let short names (YAZ, SOMA) be picked without lowering the minimum; the
+request's name becomes a list with a count limit like `MaxLabelerCodes`; check whether Npgsql
+translates `ILIKE ANY` with an escape character. It reaches saved tabs (a `VERSION` bump),
+tab and chart labels, the hidden-results hint, and Help.
+
 ### Previous and Next in the change chart dialog
 
 Step through a list's changes without closing the dialog.
@@ -264,10 +259,12 @@ Step through a list's changes without closing the dialog.
 
 One multi-series chart of a group's packages, in the same dialog, for comparing.
 
-### Browser Back closes dialogs
+### Close a dialog with Back and stay on the current page
 
-On a phone, Back with a full-screen dialog open leaves the page; Help has the same problem. It
-needs a history entry when a dialog opens.
+Global dialogs such as Help already close when Back or Forward navigates away. Give both
+global and local dialogs a history entry when they open so pressing Back dismisses the
+dialog and keeps the user on the same page. This also applies to full-screen dialogs on phones.
+If you dismiss the dialog with Close or Escape, the next Back returns to the previous page.
 
 ### Smaller search responses (2026-11-12)
 
@@ -275,8 +272,11 @@ Found while planning the search panel, and left out of it as out of scope. A pri
 490 bytes of JSON and a chart reads five of its sixteen fields; `metformin` is 7.7 MB (NADAC)
 and 8.2 MB (FDA) for 12 months, 29 MB for all FDA history. Nothing here is decided.
 
-- **Response compression** (`AddResponseCompression`): the server sends none today. Measure the
-  CPU cost on the Pi before choosing a level.
+- **Response compression.** Search responses of 8 to 29 MB cross the tunnel uncompressed.
+  Enable `gzip_types application/json application/javascript text/css image/svg+xml` in the
+  DrugPricing nginx block. Requests carrying `Via` may also need `gzip_proxied any`.
+  Have the owner repeat the labeler request with curl on port 8089 and check the content
+  encoding and transfer size. nginx can cover this hop without adding API middleware.
 - **A slim price format**: prices grouped per NDC (description, unit, OTC and classification
   once, then `[date, price]` points), expanded back to today's shapes in `api/types.ts`.
   Roughly a tenth of the bytes, by estimate. It would make loading all history cheap enough
@@ -446,3 +446,21 @@ doesn't offer) stays in the code until then. It is an early step toward this.
 `theme.ts` names "DM Sans" first in `fontFamily`, but no font is loaded anywhere (no link,
 `@font-face` or `@fontsource`), so the app renders in the system font. Either load DM Sans or drop
 the name.
+
+## Production configuration
+
+- **Hashed assets.** Give the DrugPricing nginx block a `location /assets/` with `expires 1y`,
+  `Cache-Control: immutable`, and `try_files $uri =404`. After a deploy removes old chunks,
+  an open tab requesting one should receive a 404. The current fallback lets Cloudflare cache HTML at that URL.
+- **Version the production configuration.** Check in the DrugPricing nginx block, the systemd unit
+  with its `Environment=` values replaced by placeholders, and the ETL wrapper and cron entry. Keep credentials outside the repo.
+- **Fix the wrapper’s virtual environment check** when importing it. Its `echo` comes before
+  `then`, so the shell tests the successful log command and recreates the environment every run.
+  Move the message inside the conditional so it reports an actual creation.
+- **Prune ETL logs.** The wrapper creates one file per day and keeps them indefinitely.
+- **Consider skipping repeat loads.** Daily runs reprocess up to about 1.2 million NADAC rows
+  and the full FDA directory. Track successful NADAC updates so a late release still gets retried,
+  or consider a weekly FDA load.
+- **Remove stale host settings.** Review the obsolete production CORS origins in `server/Program.cs`
+  and `AllowedHosts` in the repository’s `server/appsettings.json`. Production serves the API
+  and client on one origin. If the API moves to a separate host, configure the actual hosts and client origin.

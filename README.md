@@ -174,10 +174,13 @@ environment variables (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`)
 
 To run the ETL without prompts, use `python drug_pricing_etl.py <mode> --fda --nadac` with
 either or both flags. `--nadac` selects the most recent Wednesday’s file and ignores
-`NADAC_FILE_DATES`, which a run without flags uses instead. Before noon Eastern on Wednesdays, it selects the previous week’s file, so a
-run before noon reloads last week’s. From noon on it asks for that Wednesday’s file, but CMS may
-not have published it yet: the run then exits with `NADAC_NOT_200`, and nothing retries it.
-Schedule the job at noon Eastern or later, and retry it until the file is available.
+`NADAC_FILE_DATES`, which a run without flags uses instead. Production runs both loads daily at 06:00 Eastern. NADAC selection changes at noon
+Eastern on Wednesday, so the Wednesday run reloads the previous update and the Thursday run
+normally loads the new one. To pick it up on Wednesday, run at noon Eastern or later.
+If CMS has not published the update, the run exits with `NADAC_NOT_200` and the next daily
+run tries again. See the [production setup](docs/production.md) for routing, service settings,
+and the ETL wrapper.
+
 
 ## Attributions
 

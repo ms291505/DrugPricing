@@ -21,6 +21,12 @@ public interface IFdaProductRepository
   /// </summary>
   Task<List<LabelerGroup>> ListLabelerGroupsAsync(CancellationToken cancellationToken = default);
 
+  /// <summary>
+  /// Every priced brand and generic name of active products, at least the search's minimum
+  /// length. Cached for <see cref="Constants.CacheDuration.Reference"/>.
+  /// </summary>
+  Task<List<FdaName>> ListNamesAsync(int minLength, CancellationToken cancellationToken = default);
+
   Task<List<string>> ListUniqueDosageFormNamesAsync();
 
   Task<List<string>> ListUniqueRouteNamesAsync();

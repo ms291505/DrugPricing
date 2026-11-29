@@ -24,7 +24,21 @@ public static class NadacPriceEndpoints
 
     nadacGroup.MapGet("/advanced-search", GetWithAdvancedSearch);
 
+    // A GET: the whole list, with nothing the user typed in it. The client matches typed text
+    // against it itself.
+    nadacGroup.MapGet("/names", GetNames);
+
     return nadacGroup;
+  }
+
+  /// <summary>Every description, for the client's Description suggestions.</summary>
+  private static async Task<IResult> GetNames(
+    [FromServices] NadacService nadacService,
+    CancellationToken cancellationToken
+  )
+  {
+    var (names, asOfDates) = await nadacService.ListNamesAsync(cancellationToken);
+    return TypedResults.Ok(new { data = names, asOfDates });
   }
 
   private static async Task<IResult> GetById(int nadacPriceId, [FromServices] DrugPricingContext db)

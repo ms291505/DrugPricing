@@ -8,11 +8,11 @@ Which self-hosted observability options fit this codebase. What's there today:
   logging only, which systemd sends to journald. The server writes nothing about a request to
   stdout (see "Never record a search term" in `AGENTS.md`). `/api/up` returns a constant and never touches
   the DB. No metrics, no traces, no cache hit rate.
-- **ETL** (Python, weekly cron): `timed()` in `etl/library/timing.py` prints `[timing]` lines to
+- **ETL** (Python, daily cron): `timed()` in `etl/library/timing.py` prints `[timing]` lines to
   the cron log, and `ExitCode` (`etl/library/exit_codes.py`) has meaningful exit codes. Nothing
   alerts when a run fails or never starts. This is the most likely thing to break unnoticed,
   because NADAC files arrive at unpredictable times.
-- **Client**: static files under `/var/www/DrugPricing` (likely served by nginx). No error
+- **Client**: static files under `/var/www/DrugPricing` served by nginx. No error
   reporting from browsers.
 - **Host**: one Raspberry Pi running the API, Postgres, the web server, the ETL and the GitHub
   runner. RAM is the main limit on what you can run there.

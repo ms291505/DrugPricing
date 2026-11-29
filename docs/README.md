@@ -6,6 +6,7 @@ Start with the [project README](../README.md) for setup, architecture, and deplo
 
 - [AGENTS.md](../AGENTS.md) is the entry point: rules for every layer, the server and ETL,
   branching and deployment, and the skills table.
+- [Production setup](production.md) covers request routing, deployment, services, and the daily data load.
 - [client/AGENTS.md](../client/AGENTS.md) holds the client rules.
 - [Charts and explorer cards](../client/CHARTS.md) holds chart and card design rules, and
   [Result tables and search charts](../client/RESULTS.md) holds result tables and price activity.
@@ -61,8 +62,8 @@ Start with the [project README](../README.md) for setup, architecture, and deplo
 - [Observability](plans/observability.md) for proposed self-hosted monitoring.
 - [Search privacy](plans/search-privacy.md) for keeping Search pages to the session, telling
   users what the workspace saves, and keeping search terms out of server logs and URLs.
-- [FDA strength, price activity, and labeler](plans/fda-strength-activity-labeler.md) for two
-  new FDA filters and a labeler search that corrects misspellings.
+- [FDA labeler follow-ups](future-work.md#fda-labeler-follow-ups) for four ideas about picking,
+  grouping, and suggesting labelers and handling parent-company aliases.
 
 ## Reviews and analysis
 
