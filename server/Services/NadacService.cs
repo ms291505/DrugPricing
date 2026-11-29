@@ -16,9 +16,9 @@ public class NadacService
     _nadacRepo = nadacRepo;
   }
 
-  public async Task<DateOnly> SnapMinSearchDateAsync(DateOnly minDate)
+  public async Task<DateOnly> SnapMinSearchDateAsync(DateOnly minDate, CancellationToken cancellationToken = default)
   {
-    var asOfDates = await _nadacRepo.ListAsOfDatesAsync();
+    var asOfDates = await _nadacRepo.ListAsOfDatesAsync(cancellationToken);
 
     var certainMinDate = asOfDates.LastOrDefault(d => d <= minDate);
     if (certainMinDate == default)
@@ -29,9 +29,9 @@ public class NadacService
     return certainMinDate;
   }
 
-  public async Task<DateOnly> SnapMaxSearchDateAsync(DateOnly maxDate)
+  public async Task<DateOnly> SnapMaxSearchDateAsync(DateOnly maxDate, CancellationToken cancellationToken = default)
   {
-    var asOfDates = await _nadacRepo.ListAsOfDatesAsync();
+    var asOfDates = await _nadacRepo.ListAsOfDatesAsync(cancellationToken);
 
     var certainMaxDate = asOfDates.FirstOrDefault(d => d >= maxDate);
     if (certainMaxDate == default)
@@ -100,7 +100,7 @@ public class NadacService
       }
     );
 
-    var certainMinDate = await SnapMinSearchDateAsync(minDate);
+    var certainMinDate = await SnapMinSearchDateAsync(minDate, cancellationToken);
     if (certainMinDate > minDate)
       notices.Add("minDate replaced with the first availabile date in data.");
 
@@ -113,7 +113,7 @@ public class NadacService
       }
     );
 
-    var certainMaxDate = await SnapMaxSearchDateAsync(maxDate);
+    var certainMaxDate = await SnapMaxSearchDateAsync(maxDate, cancellationToken);
     if (certainMaxDate == default)
       notices.Add("maxDate replaced with the last available date in the data.");
 

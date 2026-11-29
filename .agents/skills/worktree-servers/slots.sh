@@ -38,7 +38,7 @@ port_owners() {
 }
 
 valid_slot() {
-  [[ "$1" =~ ^[0-9]+$ ]] && (( $1 >= 1 && $1 <= SLOT_COUNT ))
+  [[ "$1" =~ ^[1-9][0-9]*$ ]] && (( $1 >= 1 && $1 <= SLOT_COUNT ))
 }
 
 # Fails when run from the main checkout: the slots exist so worktrees keep off its ports.

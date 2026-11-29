@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Autocomplete, Box, Link, ListSubheader, TextField, Typography } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import { useGlobalModalActions } from "../../Context/globalModalContexts";
@@ -21,7 +21,7 @@ const MATCHES_GROUP = "Matches";
 const FUZZY_GROUP = "Did you mean";
 
 type Props = {
-  id: string,
+  name: string,
   label: string,
   placeholder?: string,
   value: LabelerChoice[],
@@ -41,7 +41,8 @@ type Props = {
  * included. Only listed labelers can be picked, and the picks search by their codes. The list is
  * fetched when the field is first focused, so a restored tab shows its picks without it.
  */
-export default function LabelerField({ id, label, placeholder, value, onChange, includeOtc, includeWithoutPrices, size, limitTags, minTarget = 24 }: Props) {
+export default function LabelerField({ name, label, placeholder, value, onChange, includeOtc, includeWithoutPrices, size, limitTags, minTarget = 24 }: Props) {
+  const id = useId();
   const { openHelp } = useGlobalModalActions();
   const [used, setUsed] = useState(false);
   const [inputValue, setInputValue] = useState("");
@@ -140,7 +141,7 @@ export default function LabelerField({ id, label, placeholder, value, onChange, 
             {...params}
             label={label}
             placeholder={value.length === 0 ? placeholder : undefined}
-            name={id}
+            name={name}
           />
         )}
       />

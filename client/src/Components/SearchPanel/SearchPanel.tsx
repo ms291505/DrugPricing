@@ -26,7 +26,7 @@ export type TermField = {
   /** Its share of the row beside the other terms (default 1). */
   flex?: number,
 } & (
-  | { kind?: "text", value: string, onChange: (value: string) => void }
+  | { kind?: "text", value: string, onChange: (value: string) => void, error?: string }
   | {
     kind: "labelers",
     value: LabelerChoice[],
@@ -147,7 +147,7 @@ export default function SearchPanel({
   const renderTerm = (term: TermField) => term.kind === "labelers" ? (
     <Box key={term.id} sx={{ flex: stacked ? "none" : term.flex ?? 1, minWidth: 0, alignSelf: stacked ? "stretch" : "flex-start" }}>
       <LabelerField
-        id={term.id}
+        name={term.id}
         label={term.label}
         placeholder={term.placeholder}
         value={term.value}
@@ -169,6 +169,8 @@ export default function SearchPanel({
       name={term.id}
       label={term.label}
       placeholder={term.placeholder}
+      error={!!term.error}
+      helperText={term.error}
       value={term.value}
       onChange={(e) => term.onChange(e.target.value)}
       sx={{ flex: stacked ? "none" : term.flex ?? 1, minWidth: 0 }}

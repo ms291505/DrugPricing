@@ -58,8 +58,8 @@ public class CacheWarmingService : IHostedService
 
     var today = DateOnly.FromDateTime(DateTime.Today);
 
-    var maxDate = await nadacService.SnapMaxSearchDateAsync(today);
-    var minDate = await nadacService.SnapMinSearchDateAsync(maxDate.AddYears(-1));
+    var maxDate = await nadacService.SnapMaxSearchDateAsync(today, cancellationToken);
+    var minDate = await nadacService.SnapMinSearchDateAsync(maxDate.AddYears(-1), cancellationToken);
 
     foreach (var searchTerm in searchTerms)
     {
