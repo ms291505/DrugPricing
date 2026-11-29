@@ -8,6 +8,7 @@ import CheckIcon from "@mui/icons-material/CheckCircle";
 import { visuallyHidden } from "@mui/utils";
 import { useGlobalModalActions } from "../../Context/globalModalContexts";
 import { usePageVisible } from "../../Context/pageVisibility";
+import { fromKeyboard } from "../ui/focus";
 import useFdaLabelers from "../../hooks/useFdaLabelers";
 import { MAX_LABELER_CODES } from "../../library/constants";
 import { helpSectionId } from "../../library/help";
@@ -78,6 +79,12 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
   const [draft, setDraft] = useState<LabelerChoice[]>([]);
   const openerRef = useRef<HTMLButtonElement>(null);
   const pickerInputRef = useRef<HTMLInputElement>(null);
+  // Leaving phone mode (a phone turned to landscape) unmounts the picker: drop its edits there, so
+  // coming back doesn't reopen them without a tap. Set during render, before anything uses them.
+  if (!phone && pickerOpen) {
+    setPickerOpen(false);
+    setInputValue("");
+  }
   const picks = pickerOpen ? draft : value;
   // Back where the user started once the picker has closed, unless the page went out of sight.
   // After the commit, not in a frame: a close from browser Back renders later than a tap's, and
@@ -161,6 +168,11 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
       setPickerOpen(false);
       setInputValue("");
     };
+    // A pick from the keyboard (Tab to a row, Enter) removes the focused row with the text:
+    // back to the text box, so the user can keep typing. A tap never left it.
+    const keepTyping = () => {
+      if (document.activeElement !== pickerInputRef.current) pickerInputRef.current?.focus();
+    };
     const toggle = (option: Option) => {
       setDraft(current => isPicked(option)
         ? current.filter(choice => !sameChoice(choice, option))
@@ -203,7 +215,10 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
                 <Chip
                   key={choice.codes.join()}
                   label={choice.name}
-                  onDelete={() => setDraft(current => current.filter(other => !sameChoice(other, choice)))}
+                  onDelete={() => {
+                    setDraft(current => current.filter(other => !sameChoice(other, choice)));
+                    keepTyping();
+                  }}
                   // The chip's delete button keeps focus in the text box, and the keyboard up.
                   onMouseDown={event => event.preventDefault()}
                   sx={{ height: 44, borderRadius: 22, maxWidth: "100%" }}
@@ -240,7 +255,10 @@ export default function LabelerField({ id, name, label, placeholder, value, onCh
                   disabled={wouldPassLimit(option)}
                   // Picking keeps focus in the text box, so the keyboard stays up for the next one.
                   onMouseDown={event => event.preventDefault()}
-                  onClick={() => toggle(option)}
+                  onClick={event => {
+                    toggle(option);
+                    if (fromKeyboard(event)) keepTyping();
+                  }}
                   // Rows with a rule between them and an add or picked icon, so they read as things to tap.
                   divider
                   sx={{ minHeight: 48 }}

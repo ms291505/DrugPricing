@@ -82,7 +82,7 @@ type Props = {
   /** Cancel, Escape, browser Back, or the page going out of sight: discard the edits. */
   onCancel: () => void,
   onDone: () => void,
-  /** Between the text box and the list, such as Labeler's picks. */
+  /** Above the list, scrolling with it, such as Labeler's picks: many picks never crowd out the matches. */
   header?: ReactNode,
   /** The matches. */
   children: ReactNode,
@@ -145,9 +145,11 @@ export default function TermPicker({
           }}
           slotProps={{ htmlInput: { enterKeyHint: "done", autoComplete: "off", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } }}
         />
-        {header}
       </Box>
+      {/* Only the text box stays put: the header scrolls with the matches, so neither can take
+          all of the height the keyboard leaves. */}
       <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain" }}>
+        {header && <Box sx={{ px: 2 }}>{header}</Box>}
         {children}
         {footer}
       </Box>
