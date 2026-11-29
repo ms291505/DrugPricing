@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { Box, Button, CircularProgress, Collapse, FormControl, FormGroup, FormLabel, Paper, TextField, Typography } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import useWidthTier from "../../hooks/useWidthTier";
@@ -133,6 +133,19 @@ export default function SearchPanel({
   const inputName = (term: TermField) => `search-${term.id}`;
   const inputId = (term: TermField) => `${inputName(term)}-${termId}`;
   const firstTermRef = useRef<HTMLInputElement>(null);
+  // The standalone action is mounted in a different place on a narrow panel, so crossing that
+  // width (a phone turned to landscape) replaces its button. When it had focus, the new one takes
+  // it, or the user's place is lost to the page. The old wrapper's ref is detached while it's
+  // still in the page, before the new one is attached.
+  const actionHadFocus = useRef(false);
+  const actionRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    if (actionHadFocus.current) {
+      actionHadFocus.current = false;
+      node.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    }
+    return () => { actionHadFocus.current = node.contains(document.activeElement); };
+  }, []);
   const moreFiltersRef = useRef<HTMLButtonElement>(null);
   // Clear search remounts Dates: its own state (Custom picked, typed dates waiting to apply)
   // would otherwise outlive the reset, since nothing else changes the dates from outside.
@@ -212,6 +225,19 @@ export default function SearchPanel({
       >
         Clear search
       </Button>
+      {/* On a narrow panel it joins the actions above, full width and touch-sized like them,
+          through its wrappers (a box and a tooltip's span). */}
+      {stacked && standaloneAction && (
+        <Box ref={actionRef} sx={{
+          // Empty until a search has run: no gap under Clear search.
+          display: "flex", minWidth: 0, "&:empty": { display: "none" },
+          "& > *": { flex: 1, ml: 0 },
+          "& span:has(> .MuiButton-root)": { display: "flex", flex: 1 },
+          "& .MuiButton-root": { minHeight: 44, flex: 1 },
+        }}>
+          {standaloneAction}
+        </Box>
+      )}
     </>
   );
 
@@ -289,11 +315,7 @@ export default function SearchPanel({
           >
             Clear filters
           </Button>
-          {/* Its button is touch-sized on a narrow panel, like Search and Clear search. */}
-          {standaloneAction && <Box sx={{
-            display: "flex", flex: stacked ? "1 0 100%" : "0 1 auto", ml: "auto", minWidth: 0,
-            ...stacked && { "& .MuiButton-root": { minHeight: 44 } },
-          }}>
+          {standaloneAction && !stacked && <Box ref={actionRef} sx={{ display: "flex", flex: "0 1 auto", ml: "auto", minWidth: 0, "&:empty": { display: "none" } }}>
             {standaloneAction}
           </Box>}
         </Box>
