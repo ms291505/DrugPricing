@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Box, Button, CircularProgress, Collapse, FormControl, FormGroup, FormLabel, Paper, TextField, Typography } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import useWidthTier from "../../hooks/useWidthTier";
@@ -6,6 +6,7 @@ import type { ChartDates } from "../../library/dates";
 import { fromKeyboard } from "../ui/focus";
 import DatesField from "./DatesField";
 import LabelerField from "./LabelerField";
+import SuggestField, { type SuggestSource } from "./SuggestField";
 import type { LabelerChoice } from "../../library/labelers";
 import IncludeCheckbox from "./IncludeCheckbox";
 import { moreFiltersLayout } from "../../library/moreFilters";
@@ -17,16 +18,19 @@ import { moreFiltersLayout } from "../../library/moreFilters";
  */
 export type SearchPanelLayout = "desktop" | "compact";
 
-/** A term: a draft that waits for Search. A text field, or the Labeler combo box. */
+/**
+ * A term: a draft that waits for Search. A text field, with suggestions when it has a `suggest`
+ * source, or the Labeler combo box.
+ */
 export type TermField = {
-  /** The input's id and name. */
+  /** The term's key, which names its input: `search-<id>`. */
   id: string,
   label: string,
   placeholder?: string,
   /** Its share of the row beside the other terms (default 1). */
   flex?: number,
 } & (
-  | { kind?: "text", value: string, onChange: (value: string) => void, error?: string }
+  | { kind?: "text", value: string, onChange: (value: string) => void, error?: string, suggest?: SuggestSource }
   | {
     kind: "labelers",
     value: LabelerChoice[],
@@ -125,7 +129,28 @@ export default function SearchPanel({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreId = useId();
   const includeId = useId();
-  const firstTermRef = useRef<HTMLInputElement>(null);
+  // Each input's id is unique to this panel, since workspace tabs mount several panels. Safari
+  // offered contacts on these fields ("Brand name" reads as a contact form), even on Labeler, where
+  // MUI sets `autocomplete="off"`. "search" in the name and id is a workaround we're trying until
+  // Safari on a real iPhone confirms it.
+  const termId = useId();
+  const inputName = (term: TermField) => `search-${term.id}`;
+  const inputId = (term: TermField) => `${inputName(term)}-${termId}`;
+  // The first term's input, or on a phone the button that opens its picker.
+  const firstTermRef = useRef<HTMLElement>(null);
+  // The standalone action is mounted in a different place on a narrow panel, so crossing that
+  // width (a phone turned to landscape) replaces its button. When it had focus, the new one takes
+  // it, or the user's place is lost to the page. The old wrapper's ref is detached while it's
+  // still in the page, before the new one is attached.
+  const actionHadFocus = useRef(false);
+  const actionRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    if (actionHadFocus.current) {
+      actionHadFocus.current = false;
+      node.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    }
+    return () => { actionHadFocus.current = node.contains(document.activeElement); };
+  }, []);
   const moreFiltersRef = useRef<HTMLButtonElement>(null);
   // Clear search remounts Dates: its own state (Custom picked, typed dates waiting to apply)
   // would otherwise outlive the reset, since nothing else changes the dates from outside.
@@ -147,7 +172,8 @@ export default function SearchPanel({
   const renderTerm = (term: TermField) => term.kind === "labelers" ? (
     <Box key={term.id} sx={{ flex: stacked ? "none" : term.flex ?? 1, minWidth: 0, alignSelf: stacked ? "stretch" : "flex-start" }}>
       <LabelerField
-        name={term.id}
+        id={inputId(term)}
+        name={inputName(term)}
         label={term.label}
         placeholder={term.placeholder}
         value={term.value}
@@ -156,17 +182,32 @@ export default function SearchPanel({
         includeWithoutPrices={term.includeWithoutPrices}
         size={desktop ? "medium" : "small"}
         limitTags={desktop ? undefined : 2}
-        minTarget={stacked ? 44 : 24}
       />
     </Box>
+  ) : term.suggest ? (
+    <SuggestField
+      key={term.id}
+      id={inputId(term)}
+      name={inputName(term)}
+      label={term.label}
+      placeholder={term.placeholder}
+      value={term.value}
+      onChange={term.onChange}
+      error={term.error}
+      suggest={term.suggest}
+      size={desktop ? "medium" : "small"}
+      firstTerm={term === terms[0]}
+      inputRef={term === terms[0] ? firstTermRef : undefined}
+      sx={{ flex: stacked ? "none" : term.flex ?? 1, minWidth: 0 }}
+    />
   ) : (
     <TextField
       key={term.id}
-      inputRef={term === terms[0] ? firstTermRef : undefined}
+      inputRef={term === terms[0] ? firstTermRef as RefObject<HTMLInputElement> : undefined}
       slotProps={term === terms[0] ? { htmlInput: { "data-first-term": true } } : undefined}
       size={desktop ? "medium" : "small"}
-      id={term.id}
-      name={term.id}
+      id={inputId(term)}
+      name={inputName(term)}
       label={term.label}
       placeholder={term.placeholder}
       error={!!term.error}
@@ -204,6 +245,19 @@ export default function SearchPanel({
       >
         Clear search
       </Button>
+      {/* On a narrow panel it joins the actions above, full width and touch-sized like them,
+          through its wrappers (a box and a tooltip's span). */}
+      {stacked && standaloneAction && (
+        <Box ref={actionRef} sx={{
+          // Empty until a search has run: no gap under Clear search.
+          display: "flex", minWidth: 0, "&:empty": { display: "none" },
+          "& > *": { flex: 1, ml: 0 },
+          "& span:has(> .MuiButton-root)": { display: "flex", flex: 1 },
+          "& .MuiButton-root": { minHeight: 44, flex: 1 },
+        }}>
+          {standaloneAction}
+        </Box>
+      )}
     </>
   );
 
@@ -281,11 +335,7 @@ export default function SearchPanel({
           >
             Clear filters
           </Button>
-          {/* Its button is touch-sized on a narrow panel, like Search and Clear search. */}
-          {standaloneAction && <Box sx={{
-            display: "flex", flex: stacked ? "1 0 100%" : "0 1 auto", ml: "auto", minWidth: 0,
-            ...stacked && { "& .MuiButton-root": { minHeight: 44 } },
-          }}>
+          {standaloneAction && !stacked && <Box ref={actionRef} sx={{ display: "flex", flex: "0 1 auto", ml: "auto", minWidth: 0, "&:empty": { display: "none" } }}>
             {standaloneAction}
           </Box>}
         </Box>

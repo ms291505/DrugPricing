@@ -39,9 +39,10 @@ A drug search can reveal a health condition, so search terms stay with the user.
 - **Never record a search term on the server:** not in stdout, logs, traces, or error reports.
 - **Searches are POSTs** so their terms stay out of URLs, which proxies, access logs, and tracing
   record by default. Keep new searches that way.
-- **Labeler names are matched in the browser** (`client/src/library/labelers.ts`) against the
-  full list `fda-products/labelers` sends, so nothing typed in the Labeler field leaves the
-  browser.
+- **Labeler and drug names are matched in the browser** (`client/src/library/labelers.ts` and
+  `drugNames.ts`) against the full lists `fda-products/labelers`, `nadac-prices/names`, and
+  `fda-products/names` send, so nothing typed in Labeler leaves the browser, and a drug name
+  leaves it only in the Search POST.
 - **The workspace is the only search state kept between visits.** Standalone Search state
   (criteria and shared pins) is in `sessionStorage`, kept until the browser tab closes. Settings
   and the last Search source stay in `localStorage` because they reveal nothing about a search.
@@ -75,8 +76,10 @@ query it runs, use the [`add-server-search`](.agents/skills/add-server-search/SK
 
 Endpoints whose use isn't obvious from `Endpoints/`: the client reads only the NADAC date range
 from `app-init`, not its name lists; `nadac-prices/advanced-search` is a stub; POST
-`fda-products/advanced-search` is the FDA page's only search; and `fda-products/labelers` sends
-every labeler group.
+`fda-products/advanced-search` is the FDA page's only search; `fda-products/labelers` sends
+every labeler group; and `nadac-prices/names` and `fda-products/names` send every searchable
+description (with its price dates and the as-of calendar) and every priced brand and generic name,
+for the autocomplete fields to match in the browser.
 
 - **Every search counts its rows first and refuses past `SearchLimits.MaxRows`** with a 422
   `too-many-rows` (`Endpoints/SearchErrors.cs`) before loading anything, and returns

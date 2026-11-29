@@ -68,8 +68,8 @@ tab's provider and page from `library/tabTypeRegistry.ts`. Hidden tabs stay moun
   (`Context/StandaloneSearchProviders.tsx`), with one `PinnedSection` below the active source.
   Never lift it around the workspace: workspace `TabProviders` give each tab its own pins.
 - **Add search to workspace** is an outlined button, like Clear search, at the right of the More
-  filters and Clear filters row once a search has been run, and on its own touch-sized row on
-  narrow panels. It has no caption beside it (removed 2026-11-27): Help's "Workspace tabs and what
+  filters and Clear filters row once a search has been run, and on narrow panels
+  joins Search and Clear search, full width under them. It has no caption beside it (removed 2026-11-27): Help's "Workspace tabs and what
   they save" explains that Search state stays in the browser tab. It copies the applied criteria
   with fixed dates, the FDA detail level, and all shared pins, and a failed save opens no tab.
   Only controls that depend on write availability read `WorkspaceReadOnlyContext`.
@@ -86,6 +86,14 @@ contract the user sees.
   so it lighting up is the hint to press it.
 - **Clear search** puts every field back to a new tab's, so nothing loads; the pins, the tab, and
   FDA's detail level stay.
+- **On a phone, term fields open a full-screen picker** (`SearchPanel/TermPicker.tsx`, below
+  `sm` by window width, like the global modal), because Safari's keyboard takes about half the
+  screen and leaves a dropdown no room. A narrow workspace pane on a desktop keeps the dropdown.
+  The field becomes a button (`TermOpener`); the picker is mounted and its text box focused
+  within the tap, or iOS won't open the keyboard. It edits a copy: Labeler's Done applies the
+  picks in one change, a drug-name field's tapped suggestion or Done fills its draft (Search
+  still runs it), and Cancel, Escape, and browser Back discard it. Opening pushes a history
+  entry for the same address, and every close other than Back consumes it.
 - **One `SearchPanel` per page** (`library/searchCriteria.ts` holds one criteria object per search
   type). The pages pass it their fields as data and it owns the arrangement, so the two pages can't
   drift apart. Its layout follows the panel's own width (`useWidthTier`), never the window's:

@@ -5,23 +5,13 @@ it ships. The code and pull request preserve the implementation history.
 
 ## Decided
 
-### Search autocomplete with misspelling suggestions (2026-11-02)
+### Search autocomplete follow-ups (2026-11-29)
 
-Plan: [docs/plans/autocomplete.md](plans/autocomplete.md). Suggestions as the user types in the NADAC
-Description, FDA Brand name and FDA Generic name fields, including likely corrections of
-misspellings ("eliqus" → ELIQUIS) under "Did you mean". Picking one fills the field; Search
-still runs the search, and suggestions follow the page's OTC box and NADAC's dates. Matching
-runs in the browser, as the Labeler field's does (revised 2026-11-29): the server sends the
-priced NADAC descriptions and FDA brand and generic names once per session, and the Labeler
-matcher, moved to a shared module, matches them, so nothing typed leaves the browser. On a
-phone, these fields and Labeler open a full-screen picker instead of a dropdown, which never
-searches (decided 2026-11-29). Dosage form and route fields are out of scope.
+Autocomplete shipped in four PRs ([docs/plans/autocomplete.md](plans/autocomplete.md)): name
+suggestions in NADAC Description and FDA Brand and Generic name, matched in the browser, and a
+full-screen picker for those fields and Labeler on phones.
 
-Size: medium to large. Four PRs: no contacts AutoFill in Safari (it fixes the shipped Labeler
-field, so it can ship first), the shared matcher and server lists, the phone picker for Labeler,
-then the new fields.
-
-Left out of the plan, to revisit once it ships:
+Left out, to revisit:
 
 - **The 5-character search minimum blocks short names.** 17 priced brand names (YAZ, SOMA,
   AZOR, ONFI, ELLA…) and the generic urea can't be searched on their own, so suggestions leave

@@ -1,4 +1,5 @@
 import type { NadacPrice, FdaProductDetail, NadacClassification, } from "../library/types";
+import type { FdaName, NadacName, NadacNameList } from "../library/drugNames";
 
 export type UpResponse = {
   up: boolean
@@ -225,3 +226,31 @@ export const mapAppInitResponse = (response: AppInitResponse): AppInit => ({
   routeNames: response.routeNames,
   dosageFormNames: response.dosageFormNames,
 });
+
+/** `GET nadac-prices/names`: every description with its price dates, and the as-of calendar. */
+export type NadacNamesResponse = {
+  data: {
+    name: string,
+    ndcCount: number,
+    firstAsOfDate: string,
+    lastAsOfDate: string,
+    firstRxAsOfDate: string | null,
+    lastRxAsOfDate: string | null,
+  }[],
+  asOfDates: string[],
+};
+
+export const mapNadacNamesResponse = ({ data, asOfDates }: NadacNamesResponse): NadacNameList => ({
+  names: data.map((name): NadacName => ({
+    name: name.name,
+    ndcCount: name.ndcCount,
+    firstAsOfDate: new Date(name.firstAsOfDate),
+    lastAsOfDate: new Date(name.lastAsOfDate),
+    firstRxAsOfDate: name.firstRxAsOfDate === null ? null : new Date(name.firstRxAsOfDate),
+    lastRxAsOfDate: name.lastRxAsOfDate === null ? null : new Date(name.lastRxAsOfDate),
+  })),
+  asOfDates: asOfDates.map(date => new Date(date)),
+});
+
+/** `GET fda-products/names`: every priced brand and generic name. */
+export type FdaNamesResponse = { data: FdaName[] };
