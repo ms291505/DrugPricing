@@ -45,9 +45,10 @@ holds a search term, a result, or a pin goes in a workspace tab or in `sessionSt
    under `.tab.<tabId>` so it's pruned with its tab; other state gets its own key.
 6. **Respect other windows.** When another window writes a value this one didn't,
    `watchOtherWindows` stops this one's writes and asks for a reload; otherwise its older state
-   would overwrite the other window's, and pruning would delete the other's tabs. Controls that
-   need to write read `isStorageReadOnly()`. Settings follow other windows instead
-   (`watchSettings`).
+   would overwrite the other window's, and pruning would delete the other's tabs. A control that
+   depends on writing reads `useWorkspaceReadOnly()` to render and disable itself, since that
+   re-renders when the state changes, and checks `isStorageReadOnly()` again when it acts (as
+   `AddSearchToWorkspace` does). Settings follow other windows instead (`watchSettings`).
 7. **Standalone pins.** `migrateStandaloneSearchState` moved standalone state from `localStorage`
    to `sessionStorage` once. `loadSearchPins` merges legacy standalone pins, and `saveSearchPins`
    clears the old copies only after a successful shared save.

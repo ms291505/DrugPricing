@@ -1,11 +1,11 @@
 ---
 name: accessibility
-description: Use when adding, changing, or reviewing any client control, button, dialog, menu, tooltip, status message or toast, focus behavior, keyboard handling, touch target, hover style, or a layout that changes on narrow screens or phones. The client meets WCAG 2.2 Level AA.
+description: Use when adding, changing, or reviewing any client control, button, dialog, menu, tooltip, status message or toast, focus behavior, keyboard handling, touch target, hover style, or a layout that changes on narrow screens or phones. The client targets WCAG 2.2 Level AA.
 ---
 
 # Accessibility
 
-The client meets WCAG 2.2 Level AA. Chart-specific rules (the SVG's role and label, the readout's
+The client targets WCAG 2.2 Level AA. Chart-specific rules (the SVG's role and label, the readout's
 status region, and the keys) are in
 [client/CHARTS.md](../../../client/CHARTS.md#accessibility).
 
@@ -14,7 +14,10 @@ status region, and the keys) are in
 1. **Start with semantic HTML and MUI's built-in keyboard and focus behavior.** A button is a
    `Button` or `IconButton`, a list is a list, and a heading is a heading.
 2. **Give every control an accessible name and visible keyboard focus.** An icon button needs an
-   `aria-label` (or a visible label); a tooltip isn't a name.
+   `aria-label` or a visible label. MUI's `Tooltip` with a string title labels its child by
+   default, which counts as a name; with `describeChild` it only describes the child, so the
+   child needs its own name. Prefer an explicit `aria-label` on icon buttons either way, so the
+   name doesn't depend on the tooltip's props.
 3. **Keep a logical navigation order:** the tab order follows the reading order on every width
    tier.
 4. **Announce status without moving focus.** A status message goes in an always-mounted

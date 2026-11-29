@@ -125,7 +125,7 @@ contract the user sees.
   indent the block yourself.
 - **Same behavior on every screen.** Layout adapts to the width tier; interaction doesn't. A
   phone-only or desktop-only interaction needs a stated reason in its plan.
-- **Accessibility: UI meets WCAG 2.2 Level AA.** Before adding or changing a control, a dialog or
+- **Accessibility: UI targets WCAG 2.2 Level AA.** Before adding or changing a control, a dialog or
   menu, focus handling, a status message, or a touch target, use the
   [`accessibility`](../.agents/skills/accessibility/SKILL.md) skill. Two touch rules are easy to
   break in a small edit: don't focus a text field from code unless `fromKeyboard(event)` or the
