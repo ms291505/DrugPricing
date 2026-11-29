@@ -183,7 +183,7 @@ results so stale-price indicators use the correct publication date.
     restored Workspace.
   - The [deploy workflow](../.github/workflows/deploy.yml) removes old hashed assets. An open
     tab can fail to load a deferred chunk after deployment. Handle `vite:preloadError` by
-    offering a refresh. See [Vite's load error handling](https://vite.dev/guide/build.html#load-error-handling).
+    offering a refresh. The [hashed asset change](#production-configuration) also fixes the response for missing chunks. See [Vite's load error handling](https://vite.dev/guide/build.html#load-error-handling).
   - If direct Search loads are still slow, defer MUI X Data Grid until results appear and
     Recharts until a chart needs to render.
 - **The price columns' number filters ignore units.** A column-menu filter such as Latest Price
@@ -275,8 +275,11 @@ Found while planning the search panel, and left out of it as out of scope. A pri
 490 bytes of JSON and a chart reads five of its sixteen fields; `metformin` is 7.7 MB (NADAC)
 and 8.2 MB (FDA) for 12 months, 29 MB for all FDA history. Nothing here is decided.
 
-- **Response compression** (`AddResponseCompression`): the server sends none today. Measure the
-  CPU cost on the Pi before choosing a level.
+- **Response compression.** Search responses of 8 to 29 MB cross the tunnel uncompressed.
+  Enable `gzip_types application/json application/javascript text/css image/svg+xml` in the
+  DrugPricing nginx block. Requests carrying `Via` may also need `gzip_proxied any`.
+  Have the owner repeat the labeler request with curl on port 8089 and check the content
+  encoding and transfer size. nginx can cover this hop without adding API middleware.
 - **A slim price format**: prices grouped per NDC (description, unit, OTC and classification
   once, then `[date, price]` points), expanded back to today's shapes in `api/types.ts`.
   Roughly a tenth of the bytes, by estimate. It would make loading all history cheap enough
@@ -446,3 +449,21 @@ doesn't offer) stays in the code until then. It is an early step toward this.
 `theme.ts` names "DM Sans" first in `fontFamily`, but no font is loaded anywhere (no link,
 `@font-face` or `@fontsource`), so the app renders in the system font. Either load DM Sans or drop
 the name.
+
+## Production configuration
+
+- **Hashed assets.** Give the DrugPricing nginx block a `location /assets/` with `expires 1y`,
+  `Cache-Control: immutable`, and `try_files $uri =404`. After a deploy removes old chunks,
+  an open tab requesting one should receive a 404. The current fallback lets Cloudflare cache HTML at that URL.
+- **Version the production configuration.** Check in the DrugPricing nginx block, the systemd unit
+  with its `Environment=` values replaced by placeholders, and the ETL wrapper and cron entry. Keep credentials outside the repo.
+- **Fix the wrapper’s virtual environment check** when importing it. Its `echo` comes before
+  `then`, so the shell tests the successful log command and recreates the environment every run.
+  Move the message inside the conditional so it reports an actual creation.
+- **Prune ETL logs.** The wrapper creates one file per day and keeps them indefinitely.
+- **Consider skipping repeat loads.** Daily runs reprocess up to about 1.2 million NADAC rows
+  and the full FDA directory. Track successful NADAC updates so a late release still gets retried,
+  or consider a weekly FDA load.
+- **Remove stale host settings.** Review the obsolete production CORS origins in `server/Program.cs`
+  and `AllowedHosts` in the repository’s `server/appsettings.json`. Production serves the API
+  and client on one origin. If the API moves to a separate host, configure the actual hosts and client origin.

@@ -6,6 +6,7 @@ Start with the [project README](../README.md) for setup, architecture, and deplo
 
 - [AGENTS.md](../AGENTS.md) is the entry point: rules for every layer, the server and ETL,
   branching and deployment, and the skills table.
+- [Production setup](production.md) covers request routing, deployment, services, and the daily data load.
 - [client/AGENTS.md](../client/AGENTS.md) holds the client rules.
 - [Charts and explorer cards](../client/CHARTS.md) holds chart and card design rules, and
   [Result tables and search charts](../client/RESULTS.md) holds result tables and price activity.

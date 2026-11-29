@@ -76,8 +76,8 @@ Do this first, on its own: it is two deleted lines and closes the widest exposur
 - On the Pi, check what the journal already holds (`journalctl -u drugpricing`) and rotate or
   vacuum it (`journalctl --vacuum-time=…`) once the fix is deployed. That's the author's step;
   it needs the Pi.
-- Check `cloudflared`'s log level on the Pi. At `info` it doesn't log each request, but `debug`
-  does.
+- The owner confirmed on November 29, 2026 that `cloudflared` uses the default `info` level,
+  which omits individual requests.
 
 ### 2. Standalone Search state in `sessionStorage`
 

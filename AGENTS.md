@@ -165,7 +165,7 @@ schedule are in the README's [Deployment](README.md#deployment).
 **No agent ever accesses the Pi:** no SSH, no commands, and no reading its files, logs, or cron
 output. Deploys happen only when the author merges to `main`, and anything on the Pi is checked by
 asking the author. When a problem could come from production, say so, and ask the author to check
-the specific setting or service. These live on the Pi outside the repo:
+the specific setting or service. See the [production setup](docs/production.md) for the request path and daily schedule. These live on the Pi outside the repo:
 
 - The client's `.env.production` (`VITE_API_URL`), copied in at build time from
   `/home/ghrunner/config/drugpricing-client/`. Check it when a deploy calls the wrong API.
