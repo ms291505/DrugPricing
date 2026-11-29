@@ -27,8 +27,9 @@ export default function GlobalModal() {
     help: { label: "Help", content: <HelpContent initialTopic={open?.helpTopic} initialSection={open?.helpSection} /> },
   }
 
-  // Full screen on a phone, as settings sheets are there; a centered card from `sm` up.
-  const fullScreen = useMediaQuery(useTheme().breakpoints.down("sm"));
+  // Landscape phones can be wider than `sm` but too short for a centered card.
+  const theme = useTheme();
+  const fullScreen = useMediaQuery(`${theme.breakpoints.down("sm")}, (max-height: 500px)`);
 
   if (!open) return (null);
   const { modal, returnFocus } = open;
