@@ -1,22 +1,31 @@
+import type { SearchSource } from "./types";
 import toast from "react-hot-toast";
 import { DEFAULT_FDA_DETAIL_LEVEL, type FdaResultDetailLevel, type LayoutMode } from "./types";
 import { type TabType, type WorkspaceTab } from "./tabType";
 import type {
-  BarValue, ChartChangeSpan, ChartItem, ChartSearchSource, ChartSeriesSnapshot, ExplorerItem, PriceChangeListItem, SeriesKind,
+  BarValue, ChartChangeSpan, ChartItem, ChartSeriesSnapshot, ExplorerItem, PriceChangeListItem, SeriesKind,
 } from "./explorerItems";
-import { PRICE_CHANGE_SCAN_MIN_PERCENT } from "./constants";
+import { MAX_LABELER_CODES, PRICE_CHANGE_SCAN_MIN_PERCENT } from "./constants";
 import { FULL_WINDOW, fromDateInput, type ChartDates, type DateWindow } from "./dates";
 import {
   createFdaCriteria, createNadacCriteria, isValidFdaSearch,
-  type BrandGeneric, type FdaCriteria, type NadacCriteria,
+  type BrandGeneric, type FdaCriteria, type FdaExclusionKey, type NadacCriteria,
 } from "./searchCriteria";
 import { isValidNadacSearch } from "./nadacSearch";
+import { isActivityCategory } from "./priceActivity";
+import { labelerCodeCount, type LabelerChoice } from "./labelers";
 import { readColumnOverrides, DEFAULT_SETTINGS, type AppSettings, type BarStyle, type ColorMode } from "./settings";
 
 /*
  * Saves the workspace and each search tab's state to localStorage so they survive a reload.
  * Restored search tabs re-run their search (system items regenerate from fresh data); pinned
  * items come back from their stored snapshots.
+ *
+ * The standalone Search pages' criteria and shared pins go to sessionStorage instead: a search
+ * there lasts until the browser tab closes, and the workspace is the only thing kept between
+ * visits. A search term can reveal a health condition, so it isn't kept for the next person who
+ * uses this browser unless the user chose to keep it. Settings and the last Search source stay
+ * in localStorage: they reveal nothing about what anyone searched for.
  *
  * Everything here is best effort: storage can be unavailable (private windows, blocked site
  * data) or full. Reads fall back to defaults, writes report once and carry on. Every key and
@@ -40,21 +49,52 @@ export const tabKey = (tabId: string) => TAB_KEY_PREFIX + tabId;
 
 /** Tab ids for the standalone /search/fda and /search/nadac pages, which are not workspace tabs. */
 export const STANDALONE_TAB_IDS = { fda: "page-fda", nadac: "page-nadac" } as const;
+const STANDALONE_IDS: readonly string[] = Object.values(STANDALONE_TAB_IDS);
+
+/** The keys whose values live in sessionStorage. They were in localStorage before 2026-11. */
+const SESSION_KEYS: readonly string[] = [...STANDALONE_IDS.map(tabKey), SEARCH_PINS_KEY];
 
 /** How every stored value is wrapped. */
 export type Envelope<T> = { version: number, data: T };
 
-let warnedWriteFailure = false;
+/**
+ * Where a value is stored. `storage` is a getter because reading `localStorage` or
+ * `sessionStorage` itself throws when site data is blocked; it is only called inside a `try`.
+ * Any `Storage` will do, so a later choice of storage per workspace needs no new plumbing.
+ */
+export type StorageArea = {
+  storage: () => Storage,
+  /** Other windows share it, so their changes conflict with this window's (`watchOtherWindows`). */
+  shared: boolean,
+  /** Shown once per area when a write fails. */
+  writeFailure: string,
+};
 
-// What this window last wrote per key, to tell another window's writes from our own.
+const LOCAL: StorageArea = {
+  storage: () => localStorage,
+  shared: true,
+  writeFailure: "Couldn't save your workspace: browser storage is full or unavailable.",
+};
+
+// One browser tab's own storage: another window can neither see nor change it.
+const SESSION: StorageArea = {
+  storage: () => sessionStorage,
+  shared: false,
+  writeFailure: "Couldn't save this search in this tab: browser storage is full or unavailable.",
+};
+
+const warnedWriteFailure = new Set<StorageArea>();
+
+// What this window last wrote per localStorage key, to tell another window's writes from our own.
 const lastWritten = new Map<string, string | null>();
-// Set once another window has changed stored data: from then on this window only reads.
+// Set once another window has changed stored data: from then on this window only writes to
+// storage no other window shares.
 let readOnly = false;
 
-function read<T>(key: string, isValid: (data: unknown) => data is T): T | null {
+/** Whether `raw` is a stored envelope of this version whose data passes `isValid`. */
+function parse<T>(raw: string | null, isValid: (data: unknown) => data is T): T | null {
+  if (raw === null) return null;
   try {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return null;
     const envelope = JSON.parse(raw) as Envelope<unknown>;
     if (envelope?.version !== VERSION || !isValid(envelope.data)) return null;
     return envelope.data;
@@ -63,30 +103,73 @@ function read<T>(key: string, isValid: (data: unknown) => data is T): T | null {
   }
 }
 
-function write<T>(key: string, data: T): boolean {
-  if (readOnly) return false;
+function read<T>(key: string, isValid: (data: unknown) => data is T, area = LOCAL): T | null {
+  try {
+    return parse(area.storage().getItem(key), isValid);
+  } catch {
+    return null;
+  }
+}
+
+function write<T>(key: string, data: T, area = LOCAL): boolean {
+  if (readOnly && area.shared) return false;
   try {
     const value = JSON.stringify({ version: VERSION, data } satisfies Envelope<T>);
-    localStorage.setItem(key, value);
-    lastWritten.set(key, value);
+    area.storage().setItem(key, value);
+    if (area.shared) lastWritten.set(key, value);
     return true;
   } catch (error) {
-    console.warn("Could not save to localStorage:", error);
-    if (!warnedWriteFailure) {
-      warnedWriteFailure = true;
-      toast.error("Couldn't save your workspace: browser storage is full or unavailable.");
+    console.warn("Could not save to browser storage:", error);
+    if (!warnedWriteFailure.has(area)) {
+      warnedWriteFailure.add(area);
+      toast.error(area.writeFailure);
     }
     return false;
   }
 }
 
-function remove(key: string): void {
-  if (readOnly) return;
+function remove(key: string, area = LOCAL): void {
+  if (readOnly && area.shared) return;
   try {
-    localStorage.removeItem(key);
-    lastWritten.set(key, null);
+    area.storage().removeItem(key);
+    if (area.shared) lastWritten.set(key, null);
   } catch {
     // Nothing to do: storage is unavailable.
+  }
+}
+
+/** Standalone Search state is kept for this browser tab only; everything else is kept here. */
+const areaForTab = (tabId: string) => STANDALONE_IDS.includes(tabId) ? SESSION : LOCAL;
+
+let migrated = false;
+
+/**
+ * Moves standalone Search state saved in localStorage before it moved to sessionStorage, one
+ * key at a time, into this browser tab's session. Runs once per page load, before the first
+ * read of that state and before pruning. A legacy key is deleted only once this tab holds a
+ * readable session copy, so a failed write leaves it for a later load to retry. A legacy value
+ * that can't be read is deleted without a copy: it could never be restored anyway. Nothing else
+ * deletes these keys: `pruneStoredState` keeps them.
+ *
+ * Only the first browser tab to load after the update gets the old Search state; others start
+ * empty, like any new browser tab.
+ */
+export function migrateStandaloneSearchState(): void {
+  if (migrated) return;
+  migrated = true;
+  for (const key of SESSION_KEYS) {
+    try {
+      const legacy = LOCAL.storage().getItem(key);
+      if (legacy === null) continue;
+      const session = SESSION.storage();
+      // A copy this tab already holds is newer than the legacy value; one it can't read isn't.
+      if (parse(legacy, isObject) !== null && parse(session.getItem(key), isObject) === null) {
+        session.setItem(key, legacy);
+      }
+      remove(key);
+    } catch {
+      // Storage is unavailable or full: keep the legacy value for a later load.
+    }
   }
 }
 
@@ -102,7 +185,7 @@ const isTabType = oneOf<TabType>(["fda", "nadac", "new", "collection"]);
 const isLayoutMode = oneOf<LayoutMode>(["single", "split-2", "split-4"]);
 const isDetailLevel = oneOf<FdaResultDetailLevel>(["product", "package"]);
 const isSeriesKind = oneOf<SeriesKind>(["product", "package", "ndc"]);
-const isChartSearchSource = oneOf<ChartSearchSource>(["fda", "nadac"]);
+const isSearchSource = oneOf<SearchSource>(["fda", "nadac"]);
 
 const isWorkspaceTab = (x: unknown): x is WorkspaceTab =>
   isObject(x) && isString(x.id) && isString(x.title) && isTabType(x.type);
@@ -172,15 +255,11 @@ const validItems = (x: unknown): ExplorerItem[] => Array.isArray(x)
     isStoredExplorerItem(item) || isStoredPriceChangeList(item)).map((item): ExplorerItem => {
     // This field was added after pins existed. Drop only an invalid value; keep the pin and every
     // other field, and leave a missing value unknown rather than inferring it from other state.
-    const source = { ...(item.source as unknown as Record<string, unknown>) };
-    const searchSource = source.searchSource;
-    delete source.searchSource;
-    if (isChartSearchSource(searchSource)) source.searchSource = searchSource;
-    return item.kind === "chart" ? {
-      ...item,
-      source: source as ChartItem["source"],
-      dateWindow: item.dateWindow ?? FULL_WINDOW,
-    } : { ...item, source: source as PriceChangeListItem["source"] };
+    const { searchSource, ...metadata } = item.source;
+    const source = { ...metadata, ...(isSearchSource(searchSource) && { searchSource }) };
+    return item.kind === "chart"
+      ? { ...item, source, dateWindow: item.dateWindow ?? FULL_WINDOW }
+      : { ...item, source };
   })
   : [];
 
@@ -211,23 +290,47 @@ function readNadacCriteria(raw: Record<string, unknown>): NadacCriteria {
   };
 }
 
+const isLabelerChoice = (x: unknown): x is LabelerChoice =>
+  isObject(x) && isString(x.name) && Array.isArray(x.codes) && x.codes.length > 0
+  && x.codes.every(code => isString(code) && /^\d{4,6}$/.test(code));
+
+/**
+ * Picks read one by one, in their stored order, while their distinct codes stay within
+ * `MAX_LABELER_CODES`. A pick stores its codes, so a saved tab passes unless the limit was
+ * lowered or the value edited; dropping the rest keeps the restored search valid, not a 400.
+ */
+export function readLabelers(raw: unknown): LabelerChoice[] {
+  if (!Array.isArray(raw)) return [];
+  const kept: LabelerChoice[] = [];
+  for (const choice of raw.filter(isLabelerChoice)) {
+    const next = [...kept, { name: choice.name, codes: choice.codes }];
+    if (labelerCodeCount(next) <= MAX_LABELER_CODES) kept.push(next.at(-1)!);
+  }
+  return kept;
+}
+
 function readFdaCriteria(raw: Record<string, unknown>): FdaCriteria {
   const defaults = createFdaCriteria();
   const get = field(raw, defaults);
   const proprietaryName = get("proprietaryName", isString);
   const nonProprietaryName = get("nonProprietaryName", isString);
+  // Kept without a name too: the picks show, and the tab doesn't search until a name is typed.
+  const labelers = readLabelers(raw.labelers);
   const hasSearch = isValidFdaSearch(proprietaryName, nonProprietaryName);
-  const exclusions = (key: "excludedProductNdcs" | "excludedDosageForms" | "excludedRoutes" | "excludedLabelers" | "excludedUnits") =>
-    hasSearch ? get(key, isStringArray) : [];
+  const exclusions = (key: FdaExclusionKey) => hasSearch ? get(key, isStringArray) : [];
   return {
     proprietaryName,
     nonProprietaryName,
+    labelers,
     dates: get("dates", isChartDates),
     includeOtc: get("includeOtc", isBoolean),
     includeSamplePackages: get("includeSamplePackages", isBoolean),
     includeResultsWithoutPrices: get("includeResultsWithoutPrices", isBoolean),
+    // A fixed refine field, kept without a search like the Include boxes; unknown values are dropped.
+    excludedActivities: Array.isArray(raw.excludedActivities) ? raw.excludedActivities.filter(isActivityCategory) : [],
     excludedProductNdcs: exclusions("excludedProductNdcs"),
     excludedDosageForms: exclusions("excludedDosageForms"),
+    excludedStrengths: exclusions("excludedStrengths"),
     excludedRoutes: exclusions("excludedRoutes"),
     excludedLabelers: exclusions("excludedLabelers"),
     excludedUnits: exclusions("excludedUnits"),
@@ -306,12 +409,14 @@ export function saveWorkspace(workspace: PersistedWorkspace): void {
  * workspace, and anything stored under an older VERSION's prefix.
  */
 export function pruneStoredState(keepTabIds: string[]): void {
-  const keep = new Set([...keepTabIds, ...Object.values(STANDALONE_TAB_IDS)].map(tabKey));
+  migrateStandaloneSearchState();
+  // Legacy standalone keys are kept: only the migration deletes them, once it has moved them.
+  const keep = new Set([...keepTabIds, ...STANDALONE_IDS].map(tabKey));
   try {
     const stale = Object.keys(localStorage).filter(key =>
       key.startsWith(APP_PREFIX)
       && (!key.startsWith(PREFIX + ".") || (key.startsWith(TAB_KEY_PREFIX) && !keep.has(key))));
-    stale.forEach(remove);
+    stale.forEach(key => remove(key));
   } catch {
     // Nothing to do: storage is unavailable.
   }
@@ -331,6 +436,9 @@ export function watchOtherWindows(onConflict: () => void): () => void {
     if (event.key !== null && !event.key.startsWith(PREFIX + ".")) return;
     // Settings and the last navigation source can be shared without endangering tab state.
     if (event.key === SETTINGS_KEY || event.key === LAST_SEARCH_SOURCE_KEY) return;
+    // This window keeps standalone Search state in sessionStorage, so another window migrating
+    // its legacy copy (or an older version writing it) changes nothing this window holds.
+    if (event.key !== null && SESSION_KEYS.includes(event.key)) return;
     if (event.key !== null && lastWritten.has(event.key) && lastWritten.get(event.key) === event.newValue) return;
     readOnly = true;
     onConflict();
@@ -339,10 +447,10 @@ export function watchOtherWindows(onConflict: () => void): () => void {
   return () => window.removeEventListener("storage", handleStorage);
 }
 
-export type SearchSource = "fda" | "nadac";
+export type { SearchSource } from "./types";
 
 export function loadLastSearchSource(): SearchSource | null {
-  return read(LAST_SEARCH_SOURCE_KEY, oneOf<SearchSource>(["fda", "nadac"]));
+  return read(LAST_SEARCH_SOURCE_KEY, isSearchSource);
 }
 
 export function saveLastSearchSource(source: SearchSource): void {
@@ -429,7 +537,7 @@ function loadExplorerState(raw: Record<string, unknown>): PersistedExplorerState
 }
 
 function readTab(tabId: string, type: PersistedTab["type"]): Record<string, unknown> | null {
-  const raw = read(tabKey(tabId), isObject);
+  const raw = readTabRaw(tabId);
   return raw && raw.type === type ? raw : null;
 }
 
@@ -463,38 +571,51 @@ export function loadCollectionTabState(tabId: string): PersistedCollectionTab | 
   };
 }
 
+/** A tab's stored payload, unvalidated, from wherever that tab's state is kept. */
+function readTabRaw(tabId: string): Record<string, unknown> | null {
+  const area = areaForTab(tabId);
+  if (area === SESSION) migrateStandaloneSearchState();
+  return read(tabKey(tabId), isObject, area);
+}
+
+const writeTab = (tabId: string, data: unknown) => write(tabKey(tabId), data, areaForTab(tabId));
+
 export function saveTabState(tabId: string, state: PersistedTab): boolean {
-  return write(tabKey(tabId), state);
+  return writeTab(tabId, state);
 }
 
 export function removeTabState(tabId: string): void {
-  remove(tabKey(tabId));
+  remove(tabKey(tabId), areaForTab(tabId));
 }
 
 /** Standalone searches share pins; workspace tabs continue to own theirs individually. */
 export function loadSearchPins(): PersistedExplorerState {
-  const shared = read(SEARCH_PINS_KEY, isObject);
+  migrateStandaloneSearchState();
+  const shared = read(SEARCH_PINS_KEY, isObject, SESSION);
   if (shared && Array.isArray(shared.pinnedItems)) return loadExplorerState(shared);
   const legacy = [loadFdaTabState(STANDALONE_TAB_IDS.fda), loadNadacTabState(STANDALONE_TAB_IDS.nadac)]
     .flatMap(state => state?.pinnedItems ?? []);
   return { pinnedItems: [...new Map(legacy.map(item => [item.id, item])).values()] };
 }
 
+const clearedLegacyPinTabs = new Set<string>();
+
 export function saveSearchPins(pinnedItems: ExplorerItem[]): void {
   // Never erase the legacy copies until the shared snapshots have been saved successfully.
-  if (!write(SEARCH_PINS_KEY, { pinnedItems })) return;
-  for (const tabId of Object.values(STANDALONE_TAB_IDS)) {
-    const raw = read(tabKey(tabId), isObject);
-    if (raw && Array.isArray(raw.pinnedItems) && raw.pinnedItems.length > 0) {
-      write(tabKey(tabId), { ...raw, pinnedItems: [] });
-    }
+  if (!write(SEARCH_PINS_KEY, { pinnedItems }, SESSION)) return;
+  for (const tabId of STANDALONE_IDS) {
+    if (clearedLegacyPinTabs.has(tabId)) continue;
+    const raw = readTabRaw(tabId);
+    if (raw && Array.isArray(raw.pinnedItems) && raw.pinnedItems.length > 0 &&
+      !writeTab(tabId, { ...raw, pinnedItems: [] })) continue;
+    clearedLegacyPinTabs.add(tabId);
   }
 }
 
 /** Save criteria without copying the shared pins back into a source's legacy storage slot. */
 export function saveStandaloneSearch(state: Omit<PersistedFdaTab, "pinnedItems"> | Omit<PersistedNadacTab, "pinnedItems">): void {
   const tabId = STANDALONE_TAB_IDS[state.type];
-  const raw = read(tabKey(tabId), isObject);
+  const raw = readTabRaw(tabId);
   // Preserve any unmigrated snapshots if the shared save failed (e.g. browser storage is full).
-  write(tabKey(tabId), { ...state, pinnedItems: validItems(raw?.pinnedItems) });
+  writeTab(tabId, { ...state, pinnedItems: validItems(raw?.pinnedItems) });
 }

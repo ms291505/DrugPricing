@@ -1,8 +1,16 @@
 # Documentation
 
-Start with the [project README](../README.md) for setup, architecture, and deployment. See
-[AGENTS.md](../AGENTS.md) for development conventions and [Charts and explorer cards](../client/CHARTS.md)
-for chart and card design rules.
+Start with the [project README](../README.md) for setup, architecture, and deployment.
+
+## Agent guidance
+
+- [AGENTS.md](../AGENTS.md) is the entry point: rules for every layer, the server and ETL,
+  branching and deployment, and the skills table.
+- [client/AGENTS.md](../client/AGENTS.md) holds the client rules.
+- [Charts and explorer cards](../client/CHARTS.md) holds chart and card design rules, and
+  [Result tables and search charts](../client/RESULTS.md) holds result tables and price activity.
+- [Skills](../.agents/skills/) hold the procedure for one kind of change, such as adding a search
+  field or a server search, saving state in the browser, accessibility, and the theme.
 
 ## User-facing copy
 
@@ -50,9 +58,11 @@ for chart and card design rules.
 
 - [Backlog](future-work.md) for decisions, cleanups, and ideas.
 - [Search autocomplete](plans/autocomplete.md) for name suggestions and spelling corrections.
-- [Browser usability cleanup](plans/browser-usability-cleanup.md) for the remaining
-  refactoring and bug fixes from the November 19 review.
 - [Observability](plans/observability.md) for proposed self-hosted monitoring.
+- [Search privacy](plans/search-privacy.md) for keeping Search pages to the session, telling
+  users what the workspace saves, and keeping search terms out of server logs and URLs.
+- [FDA strength, price activity, and labeler](plans/fda-strength-activity-labeler.md) for two
+  new FDA filters and a labeler search that corrects misspellings.
 
 ## Reviews and analysis
 

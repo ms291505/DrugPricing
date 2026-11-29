@@ -42,8 +42,8 @@ the React client, and deployment on a Raspberry Pi. The rest of this README cove
   average price.
 - Flags notable package price changes and lets you scan at a threshold you choose.
 - Saves pinned charts and price change lists in your browser. The standalone searches share
-  pins, and each Workspace tab has its own.
-- Copies a search and its pins to a new Workspace tab with Add search to workspace in the
+  pins, and each workspace tab has its own.
+- Copies a search and its pins to a new workspace tab with Add search to workspace in the
   search panel.
 - Offers a data table and CSV download under every chart.
 - Supports keyboard navigation and a screen-reader readout of the active point.
@@ -61,9 +61,9 @@ the React client, and deployment on a Raspberry Pi. The rest of this README cove
 Data flows one way: the ETL downloads and loads NADAC and FDA data into Postgres, the API
 reads it (with in-memory caching), and the client queries the API.
 
-See [`AGENTS.md`](AGENTS.md) for the full map of the code, conventions, and known rough edges,
-and the [documentation index](docs/README.md) for plans, review notes, published Help, and
-[future work](docs/future-work.md).
+See [`AGENTS.md`](AGENTS.md) for the code's conventions and where each guide lives, and the
+[documentation index](docs/README.md) for plans, review notes, published Help, and
+[future work](docs/future-work.md), which also lists known problems.
 
 ## Data sources
 
@@ -155,7 +155,9 @@ cumulative for the year to date (over a million rows late in the year), so leave
 | `client/` | `npm run lint` | ESLint |
 | `client/` | `npm test` | Vitest unit tests (`src/library/`) |
 | `client/` | `npm run build` | Type-check and production build |
+| `client/` | `npm run dev:phone` | HTTPS dev server for testing on a real phone (see [phone testing](docs/phone-testing.md)) |
 | `etl/` | `pytest` | Model and parsing tests |
+| `server/` | `docker compose up -d` | Start the local Postgres |
 | `server/` | `dotnet build` | Build the API |
 | `server/` | `dotnet ef migrations add <Name>` | Add a migration |
 

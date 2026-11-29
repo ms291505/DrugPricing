@@ -5,6 +5,30 @@ it ships. The code and pull request preserve the implementation history.
 
 ## Decided
 
+### FDA strength and price activity filters, and a labeler search (2026-11-27)
+
+Plan: [docs/plans/fda-strength-activity-labeler.md](plans/fda-strength-activity-labeler.md).
+Strength and Price activity (Dropped, Rose, Dipped or spiked, Stable, Insufficient history) are
+new FDA refine filters. Labeler is a new load field, a combo box that narrows a brand or
+generic name search to the companies picked; a labeler alone isn't a search (decided
+2026-11-27). The server groups the 7,821 labeler spellings into about 5,100 labelers by
+normalized name and labeler code and caches the list. The client matches typed text against it
+in memory, misspellings included ("pfeizer" → Pfizer), and the search sends labeler codes.
+Matching runs in the client, which has the unit tests and keeps typed text in the browser.
+
+Size: medium. Two PRs (the filters, client only; then the labeler search, after the result cap).
+
+Left out of the plan, to revisit once it ships:
+
+- **"Search this labeler" from a results row**, which turns Help's "Finding a company's
+  products" steps into one click. It needs the row's labeler codes (the product NDC's first
+  segment) and a name for the chip; decide where it lives with the row details drawer idea.
+- **Group the More filters "Labeler in results" list by labeler group**, so Dr. Reddy's is one
+  entry, not one per spelling. The client would need each product's group.
+- **Labeler suggestions narrowed by the other terms** (only the labelers that make Eliquis).
+- **Parent-company aliases** ("Bristol-Myers Squibb" → E.R. Squibb & Sons): the data doesn't
+  hold them, and a hand-kept table would go stale.
+
 ### Search autocomplete with misspelling suggestions (2026-11-02)
 
 Plan: [docs/plans/autocomplete.md](plans/autocomplete.md). Suggestions as the user types in the NADAC
@@ -12,8 +36,8 @@ Description, FDA Brand name and FDA Generic name fields, including likely correc
 misspellings ("eliqus" → ELIQUIS) under "Did you mean". Picking one fills the field; Search
 still runs the search, and suggestions follow the page's Include boxes (OTC, results without
 prices). Built on pg_trgm: one materialized view of NADAC descriptions and FDA brand and
-generic names (refreshed by both ETL paths), served by one `suggestions` endpoint. Labeler,
-dosage form and route fields are out of scope.
+generic names (refreshed by both ETL paths), served by one `suggestions` endpoint. Dosage
+form and route fields are out of scope; the labeler search has its own plan (above).
 
 Size: medium. One PR, or two (database + server, then client).
 
@@ -78,21 +102,24 @@ response, and its price change list (about 4,000,000 characters) is far over
     own today (`isValidFdaSearch` reuses `MIN_NDC_DESCRIPTION_LENGTH`), so the FDA name gets its
     own value. The autocomplete follow-up above, "The 5-character search minimum blocks short
     names", decides the same values; whichever lands first updates the other.
-  - The server doesn't enforce the NDC minimum today: `NadacService.ValidateNdc` is never called
-    (AGENTS.md, known rough edges). Wire it into `GetWithSearch` in this item, so the served NDC
-    rule is one the server keeps.
   - Add a `searchRules` object to the app-init response. The client checks a term with the same
     rule as the server (split into words, ignore case and punctuation), with a test on each
     side for the same examples.
   - When app-init fails or hasn't loaded yet, the client skips its own checks and sends the
     search. The server's 400 must then carry the same readable message, shown by
     `QueryErrorToast`, so no rule needs a client fallback copy.
-- Check the default searches (`server/Data/DefaultSearches.json`), the Help search examples and
+- Check the default searches (the list in `Services/CacheWarmingService.cs`), the Help search examples and
   `reporting/TEST_DRUGS.md` against the rule.
 
 Size: medium. One PR (server, client, Help, AGENTS.md).
 
 ## Cleanups
+
+### Refresh the NADAC as-of date during long sessions
+
+If a new weekly file loads while the app is open, `currentAsOfDate` can use a cached app-init
+date until that query refreshes. Review the freshness of that metadata alongside the price
+results so stale-price indicators use the correct publication date.
 
 ### Each a small PR of its own
 
@@ -119,6 +146,16 @@ Size: medium. One PR (server, client, Help, AGENTS.md).
   `PriceChangeChartDialog` has its close button top right, so after Pin it's hidden for about
   three seconds. Either let the dialog's own status line confirm the pin visibly and skip the toast
   there (`PinButton` always toasts), or show toasts at the bottom while a dialog is open. Small.
+- **Toasts draw above a dialog's backdrop** (found in PR 85's browser checks, 2026-11-28). The
+  toaster (`App.tsx`, z-index 9999) sits over MUI's modal layer, so a Pin toast from a card that
+  was showing when the change chart dialog opened stays bright over the dimmed page beside the
+  dialog. Decide with the Pin toast entry above: lower the toaster below the modal layer while a
+  dialog is open, or let a dialog report its own actions. Small.
+- **The change chart dialog's callout pills overlap at phone width** (found in PR 85's browser
+  checks, 2026-11-28). In the full-screen `PriceChangeChartDialog` on a 375px phone, a package
+  with several changes close together draws its price change pills (`lineChangeCallouts`) on top
+  of each other, and a span's pill runs past the plot's left edge. Lay them out against the
+  plot's width (stack, shorten, or drop the span's dates below `sm`). Small.
 - **A tap on a results-table checkbox leaves a focus outline** on the cell (MUI X DataGrid's own
   cell focus, seen in the iOS Simulator, 2026-11-22). The focus and touch cleanup kept the
   DataGrid's focus handling on purpose; decide whether the outline after a tap is worth styling
@@ -131,11 +168,24 @@ Size: medium. One PR (server, client, Help, AGENTS.md).
   re-runs its importers (Vite logs `Could not Fast Refresh ("SettingsContext" export is
   incompatible)`). Move the context and its hook out of the provider's module, as
   `Context/workspaceContexts.ts` does for the workspace, with a null default. Dev-only, small.
-- **`/api/fda-products/search` has no client caller.** The client uses only `advanced-search`.
-  Decide whether the simple endpoint stays as public API or goes. If it goes, its name is free
-  for `advanced-search` to take over with plain query params instead of `jsonString`.
-- **The client bundle is over 500 kB,** and `npm run build` warns about the chunk size. Split it
-  (lazy routes, or a manual chunk for MUI X and recharts) once load time matters.
+- **`fda-products/advanced-search` could take over the `/search` name.** The old
+  `/api/fda-products/search` was deleted with the search result cap, so the name is free. Keep it
+  a POST with a JSON body: search terms stay out of URLs (see Privacy in AGENTS.md).
+- **Defer Search and Workspace code until the first visit** (2026-11-28).
+  `App.tsx` imports both up front and mounts Workspace even on Welcome, so the first page
+  downloads MUI X Data Grid and Recharts. In a temporary production build, lazy-loading those
+  routes and the standalone pinned section reduced initial JavaScript from 490 kB to 191 kB
+  gzipped (61%). The largest deferred search chunk was 513 kB minified, still over Vite's
+  500 kB warning threshold. These figures measure build output. Browser load times are still
+  to be measured.
+  - Load each feature on its first visit, then keep it mounted so navigating away and back
+    preserves its state. Compare cold loads for Welcome, direct FDA and NADAC links, and a
+    restored Workspace.
+  - The [deploy workflow](../.github/workflows/deploy.yml) removes old hashed assets. An open
+    tab can fail to load a deferred chunk after deployment. Handle `vite:preloadError` by
+    offering a refresh. See [Vite's load error handling](https://vite.dev/guide/build.html#load-error-handling).
+  - If direct Search loads are still slow, defer MUI X Data Grid until results appear and
+    Recharts until a chart needs to render.
 - **The price columns' number filters ignore units.** A column-menu filter such as Latest Price
   `> 0.05` compares $/each with $/mL (`ResultTables/priceColumns.tsx`). Sorting already groups by
   unit (`compareUnitPrices`). Make the filters unit-aware (a custom filter operator that also
@@ -155,7 +205,7 @@ Size: medium. One PR (server, client, Help, AGENTS.md).
   description an NDC has had. Either way it changes what typed searches find. Autocomplete's
   view reads `DrugPackages` too ([docs/plans/autocomplete.md](plans/autocomplete.md)), so it
   follows the fix with no change of its own. Small.
-- **Back the WCAG 2.2 AA target with checks** (from PR 64's review). The rules in AGENTS.md
+- **Back the WCAG 2.2 AA target with checks** (from PR 64's review). The rules in the accessibility skill
   can't show conformance on their own, and nothing lints accessibility today. Add
   `eslint-plugin-jsx-a11y`, run axe (DevTools or Lighthouse) once per page type (Welcome, each
   search, the workspace, Help, Settings), and do a keyboard-only pass and a VoiceOver pass
@@ -168,9 +218,10 @@ Size: medium. One PR (server, client, Help, AGENTS.md).
   chart toasts are spoken, and where the cursor lands after a menu's Remove or Close tab.
   Also check that a tap on Unlock doesn't switch `useChartReadout` into announcing.
 - **Card header targets on the narrow tier** (from PR 67's review). A card header's collapse
-  toggle, Pin and a price change list's X are small `IconButton`s, about 34px, and AGENTS.md asks
-  for 44px on narrow layouts. Size them up below the card's `sm` tier (`ExplorerGridItem` and its
-  callers' actions) without crowding the title. Small.
+  toggle, Pin and a price change list's X are small `IconButton`s, about 34px, and client/AGENTS.md asks
+  for 44px on narrow layouts. On a phone the compact header (PR 85) makes them 44px; a card that
+  is narrow on a wider window (a workspace pane beside the drawer) still has the small ones.
+  Small.
 - **Rows hidden by the grid's own column filter count as shown** (from PR 67's review; Chart
   selected behaved the same). `ResultTable`'s `rowIds` and the toolbar's shown count use the
   table's `rows`, which still include rows the DataGrid's column filter hides, so such a row is
@@ -178,6 +229,27 @@ Size: medium. One PR (server, client, Help, AGENTS.md).
   (`gridExpandedSortedRowIdsSelector`) as shown, or `disableColumnFilter` on the result tables
   (the page's own filters cover most uses). Small.
 - **Lint for unused exports.** Consider a tool such as `knip` to catch exports with no callers.
+- **`nadac-prices/advanced-search` is a stub,** and its request is bound `[FromBody]` on a GET
+  (`NadacPriceEndpoints.GetWithAdvancedSearch`). Finish it as a POST, or delete it with
+  `ListAdvancedSearchResultsAsync` and `AdvancedSearchRequest`.
+- **NADAC searches are cached only when warmed.** `NadacRepository.ListSearchResultsAsync` reads
+  the cache with `TryGetValue` but never writes it through `SetList`, against the cache rule in
+  AGENTS.md. Only `CacheWarmingService`'s fixed list of searches is cached, for five minutes
+  after startup. Write results within the limit in the repository, or drop the read. Small.
+- **The FDA search validates untrimmed names** (found in PR 91's review). `ValidateNameSearch`
+  checks the raw length, so a direct API request whose name is five spaces passes, and the
+  repository's `IsNullOrWhiteSpace` then drops the filter, searching every active product (a 422,
+  or results when other filters narrow it). The client trims first (`isValidFdaSearch`), so the
+  app never sends one. Trim the names in `PostAdvancedSearch` before validating, and search with
+  the trimmed values, as `NadacPriceEndpoints.PostSearch` does. Small.
+- **Tests are thin.** There's no server test project, client tests cover `library/` only, and
+  the ETL's fetch, load, and tombstone steps are untested.
+- **`NadacPrice.loaded_at` defaults to `datetime.now()` at import time** (`etl/library/models.py`).
+  It's harmless, since nothing keys off it, but don't copy it: the FDA models dropped that
+  default because tombstoning needs an explicit timestamp per run. Small.
+- **Skills for Help topics and ETL changes.** Both are small enough to stay as rules in their
+  guides today. Add a skill for either, with a row in the root AGENTS.md Skills table, if that
+  work comes up often.
 - **Two global modals are never opened.** Nothing calls `openModal("about")` or
   `openModal("onboarding")`; About and Welcome render only as pages. Remove both entries from
   `GlobalModal` and the `showHeading` props, or wire up an opener. Small.
@@ -210,7 +282,7 @@ and 8.2 MB (FDA) for 12 months, 29 MB for all FDA history. Nothing here is decid
   Roughly a tenth of the bytes, by estimate. It would make loading all history cheap enough
   that the search panel's Dates could stop fetching.
 - **Cache the FDA advanced search** on the server; it has no cache code (NADAC's missing
-  `_cache.Set` is under Known rough edges in AGENTS.md).
+  `_cache.Set` is under Cleanups above).
 
 ### Self-hosted observability (2026-11-03)
 
@@ -277,8 +349,10 @@ workspace tab (see **Linkable search results**). Two consequences for current st
   compares in tenths of a percent (`library/flagNadacPriceChange.ts`); the default
   `NOTABLE_PRICE_CHANGE_PERCENT` of 10 (`library/constants.ts`); and a change from $0, which
   meets every threshold and reads "from $0" (`fromZero` in `library/priceActivity.ts`).
-- **"Popular searches" needs search counts,** which nothing records today. That is a server
-  addition, and a privacy decision about what gets logged.
+- **"Popular searches" needs search counts,** which nothing records today. The server never
+  records a search term (the Privacy rule in AGENTS.md, from
+  [Search privacy](plans/search-privacy.md)), so this needs its own decision: counts only,
+  without the requester's IP.
 
 ### Linkable search results
 
@@ -297,10 +371,20 @@ list. Something like `/workspace?new=fda&name=eliquis` or
   creating two.
 - Following the same link twice could focus the existing tab instead of adding a duplicate.
 
+### FDA charts' loaded dates can include packages the table hides
+
+When the dates narrow without a fetch, `loadedPrices` refines over every loaded date, and
+`refinePackage` decides "without prices" and excluded units over that window too. So it keeps a
+package with no prices in the shown dates (Results without prices off), or one whose shown
+prices are all in an excluded unit, when it has other prices elsewhere in the load. At product
+level a pinned chart's dates outside the window then average those packages in. Decide those
+two rules over the shown dates as well, as Price activity already does (`activityDates`).
+
 ### Search results on phones
 
 Consider a row details drawer to show the fields for a single result without horizontal
-scrolling. Consider an activity filter if sorting by **Price Activity** proves insufficient.
+scrolling. FDA search filters by **Price Activity**; NADAC could add the same filter from
+`PriceActivity.category` if sorting proves insufficient there.
 
 ### Chart readout cues
 

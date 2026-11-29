@@ -1,3 +1,5 @@
+using DrugPricing.Constants;
+using DrugPricing.Data;
 using DrugPricing.Data.Repositories;
 
 namespace DrugPricing.Services;
@@ -7,15 +9,16 @@ public class NadacService
   private readonly INadacRepository _nadacRepo;
   private const int MIN_NDC_DESCRIPTION_LENGTH = 5;
   private const int MIN_NDC_LENGTH = 5;
+  private const int MAX_NDC_LENGTH = 11;
 
   public NadacService(INadacRepository nadacRepo)
   {
     _nadacRepo = nadacRepo;
   }
 
-  public async Task<DateOnly> SnapMinSearchDateAsync(DateOnly minDate)
+  public async Task<DateOnly> SnapMinSearchDateAsync(DateOnly minDate, CancellationToken cancellationToken = default)
   {
-    var asOfDates = await _nadacRepo.ListAsOfDatesAsync();
+    var asOfDates = await _nadacRepo.ListAsOfDatesAsync(cancellationToken);
 
     var certainMinDate = asOfDates.LastOrDefault(d => d <= minDate);
     if (certainMinDate == default)
@@ -26,9 +29,9 @@ public class NadacService
     return certainMinDate;
   }
 
-  public async Task<DateOnly> SnapMaxSearchDateAsync(DateOnly maxDate)
+  public async Task<DateOnly> SnapMaxSearchDateAsync(DateOnly maxDate, CancellationToken cancellationToken = default)
   {
-    var asOfDates = await _nadacRepo.ListAsOfDatesAsync();
+    var asOfDates = await _nadacRepo.ListAsOfDatesAsync(cancellationToken);
 
     var certainMaxDate = asOfDates.FirstOrDefault(d => d >= maxDate);
     if (certainMaxDate == default)
@@ -51,12 +54,24 @@ public class NadacService
     return (ndcDescription.Length >= MIN_NDC_DESCRIPTION_LENGTH);
   }
 
-  public bool ValidateNdc(string ndc)
+  /// <summary>
+  /// The stored form of an NDC search without dashes, as the client's <c>toStoredNadacNdc</c>
+  /// makes it: trimmed, without leading zeros. NADAC stores NDCs that way.
+  /// </summary>
+  public string NormalizeNdc(string ndc)
   {
-    return (ndc.Length >= MIN_NDC_LENGTH);
+    return ndc.Trim().TrimStart('0');
   }
 
-  public async Task<NadacSearchResult> ListSearchResultsAsync(
+  /// <summary>Checks a normalized NDC (<see cref="NormalizeNdc"/>): 5 to 11 ASCII digits.</summary>
+  public bool ValidateNdc(string normalizedNdc)
+  {
+    return normalizedNdc.Length >= MIN_NDC_LENGTH
+      && normalizedNdc.Length <= MAX_NDC_LENGTH
+      && normalizedNdc.All(char.IsAsciiDigit);
+  }
+
+  public async Task<LimitedRows<NadacSearchResult>> ListSearchResultsAsync(
     string ndcDescription,
     string ndc,
     DateOnly minDate,
@@ -85,7 +100,7 @@ public class NadacService
       }
     );
 
-    var certainMinDate = await SnapMinSearchDateAsync(minDate);
+    var certainMinDate = await SnapMinSearchDateAsync(minDate, cancellationToken);
     if (certainMinDate > minDate)
       notices.Add("minDate replaced with the first availabile date in data.");
 
@@ -98,7 +113,7 @@ public class NadacService
       }
     );
 
-    var certainMaxDate = await SnapMaxSearchDateAsync(maxDate);
+    var certainMaxDate = await SnapMaxSearchDateAsync(maxDate, cancellationToken);
     if (certainMaxDate == default)
       notices.Add("maxDate replaced with the last available date in the data.");
 
@@ -111,20 +126,20 @@ public class NadacService
       }
     );
 
-    var data = await _nadacRepo.ListSearchResultsAsync(
+    var rows = await _nadacRepo.ListSearchResultsAsync(
       ndcDescription,
       ndc,
       certainMinDate,
-      certainMaxDate
+      certainMaxDate,
+      SearchLimits.MaxRows,
+      cancellationToken
     );
 
-    var result = new NadacSearchResult
+    return rows.Map(data => new NadacSearchResult
     {
       Notices = notices,
       Predicates = predicates,
       Data = data,
-    };
-
-    return result;
+    });
   }
 }

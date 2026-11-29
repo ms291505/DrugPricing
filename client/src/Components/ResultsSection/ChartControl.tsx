@@ -31,7 +31,7 @@ const CHART_TYPES: Array<{ type: ChartType, label: string, Icon: typeof BarChart
 
 /**
  * The results toolbar's label and Line / Bar. Each press adds a card of the selected rows that are
- * shown (`AddedChartCards`), as Scan adds a list: the card keeps those rows while the selection
+ * shown (`AddedChartCard`), as Scan adds a list: the card keeps those rows while the selection
  * changes, and the status line under the toolbar reports it (`ResultsReport`). The selection
  * stays, so Bar can chart the same rows. With Pin charts when you make them on, each add also pins
  * a copy.
@@ -51,11 +51,10 @@ export default function ChartControl({ source, chartPrices, selectedCount, chart
     const items = createChartItems({
       chartType,
       prices: withLoadedDates(chartPrices, loadedPrices()),
-      defaultTitle: chartTitle(chartType, origin.searchLabel, origin.seriesKind, seriesLabels(chartPrices)),
       origin,
       dateWindow,
       colors,
-    }, unitPrices => chartTitle(chartType, origin.searchLabel, origin.seriesKind, seriesLabels(unitPrices)));
+    }, unitPrices => chartTitle(origin.searchLabel, seriesLabels(unitPrices), unitPrices[0].pricingUnit));
     addItems(items);
     if (items.length > 1) toast.success(`Pinned ${items.length} ${chartType} charts, one per pricing unit (${items.map(item => item.series[0].unit).join(", ")}).`);
     else if (items.length === 1) toast.success(`Pinned a ${chartType} chart.`);

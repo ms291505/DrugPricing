@@ -3,14 +3,13 @@ import type { ExplorerItem } from "../library/explorerItems";
 
 // A tab's pinned items, split by how often each part changes, so a component re-renders only for
 // what it reads. The provider is `PinnedItemsProvider`; this module holds no components (see
-// "Keep imports acyclic and provider modules component-only" in AGENTS.md).
+// "Keep imports acyclic and provider modules component-only" in client/AGENTS.md).
 
 /** The item just added, which its card highlights. */
 export type PinHighlight = { id: string };
 
 export type PinActions = {
   addItems: (items: ExplorerItem[]) => void;
-  addItem: (item: ExplorerItem) => void;
   updateItem: (id: string, update: (item: ExplorerItem) => ExplorerItem) => void;
   removeItem: (id: string) => void;
   /** Moves an item up (-1) or down (+1) one place. */

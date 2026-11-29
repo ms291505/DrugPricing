@@ -2,11 +2,11 @@ import { useMemo } from "react";
 import { getAdvancedFdaSearchReqults, } from "../api/fdaEndpoints";
 import { useFdaSearchContext } from "../Context/FdaSearchContext";
 import { useQuery } from "@tanstack/react-query";
-import { CONSTANT } from "../library/constants";
+import { CONSTANT, SEARCH_QUERY_KEYS } from "../library/constants";
 import { FULL_WINDOW, toDateInput, type DateWindow } from "../library/dates";
 import {
-  fdaFilterOptions, fdaHiddenCounts, fdaShownDates, refineFda, widenToAsOfDates,
-  type FdaExclusionKey, type HiddenCounts,
+  fdaFilterOptions, fdaHiddenCounts, fdaShownDates, narrowToLabelers, refineFda, widenToAsOfDates,
+  type FdaListKey, type HiddenCounts,
 } from "../library/searchCriteria";
 import { fdaProductsToNadacPrices } from "../library/fdaDataToNadacPrices";
 import type { FdaProductDetail, FdaResultDetailLevel, NadacPrice } from "../library/types";
@@ -16,21 +16,23 @@ export default function useFdaSearch() {
   const { loaded, searchEnabled } = useFdaSearchContext();
 
   return useQuery({
-    queryKey: ["fdaSearch", loaded],
-    queryFn: () => {
+    queryKey: [SEARCH_QUERY_KEYS.fda, loaded],
+    // The signal aborts a search a new one replaces (React Query drops the old query).
+    queryFn: ({ signal }) => {
       // The server keeps prices strictly inside the dates; widened, the result holds the as-of
       // dates the client snaps to (`refineFda`), as NADAC's server snaps them.
       const dates = widenToAsOfDates(loaded!.dates);
       return getAdvancedFdaSearchReqults({
         proprietaryName: loaded!.proprietaryName,
         nonProprietaryName: loaded!.nonProprietaryName,
+        labelerCodes: loaded!.labelerCodes,
         // Sample packages and packages without prices always load: the page hides them by
         // default (`refineFda`), so ticking their Include boxes doesn't fetch.
         includeSamplePackages: true,
         includeResultsWNoPrices: true,
         priceAsOfDateStart: dates.start === null ? undefined : toDateInput(dates.start),
         priceAsOfDateEnd: dates.end === null ? undefined : toDateInput(dates.end),
-      });
+      }, signal);
     },
     enabled: loaded !== null && searchEnabled,
     staleTime: CONSTANT.staleTime,
@@ -46,7 +48,7 @@ export type FdaResultView = {
   /** The dates shown (`fdaShownDates`): the added charts' window, and new charts' dates. */
   dateWindow: DateWindow,
   /** The from-results lists' options (`fdaFilterOptions`). */
-  options: Record<FdaExclusionKey, string[]>,
+  options: Record<FdaListKey, string[]>,
   /** Rows at the table's detail level that the refine fields hide (`fdaHiddenCounts`). */
   hidden: HiddenCounts,
   /**
@@ -73,10 +75,12 @@ export function useRefinedFdaSearch(): FdaResultView {
     return {
       result, refined,
       products: refined.products,
-      dateWindow: fdaShownDates(result, dates),
+      // Snapped over the products the picks narrow to, as `refineFda` snaps.
+      dateWindow: fdaShownDates(narrowToLabelers(result, criteria.labelers), dates),
       options: fdaFilterOptions(result, criteria, dates),
       loadedPrices: (level: FdaResultDetailLevel) =>
-        fdaProductsToNadacPrices(refineFda(result, criteria, FULL_WINDOW).products, level),
+        // Price activity judges packages over the shown dates, so this keeps the page's packages.
+        fdaProductsToNadacPrices(refineFda(result, criteria, FULL_WINDOW, dates).products, level),
     };
   }, [data, criteria, dates]);
   return useMemo(() => {

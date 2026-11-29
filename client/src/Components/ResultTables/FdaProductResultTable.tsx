@@ -4,7 +4,8 @@ import { useMemo } from "react";
 import { useAsOfReference } from "../../hooks/useAppInit";
 import { useFdaSearchContext } from "../../Context/FdaSearchContext";
 import { isFdaProductOtc, type FdaProductDetail } from "../../library/types";
-import { formatStrength, fdaProductRows, type FdaProductRow } from "../../library/resultRows";
+import { fdaProductRows, type FdaProductRow } from "../../library/resultRows";
+import { formatStrength } from "../../library/strength";
 import { activityColumn } from "./activityColumn";
 import ResultTable from "./ResultTable";
 import { createPriceColumns } from "./priceColumns";
@@ -36,7 +37,8 @@ const COLUMNS: GridColDef<FdaProductRow>[] = [
     headerName: "Form",
     valueGetter: (_, product) => (product.dosageFormName.replace(", ", ": "))
   },
-  ...PRICE_COLUMNS.history,
+  PRICE_COLUMNS.latestDate,
+  ...PRICE_COLUMNS.range,
   {
     field: "nonProprietaryName",
     headerName: "Generic Name",
@@ -74,7 +76,7 @@ type Props = {
   /** The search's products after the page filter. */
   products: FdaProductDetail[],
   loading: boolean,
-  dateWindow?: DateWindow,
+  dateWindow: DateWindow,
 }
 
 /** The FDA search's results at product level: one row per product. */

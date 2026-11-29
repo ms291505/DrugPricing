@@ -3,7 +3,7 @@ import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
 import toast from "react-hot-toast";
 import { usePinActions } from "../../Context/pinnedItemsContexts";
 import {
-  createChartItems, withLoadedDates, type ChartChangeSpan, type ChartOrigin, type ChartType, type ExplorerItemSource,
+  createChartItem, withLoadedDates, type ChartChangeSpan, type ChartOrigin, type ChartType, type ExplorerItemSource,
 } from "../../library/explorerItems";
 import type { ChartPrice } from "../../library/types";
 import type { DateWindow } from "../../library/dates";
@@ -11,6 +11,8 @@ import type { BarValue } from "../../library/explorerItems";
 
 type Props = {
   title: string,
+  /** The button's name for the chart, when the title alone doesn't tell it apart (`chartCardName`). */
+  label?: string,
   chartType: ChartType,
   /** What the chart draws: the page's result as shown. */
   prices: ChartPrice[],
@@ -34,24 +36,22 @@ type Props = {
  * Pins a system (auto) chart: copies it into the tab's Pinned section as a frozen snapshot,
  * which then survives new searches and filter changes.
  */
-export default function PinButton({ title, chartType, prices, loadedPrices, origin, dateWindow, changeSpan, eventDate, colors, barValue, source, onPinned }: Props) {
+export default function PinButton({ title, label = title, chartType, prices, loadedPrices, origin, dateWindow, changeSpan, eventDate, colors, barValue, source, onPinned }: Props) {
   const { addItems } = usePinActions();
 
   const handlePin = () => {
-    const items = createChartItems({
+    const item = createChartItem({
       chartType, prices: withLoadedDates(prices, loadedPrices()), defaultTitle: title, origin, dateWindow, changeSpan, eventDate,
       colors, barValue, source,
     });
-    addItems(items);
-    toast.success(items.length > 1
-      ? `Added ${items.length} charts, one per pricing unit (${items.map(item => item.series[0].unit).join(", ")}).`
-      : `Pinned "${title}"`);
+    addItems([item]);
+    toast.success(`Pinned "${title}"`);
     onPinned?.();
   };
 
   return (
     <Tooltip title="Pin a copy to this tab">
-      <IconButton size="small" onClick={handlePin} aria-label={`Pin ${title}`}>
+      <IconButton size="small" onClick={handlePin} aria-label={`Pin ${label}`}>
         <PushPinOutlinedIcon fontSize="small" />
       </IconButton>
     </Tooltip>

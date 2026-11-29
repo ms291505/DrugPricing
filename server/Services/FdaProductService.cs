@@ -1,4 +1,5 @@
-using System.Threading.Tasks;
+using DrugPricing.Constants;
+using DrugPricing.Data;
 using DrugPricing.Data.Repositories;
 using DrugPricing.Endpoints;
 
@@ -19,6 +20,28 @@ public class FdaProductService
     return (name?.Length >= MIN_NAME_LENGTH);
   }
 
+  /// <summary>
+  /// Whether every code is 4 to 6 digits (FDA's planned 12-digit NDC gives labelers 6) and at
+  /// most <see cref="SearchLimits.MaxLabelerCodes"/> are sent. The count is of codes sent, not
+  /// distinct ones, so a body can't repeat one code millions of times into the query. Digits
+  /// only is what lets the repository build LIKE patterns from them without escaping.
+  /// </summary>
+  public bool ValidateLabelerCodes(ICollection<string>? codes)
+  {
+    if (codes is null)
+      return true;
+    return codes.Count <= SearchLimits.MaxLabelerCodes
+      // JSON can put a null in the list ({"labelerCodes":[null]}): a 400, not a 500.
+      && codes.All(code =>
+        code is not null && code.Length is >= 4 and <= 6 && code.All(char.IsAsciiDigit)
+      );
+  }
+
+  /// <summary>Every labeler group, cached by the repository.</summary>
+  public Task<List<LabelerGroup>> ListLabelerGroupsAsync(
+    CancellationToken cancellationToken = default
+  ) => _fdaProductRepo.ListLabelerGroupsAsync(cancellationToken);
+
   public async Task<List<string>> ListUniqueDosageFormNamesAsync()
   {
     var dosageFromNames = await _fdaProductRepo.ListUniqueDosageFormNamesAsync();
@@ -33,23 +56,17 @@ public class FdaProductService
     return (routeNames);
   }
 
-  public async Task<FdaProductSearchResult> ListSearchResultsAsync(string proprietaryName)
-  {
-    var data = await _fdaProductRepo.ListSearchResultsAsync(proprietaryName);
-
-    var result = new FdaProductSearchResult { Data = data };
-
-    return result;
-  }
-
-  public async Task<FdaProductSearchResult> ListAdvancedSearchResultsAsync(
-    AdvancedFdaSearchRequest request
+  public async Task<LimitedRows<FdaProductSearchResult>> ListAdvancedSearchResultsAsync(
+    AdvancedFdaSearchRequest request,
+    CancellationToken cancellationToken = default
   )
   {
-    var data = await _fdaProductRepo.ListAdvancedSearchResultsAsync(request);
+    var rows = await _fdaProductRepo.ListAdvancedSearchResultsAsync(
+      request,
+      SearchLimits.MaxRows,
+      cancellationToken
+    );
 
-    var result = new FdaProductSearchResult { Data = data };
-
-    return result;
+    return rows.Map(data => new FdaProductSearchResult { Data = data });
   }
 }

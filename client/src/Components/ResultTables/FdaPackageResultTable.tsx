@@ -4,7 +4,8 @@ import { useMemo } from "react";
 import { useAsOfReference } from "../../hooks/useAppInit";
 import { useFdaSearchContext } from "../../Context/FdaSearchContext";
 import { isFdaProductOtc, type FdaProductDetail } from "../../library/types";
-import { formatStrength, fdaPackageRows, type FdaPackageRow } from "../../library/resultRows";
+import { fdaPackageRows, type FdaPackageRow } from "../../library/resultRows";
+import { formatStrength } from "../../library/strength";
 import { activityColumn } from "./activityColumn";
 import ResultTable from "./ResultTable";
 import { createPriceColumns } from "./priceColumns";
@@ -82,7 +83,7 @@ type Props = {
   /** The search's products after the page filter. */
   products: FdaProductDetail[],
   loading: boolean,
-  dateWindow?: DateWindow,
+  dateWindow: DateWindow,
 }
 
 /** The FDA search's results at package level: one row per package. */

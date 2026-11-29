@@ -7,6 +7,12 @@ export const DEFAULT_NADAC_SEARCH_MONTHS = 12;
 export const MAX_AXIS_EXAGGERATION = 4;
 export const MIN_NDC_DESCRIPTION_LENGTH = 5;
 export const MIN_NDC_LENGTH = 5;
+export const MAX_NDC_LENGTH = 11;
+/**
+ * The most distinct labeler codes one FDA search may send. Mirrors the server's
+ * `SearchLimits.MaxLabelerCodes`; change both.
+ */
+export const MAX_LABELER_CODES = 100;
 export const DEFAULT_DATA_GRID_PAGE_SIZE = 5;
 export const DATA_GRID_PAGE_SIZES = [5, 10, 25];
 export const NDC_NDC_DESCRIPTION_DELIMITER = " - ";
@@ -46,3 +52,9 @@ export const HALF_WIDTH_GRID_SIZE = { xs: 12, md: 6 };
 export const STALE_MARKER_SIZE = 16;
 export const STALE_MARKER_GAP = 4;
 export const STALE_MARKER_WIDTH = STALE_MARKER_SIZE + STALE_MARKER_GAP;
+
+/**
+ * The first element of each search's React Query key (`[key, loaded]`). `useSearchLoad` reads the
+ * query's state by it, to tell a load the server refused as too large.
+ */
+export const SEARCH_QUERY_KEYS = { nadac: "nadacSearch", fda: "fdaSearch" } as const;

@@ -1,0 +1,1 @@
+export { WorkspaceMenuNote } from "./StorageNotes";

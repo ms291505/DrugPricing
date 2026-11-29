@@ -4,15 +4,22 @@ namespace DrugPricing.Data.Repositories;
 
 public interface IFdaProductRepository
 {
-  Task<List<FdaProductDetail>> ListSearchResultsAsync(
-    string proprietaryName,
+  /// <summary>
+  /// Returns the products matching the search, with their packages and prices in its dates, or
+  /// "too many rows" without loading any when packages and prices together pass
+  /// <paramref name="limit"/>.
+  /// </summary>
+  Task<LimitedRows<List<FdaProductDetail>>> ListAdvancedSearchResultsAsync(
+    AdvancedFdaSearchRequest request,
+    int limit,
     CancellationToken cancellationToken = default
   );
 
-  Task<List<FdaProductDetail>> ListAdvancedSearchResultsAsync(
-    AdvancedFdaSearchRequest request,
-    CancellationToken cancellationToken = default
-  );
+  /// <summary>
+  /// Every labeler group (<see cref="LabelerGroups"/>), from each labeler spelling on each labeler
+  /// code over active products. Cached for <see cref="Constants.CacheDuration.Reference"/>.
+  /// </summary>
+  Task<List<LabelerGroup>> ListLabelerGroupsAsync(CancellationToken cancellationToken = default);
 
   Task<List<string>> ListUniqueDosageFormNamesAsync();
 

@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
+import { useId } from "react";
 import { Box, Button, Tooltip } from "@mui/material";
 import { useNavigate } from "react-router";
 import { usePageVisible } from "../../Context/pageVisibility";
@@ -14,37 +14,37 @@ import { copySearchToWorkspace } from "../../library/workspaceSearch";
 import type { DateWindow } from "../../library/dates";
 import { isStorageReadOnly, type PersistedSearchTab } from "../../library/persist";
 
+const SAVES = "Saves this search and its pins in this browser, in a new workspace tab.";
+
 /**
  * The action is rendered in its standalone source's search panel, inside the source providers.
- * Nothing renders before a search has been run, or while the page is hidden.
+ * The button shows once a search has been run. Nothing renders while the page is hidden.
  */
-function AddSearchToWorkspace({ state, dates, title, ready, started }: {
-  state: PersistedSearchTab, dates: DateWindow | undefined, title: string, ready: boolean, started: boolean,
+function AddSearchToWorkspace({ state, dates, title, status }: {
+  state: PersistedSearchTab, dates: DateWindow | undefined, title: string, status: "idle" | "pending" | "ready",
 }) {
+  const descriptionId = useId();
   const { addSearchTab } = useWorkspaceActions();
   const readOnly = useWorkspaceReadOnly();
   const visible = usePageVisible();
   const navigate = useNavigate();
-  const adding = useRef(false);
-  // Returning to the search permits a deliberate second copy. Two clicks before leaving don't.
-  useEffect(() => { if (visible) adding.current = false; }, [visible]);
-  const reason = readOnly ? "Reload to use the workspace changed in another window."
-    : !ready ? "Load a search successfully before adding it to Workspace." : "";
-  if (!visible || !started) return null;
+  const reason = readOnly ? "Reload to use the workspace changed in another browser tab or window."
+    : status !== "ready" ? "Load a search successfully before adding it to your workspace." : "";
+  if (!visible || status === "idle") return null;
   return (
-    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-      <Tooltip title={reason || "Copies this search and all pinned charts into a new workspace tab."}>
+    <Box sx={{ display: "flex", alignItems: "center", ml: "auto", minWidth: 0 }}>
+      {/* `hidden` text is still read through aria-describedby, and only there. The tooltip
+          describes its wrapper only while open (`describeChild`), so nothing is read twice. */}
+      <span id={descriptionId} hidden>{reason || SAVES}</span>
+      <Tooltip title={reason || SAVES} describeChild>
         <span>
-          <Button type="button" color="inherit" size="small" disabled={!ready || readOnly}
+          <Button type="button" variant="outlined" size="small" disabled={status !== "ready" || readOnly}
+            aria-describedby={descriptionId}
             onClick={event => {
-              if (adding.current || event.detail > 1 || !dates) return;
-              adding.current = true;
+              if (event.detail > 1 || !dates || isStorageReadOnly()) return;
               const id = addSearchTab(copySearchToWorkspace(state, dates), title);
               if (id) void navigate("/workspace");
-              else {
-                adding.current = false;
-                if (!isStorageReadOnly()) toast.error("Couldn't add the search: browser storage is full or unavailable.");
-              }
+              else toast.error("Couldn't add the search: browser storage is full or unavailable.");
             }}>
             Add search to workspace
           </Button>
@@ -60,7 +60,7 @@ export function AddFdaSearchToWorkspace() {
   const pinnedItems = usePinnedItems();
   return (
     <AddSearchToWorkspace state={{ type: "fda", criteria, detailLevel: fdaResultDetailLevel, pinnedItems }}
-      dates={requested?.dates} title={fdaTabTitle(criteria)} ready={loaded !== null && isSuccess} started={loaded !== null} />
+      dates={requested?.dates} title={fdaTabTitle(criteria)} status={loaded === null ? "idle" : isSuccess ? "ready" : "pending"} />
   );
 }
 
@@ -70,6 +70,6 @@ export function AddNadacSearchToWorkspace() {
   const pinnedItems = usePinnedItems();
   return (
     <AddSearchToWorkspace state={{ type: "nadac", criteria, pinnedItems }}
-      dates={requested?.dates} title={nadacSearchLabel(criteria).toUpperCase()} ready={loaded !== null && isSuccess} started={loaded !== null} />
+      dates={requested?.dates} title={nadacSearchLabel(criteria).toUpperCase()} status={loaded === null ? "idle" : isSuccess ? "ready" : "pending"} />
   );
 }

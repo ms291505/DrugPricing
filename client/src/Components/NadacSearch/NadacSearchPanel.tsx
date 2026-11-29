@@ -1,10 +1,10 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { NadacOfferContext } from "../../Context/searchNavigation";
 import { useNadacSearchContext } from "../../Context/NadacSearchContext.tsx";
 import { useNadacSearch, type NadacResultView } from "../../hooks/useNadacSearch.ts";
 import useRenameAfterSearch, { useRestoreTitleAfterClear } from "../../hooks/useRenameAfterSearch.ts";
 import { toStoredNadacNdc } from "../../library/ndc.ts";
-import { isValidNadacSearch, nadacTabTitle } from "../../library/nadacSearch.ts";
+import { isValidNadacNdc, isValidNadacSearch, nadacTabTitle } from "../../library/nadacSearch.ts";
 import {
   clearNadacRefine, exclusionCount, nadacActiveFilterCount, NADAC_EXCLUSION_KEYS, type BrandGeneric,
 } from "../../library/searchCriteria.ts";
@@ -38,23 +38,23 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   const renameAfterSearch = useRenameAfterSearch();
   const restoreTitleAfterClear = useRestoreTitleAfterClear();
 
-  // A restored tab shows the search it re-ran. Its NDC is the stored (converted) form.
   const offer = useContext(NadacOfferContext);
-  const [received, setReceived] = useState(offer);
-  const [draft, setDraft] = useState(() => offer
-    ? { ndcDescription: offer.description, ndc: "" }
-    : { ndcDescription: criteria.ndcDescription, ndc: criteria.ndc });
-  if (offer !== received) {
-    setReceived(offer);
-    if (offer) setDraft({ ndcDescription: offer.description, ndc: "" });
-  }
-  // Consume each explicit handoff once. Ordinary source switches don't touch drafts or searches.
+  // A restored tab shows the search it re-ran. Its NDC is the stored (converted) form.
+  const [draft, setDraft] = useState(() => ({
+    ndcDescription: criteria.ndcDescription,
+    ndc: criteria.ndc,
+  }));
   const appliedOffer = useRef<typeof offer>(null);
+  const applyHandoff = useEffectEvent((description: string) => {
+    setDraft({ ndcDescription: description, ndc: "" });
+    if (isValidNadacSearch(description, "")) search({ ndcDescription: description, ndc: "" });
+  });
+  // Only an explicit handoff replaces the draft and runs a search.
   useEffect(() => {
     if (!offer || appliedOffer.current === offer) return;
     appliedOffer.current = offer;
-    if (isValidNadacSearch(offer.description, "")) search({ ndcDescription: offer.description, ndc: "" });
-  }, [offer, search]);
+    applyHandoff(offer.description);
+  }, [offer]);
   const { ndcDescription, ndc } = draft;
   const setNdcDescription = (ndcDescription: string) => setDraft(prev => ({ ...prev, ndcDescription }));
   const setNdc = (ndc: string) => setDraft(prev => ({ ...prev, ndc }));
@@ -62,6 +62,9 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   // The server matches NDCs in NADAC's stored form, so convert what the user typed
   // ("00003089321", "0003-0893-21", "11788-037-60") before searching.
   const searchNdc = toStoredNadacNdc(ndc);
+  const ndcError = ndc !== "" && !isValidNadacNdc(searchNdc)
+    ? "An NDC search needs 5 to 11 digits, not counting leading zeros."
+    : undefined;
 
   // Trimmed, as the validity check and the tab title are: " eliquis" would miss descriptions
   // that start with ELIQUIS.
@@ -72,6 +75,7 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   const appliedTitle = nadacTabTitle(criteria.ndcDescription, criteria.ndc);
 
   const handleSearch = () => {
+    if (ndcError || !isValidNadacSearch(ndcDescription, searchNdc)) return;
     // The search on screen failed: applying the same terms changes nothing, so run it again.
     if (!changed) return void refetch();
     renameAfterSearch(nadacTabTitle(ndcDescription, searchNdc), appliedTitle);
@@ -96,13 +100,13 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
       heading="Find a drug"
       description="Search NADAC prices by drug description or NDC."
       onSearch={handleSearch}
-      canSearch={isValidNadacSearch(ndcDescription, searchNdc) && (changed || isError)}
+      canSearch={!ndcError && isValidNadacSearch(ndcDescription, searchNdc) && (changed || isError)}
       busy={isLoading || waiting}
       onClearSearch={handleClearSearch}
       canClearSearch={criteria.ndcDescription !== "" || criteria.ndc !== "" || ndcDescription !== "" || ndc !== ""}
       terms={[
         { id: "ndcDescription", label: "Description", value: ndcDescription, onChange: setNdcDescription, flex: 2 },
-        { id: "ndc", label: "NDC", value: ndc, onChange: handleNdcChange },
+        { id: "ndc", label: "NDC", value: ndc, onChange: handleNdcChange, error: ndcError },
       ]}
       dates={criteria.dates}
       onDatesChange={dates => setCriteria(prev => ({ ...prev, dates }))}
@@ -122,22 +126,34 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
           onChange={brandGeneric => setCriteria(prev => ({ ...prev, brandGeneric }))}
         />
       }
-      moreFilters={<>
-        <ExclusionSelect
-          label="Drug"
-          noun="drugs"
-          options={view.options.excludedNdcDescriptions}
-          excluded={criteria.excludedNdcDescriptions}
-          onChange={excludedNdcDescriptions => setCriteria(prev => ({ ...prev, excludedNdcDescriptions }))}
-        />
-        <ExclusionSelect
-          label="Pricing unit"
-          noun="units"
-          options={view.options.excludedUnits}
-          excluded={criteria.excludedUnits}
-          onChange={excludedUnits => setCriteria(prev => ({ ...prev, excludedUnits }))}
-        />
-      </>}
+      moreFilters={[
+        {
+          label: "Drug details",
+          fields: [
+            <ExclusionSelect
+              key="drug"
+              label="Drug"
+              noun="drugs"
+              options={view.options.excludedNdcDescriptions}
+              excluded={criteria.excludedNdcDescriptions}
+              onChange={excludedNdcDescriptions => setCriteria(prev => ({ ...prev, excludedNdcDescriptions }))}
+            />,
+          ],
+        },
+        {
+          label: "Pricing",
+          fields: [
+            <ExclusionSelect
+              key="unit"
+              label="Pricing unit"
+              noun="units"
+              options={view.options.excludedUnits}
+              excluded={criteria.excludedUnits}
+              onChange={excludedUnits => setCriteria(prev => ({ ...prev, excludedUnits }))}
+            />,
+          ],
+        },
+      ]}
       moreFilterCount={exclusionCount(criteria, NADAC_EXCLUSION_KEYS)}
       canClear={nadacActiveFilterCount(criteria) > 0}
       onClear={() => setCriteria(clearNadacRefine)}
