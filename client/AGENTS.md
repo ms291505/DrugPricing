@@ -86,6 +86,13 @@ contract the user sees.
   so it lighting up is the hint to press it.
 - **Clear search** puts every field back to a new tab's, so nothing loads; the pins, the tab, and
   FDA's detail level stay.
+- **On a phone, term fields open a full-screen picker** (`SearchPanel/TermPicker.tsx`, below
+  `sm` by window width, like the global modal), because Safari's keyboard takes about half the
+  screen and leaves a dropdown no room. A narrow workspace pane on a desktop keeps the dropdown.
+  The field becomes a button (`TermOpener`); the picker is mounted and its text box focused
+  within the tap, or iOS won't open the keyboard. It edits a copy: Labeler's Done applies the
+  picks in one change, and Cancel, Escape, and browser Back discard it. Opening pushes a history
+  entry for the same address, and every close other than Back consumes it.
 - **One `SearchPanel` per page** (`library/searchCriteria.ts` holds one criteria object per search
   type). The pages pass it their fields as data and it owns the arrangement, so the two pages can't
   drift apart. Its layout follows the panel's own width (`useWidthTier`), never the window's:
