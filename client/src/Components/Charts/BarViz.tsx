@@ -49,19 +49,17 @@ export default function BarViz({ nadacPrices, title, colors, dateWindow = FULL_W
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
-        <ToggleButtonGroup
-          size="small"
-          exclusive
-          value={value}
-          onChange={(_, next: BarValue | null) => { if (next) setValue(next); }}
-          aria-label="Bar value"
-          sx={{ ml: "auto" }}
-        >
-          <ToggleButton value="latest" sx={{ px: 1, py: 0.25 }}>Latest</ToggleButton>
-          <ToggleButton value="average" sx={{ px: 1, py: 0.25 }}>Average</ToggleButton>
-        </ToggleButtonGroup>
-      </Box>
+      <ToggleButtonGroup
+        size="small"
+        exclusive
+        value={value}
+        onChange={(_, next: BarValue | null) => { if (next) setValue(next); }}
+        aria-label="Bar value"
+        sx={{ ml: "auto" }}
+      >
+        <ToggleButton value="latest" sx={{ px: 1, py: 0.25 }}>Latest</ToggleButton>
+        <ToggleButton value="average" sx={{ px: 1, py: 0.25 }}>Average</ToggleButton>
+      </ToggleButtonGroup>
       <UnitSplit
         nadacPrices={nadacPrices}
         title={title}
