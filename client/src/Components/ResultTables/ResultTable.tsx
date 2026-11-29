@@ -77,6 +77,7 @@ export default function ResultTable<R extends PricedRow>({ rows, tableType, colu
 
   // Expand table's full-viewport view (`ExpandableTable`). The grid stays the same element.
   const [expanded, setExpanded] = useState(false);
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
 
   const windowText = dateWindow ? formatWindow(dateWindow, null) : null;
 
@@ -90,7 +91,7 @@ export default function ResultTable<R extends PricedRow>({ rows, tableType, colu
   );
 
   return (
-    <ExpandableTable summary={summary} compact={widthTier === "narrow"} expanded={expanded} onExpandedChange={setExpanded}>
+    <ExpandableTable summary={summary} compact={widthTier === "narrow"} expanded={expanded} onExpandedChange={setExpanded} onFrame={setFrame}>
       <DataGrid
         apiRef={apiRef}
         ref={tableRef}
@@ -116,6 +117,7 @@ export default function ResultTable<R extends PricedRow>({ rows, tableType, colu
         onColumnVisibilityModelChange={model => updateColumnOverrides(tableType, columnOverridesFromModel(DEFAULT_HIDDEN_COLUMNS[tableType], model))}
         slots={{ footer: ResultFooter }}
         slotProps={{
+          ...gridPopupsIn(frame, expanded),
           // The expanded view has room for more rows, so a narrow one shows Rows per page too.
           footer: { resultTableType: tableType, compact: widthTier === "narrow", pageSizeShown: widthTier !== "narrow" || expanded },
           columnsManagement: {
@@ -142,6 +144,21 @@ export default function ResultTable<R extends PricedRow>({ rows, tableType, colu
       <AutosizeColumns apiRef={apiRef} rows={rows} visibility={visibility} columns={allColumns} maxWidths={maxWidths} />
     </ExpandableTable>
   );
+}
+
+/**
+ * Where the grid's popups go: into the expanded frame, so they're inside its modal dialog, else
+ * the default (`<body>`). For the grid's `slotProps`: `basePopper` (the Columns panel, column
+ * menus) and `basePagination` (the Rows per page menu, through the deprecated `SelectProps`, since
+ * the grid sets the pagination's `slotProps` itself while loading).
+ */
+function gridPopupsIn(frame: HTMLDivElement | null, expanded: boolean) {
+  if (!expanded || !frame) return {};
+  const container = frame;
+  return {
+    basePopper: { material: { container } },
+    basePagination: { material: { SelectProps: { MenuProps: { container } } } },
+  };
 }
 
 /** The selection column, with a tooltip on the checkbox of a row that has no prices. */

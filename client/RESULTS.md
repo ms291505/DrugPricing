@@ -15,21 +15,25 @@ width tier), since the checkbox, Brand Name and NDC before the price don't fit a
 
 `ResultFooter` puts Columns and Reset columns beside pagination; below the table's own `sm`
 width it omits Reset and keeps Columns and pagination on one row, with Rows per page (as "Rows:")
-only while the table is expanded.
+only while the table is expanded. Reset is disabled when the visible columns match defaults.
+Column visibility choices are saved per table type in Settings (`columnOverrides`), shared by
+standalone pages and workspace tabs and followed by other windows. Save only deviations from
+`DEFAULT_HIDDEN_COLUMNS`, merge them over current defaults, and clear them on Reset: saving the
+complete default model would freeze defaults for browsers that never customized. Validate each
+table and field independently.
 
 Expand table, beside the count line, turns any results table into a full-viewport view, and Close
 or Escape turns it back (`ExpandableTable`). The grid is never moved or remounted: its frame
 becomes `position: fixed` and a spacer holds its place, so sort, page, selection, column
 visibility, and the page's scroll position survive entry, rotation, and exit. The view is a modal
-dialog that keeps focus inside it, except in the grid's own popups (the Columns panel, menus,
-Rows per page), and closing moves focus to the toggle only if it was in the table. It sits under
-the `modal` layer, so those popups, the app's modals and toasts show above it. A hidden page shows
-its table in place, and the view comes back when the page is shown. Reset is disabled when the
-visible columns match defaults. Column visibility choices
-are saved per table type in Settings (`columnOverrides`), shared by standalone pages and
-workspace tabs and followed by other windows. Save only deviations from `DEFAULT_HIDDEN_COLUMNS`,
-merge them over current defaults, and clear them on Reset: saving the complete default model
-would freeze defaults for browsers that never customized. Validate each table and field independently.
+dialog that keeps focus inside it, and the grid's popups (the Columns panel, column menus, Rows
+per page) open inside the frame meanwhile (`gridPopupsIn`), so screen readers and the focus trap
+count them as part of it. Escape in a popup closes only the popup, and closing the view moves
+focus to the toggle only if it was in the table. It sits just under the `modal` layer, so the
+app's modals and toasts show above it. Its scroll lock pins `<body>` with `position: fixed`
+(iOS Safari still scrolls under `overflow: hidden`) and hides `<html>`'s overflow, never touching
+the `<body>` overflow MUI's modals save and restore. A hidden page shows its table in place, and the view comes
+back when the page is shown.
 
 `AutosizeColumns` sizes every visible data column (not the checkbox) to its widest rendered cell
 or header after data, visibility, paging, sorting, filtering and column-array changes. Bounds are
