@@ -223,6 +223,12 @@ results so stale-price indicators use the correct publication date.
   the cache with `TryGetValue` but never writes it through `SetList`, against the cache rule in
   AGENTS.md. Only `CacheWarmingService`'s fixed list of searches is cached, for five minutes
   after startup. Write results within the limit in the repository, or drop the read. Small.
+- **The FDA search validates untrimmed names** (found in PR 91's review). `ValidateNameSearch`
+  checks the raw length, so a direct API request whose name is five spaces passes, and the
+  repository's `IsNullOrWhiteSpace` then drops the filter, searching every active product (a 422,
+  or results when other filters narrow it). The client trims first (`isValidFdaSearch`), so the
+  app never sends one. Trim the names in `PostAdvancedSearch` before validating, and search with
+  the trimmed values, as `NadacPriceEndpoints.PostSearch` does. Small.
 - **Tests are thin.** There's no server test project, client tests cover `library/` only, and
   the ETL's fetch, load, and tombstone steps are untested.
 - **`NadacPrice.loaded_at` defaults to `datetime.now()` at import time** (`etl/library/models.py`).

@@ -20,8 +20,13 @@ also in the root [AGENTS.md](../../../AGENTS.md#privacy), because other edits ca
 2. **Never record a term.** Not in a log line, an exception message, a trace attribute, or an
    error response. A 400 says what's wrong with the request ("An NDC search needs 5 to 11
    digits") without echoing the term.
-3. **Validate in the service and refuse with a 400.** Minimum lengths and formats live in the
-   service (`ValidateNdcDescription`, `ValidateNdc`, `ValidateNameSearch`), and the endpoint turns a
+3. **Normalize each term, validate the normalized term, and search with that same term.** Trim
+   (and lowercase or strip, as the column needs) before checking the length, then pass the
+   normalized value to the service and the query, as `PostSearch` does with `cleanDescriptionInput`
+   and `NormalizeNdc`. Validating the raw input lets five spaces pass the minimum, and the
+   repository's `IsNullOrWhiteSpace` then drops the filter and searches everything (the FDA
+   name check has this gap; it's in the backlog). Minimum lengths and formats live in the service
+   (`ValidateNdcDescription`, `ValidateNdc`, `ValidateNameSearch`), and the endpoint turns a
    failure into `TypedResults.BadRequest(new { message })`, as an NDC that isn't 5 to 11 digits
    is refused rather than dropped. **Mirror each minimum in the client's
    `library/constants.ts`**, and its check in the client's search criteria (`isValidFdaSearch`,
@@ -60,7 +65,8 @@ joins prices on `NdcPackageCodeStripped`; see the root's [data rules](../../../A
 ## Checks
 
 - `dotnet build` in `server/`. There's no server test project, so try the endpoint in Swagger
-  (`/swagger`) or with the client: a valid search, one under the minimum (400), one past
+  (`/swagger`) or with the client: a valid search, one under the minimum (400), one of only
+  spaces at or past the minimum length (400, not a search of everything), one past
   `MaxRows` (422 `too-many-rows`), and a term with `%` or `_` that matches only itself.
 - Read the server's console output while searching and confirm no term appears in it.
 - In the client, `npm run lint` and `npm test`, and in the browser confirm the refusal shows as
