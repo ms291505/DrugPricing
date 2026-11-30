@@ -104,7 +104,7 @@ export default function ResultsReport({ scans, charts, chartSource, compact }: P
       {target && <Button size="small" aria-label={`Show ${target.name}`} onClick={show}
         sx={compact ? { minHeight: 44 } : undefined}>Show</Button>}
       {target && (unpinnedCount > 0 || pinned) && (
-        <Button size="small" onClick={pinned ? undefined : pin} disableRipple={pinned}
+        <Button size="small" onClick={pinned ? undefined : pin} disableTouchRipple={pinned}
           aria-disabled={pinned || undefined} aria-label={pinned ? `Pinned ${target.name}` : pinName}
           sx={{ ...(compact && { minHeight: 44 }), ...(pinned && pinnedSx) }}>
           {pinned ? "Pinned" : pinChartsLabel(unpinnedCount)}

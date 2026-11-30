@@ -28,17 +28,17 @@ export const addedChartItemTitle = (searchLabel: string, unitPrices: ChartPrice[
 /**
  * Which of an added chart's cards Pin in the status line acts on. A card counts while its pricing
  * unit is open and has shown prices (a card the dates or filters empty has nothing to pin), and
- * it is pinned while the last pin made of it is still in the tab's pins: unpinning it, from
- * Pinned, offers Pin again. `pins` maps a unit to its last pin's id.
+ * it is pinned while any pin made of it is still in the tab's pins: removing the last, from
+ * Pinned, offers Pin again. `pins` maps a unit to its pins' ids.
  */
 export function addedChartPinState(
   shownUnits: readonly string[],
   closedUnits: readonly string[],
-  pins: Readonly<Record<string, string>>,
+  pins: Readonly<Record<string, readonly string[]>>,
   pinnedIds: ReadonlySet<string>,
 ): { unpinned: string[], pinned: string[] } {
   const open = shownUnits.filter(unit => !closedUnits.includes(unit));
-  const isPinned = (unit: string) => unit in pins && pinnedIds.has(pins[unit]);
+  const isPinned = (unit: string) => (pins[unit] ?? []).some(id => pinnedIds.has(id));
   return { unpinned: open.filter(unit => !isPinned(unit)), pinned: open.filter(isPinned) };
 }
 

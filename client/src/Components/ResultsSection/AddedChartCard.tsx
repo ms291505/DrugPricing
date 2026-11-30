@@ -7,7 +7,7 @@ import ExplorerGridItem from "../ExplorerGrid/ExplorerGridItem";
 import PinButton from "../ExplorerGrid/PinButton";
 import { HALF_WIDTH_GRID_SIZE } from "../../library/constants";
 import { barValueLabel, chartCardName, chartDates, chartKindLabel, chartTitle, hiddenSeriesNote, seriesCountLabel, seriesLabels, unitTitleEnd } from "../../library/chartTitles";
-import { addedChartItemTitle } from "../../library/addedChartPins";
+import { addedChartItem, addedChartItemTitle } from "../../library/addedChartPins";
 import { countSeries, openPricingUnits, selectedChartPrices } from "../../library/chartSeries";
 import type { BarValue, ChartSource } from "../../library/explorerItems";
 import { splitByPricingUnit } from "../../library/prices";
@@ -77,7 +77,7 @@ function UnitChart({ chart, source, pricingUnit, hiddenCount, onClose, onPinned,
   chart: AddedChart, source: ChartSource, pricingUnit: string, hiddenCount: number, onClose: CloseHandler,
   onPinned: (itemId: string) => void, onBarValueChange: (barValue: BarValue) => void,
 }) {
-  const { prices, loadedPrices, origin, colors, dateWindow } = source;
+  const { prices, origin, colors, dateWindow } = source;
   const barValue = chart.barValues[pricingUnit] ?? "latest";
   const labels = seriesLabels(prices);
   // As `addedChartItem` titles a pin of this card, so every Pin makes the same snapshot.
@@ -91,8 +91,8 @@ function UnitChart({ chart, source, pricingUnit, hiddenCount, onClose, onPinned,
     <UnitCard chart={chart} title={title} titleEnd={unitTitleEnd(title, pricingUnit)} barValue={barValue} details={details}
       subtitle={subtitle} onClose={onClose}
       pin={<PinButton
-        title={title} label={chartCardName(title, chart.chartType, chart.chartType === "bar" ? barValue : undefined)} chartType={chart.chartType} prices={prices} loadedPrices={loadedPrices} origin={origin} dateWindow={dateWindow}
-        colors={colors} barValue={chart.chartType === "bar" ? barValue : undefined} onPinned={item => onPinned(item.id)}
+        title={title} label={chartCardName(title, chart.chartType, chart.chartType === "bar" ? barValue : undefined)}
+        makeItem={() => addedChartItem(chart.chartType, prices, source, barValue)} onPinned={item => onPinned(item.id)}
       />}>
       {chart.chartType === "line"
         ? <LineViz seriesKind={origin.seriesKind} nadacPrices={prices} title={title} colors={colors} dateWindow={dateWindow} />

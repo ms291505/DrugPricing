@@ -8,13 +8,13 @@ const price = (ndc: string, pricingUnit: string, iso: string, nadacPerUnit = 1):
   ({ ndc, ndcDescription: `HUMIRA ${ndc}`, pricingUnit, nadacPerUnit, asOfDate: new Date(iso) });
 
 describe("addedChartPinState", () => {
-  const pins = { each: "pin-each", milliliter: "pin-ml" };
+  const pins = { each: ["pin-each"], milliliter: ["pin-ml"] };
 
   it("counts every shown open card as unpinned before any pin", () => {
     expect(addedChartPinState(["each", "milliliter"], [], {}, new Set())).toEqual({ unpinned: ["each", "milliliter"], pinned: [] });
   });
 
-  it("counts a card pinned while its last pin is still pinned", () => {
+  it("counts a card pinned while its pin is still pinned", () => {
     expect(addedChartPinState(["each", "milliliter"], [], pins, new Set(["pin-each", "pin-ml"])))
       .toEqual({ unpinned: [], pinned: ["each", "milliliter"] });
   });
@@ -29,8 +29,14 @@ describe("addedChartPinState", () => {
     expect(addedChartPinState(["milliliter"], ["milliliter"], pins, new Set(["pin-ml"]))).toEqual({ unpinned: [], pinned: [] });
   });
 
+  it("keeps a card pinned twice pinned after one copy is removed", () => {
+    const twice = { each: ["pin-each-1", "pin-each-2"] };
+    expect(addedChartPinState(["each"], [], twice, new Set(["pin-each-1"]))).toEqual({ unpinned: [], pinned: ["each"] });
+    expect(addedChartPinState(["each"], [], twice, new Set())).toEqual({ unpinned: ["each"], pinned: [] });
+  });
+
   it("ignores another unit's pin", () => {
-    expect(addedChartPinState(["each"], [], { milliliter: "pin-ml" }, new Set(["pin-ml"]))).toEqual({ unpinned: ["each"], pinned: [] });
+    expect(addedChartPinState(["each"], [], { milliliter: ["pin-ml"] }, new Set(["pin-ml"]))).toEqual({ unpinned: ["each"], pinned: [] });
   });
 });
 

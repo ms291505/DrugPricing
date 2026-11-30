@@ -18,11 +18,11 @@ export type AddedChart = {
   /** Pricing units whose card was closed while the chart's other cards stay. */
   closedUnits: string[],
   /**
-   * Each pricing unit's card's last pin: the pinned item's id, from the card's Pin, Pin in the
-   * status line, or Pin charts when you make them. Whether that id is still pinned says whether
-   * the card is (`addedChartPinState`).
+   * Each pricing unit's card's pins: the pinned items' ids, from the card's Pin, Pin in the status
+   * line, or Pin charts when you make them. The card is pinned while any of them still is
+   * (`addedChartPinState`), so removing one copy of a card pinned twice leaves it pinned.
    */
-  pins: Record<string, string>,
+  pins: Record<string, string[]>,
   /** Bar charts: each pricing unit's card's bar value, when it isn't the latest price. */
   barValues: Record<string, BarValue>,
   /** When it was made (`performance.now()`): its place among the page's cards (`madeCardsInOrder`). */
@@ -44,7 +44,7 @@ export type AddedCharts = {
   add: (chart: Omit<AddedChart, "id" | "closedUnits" | "pins" | "barValues" | "order">, message: string, pins?: Record<string, string>) => void,
   /** Removes the chart, or with `pricingUnit` only that unit's card. */
   close: (id: string, pricingUnit?: string) => void,
-  /** Records new pins of the chart's cards, by pricing unit: each replaces that card's last pin. */
+  /** Records new pins of the chart's cards, by pricing unit: each joins that card's pins. */
   recordPins: (id: string, pins: Record<string, string>) => void,
   /** Sets one pricing unit's card's bar value. */
   setBarValue: (id: string, pricingUnit: string, barValue: BarValue) => void,
@@ -74,7 +74,8 @@ export default function useAddedCharts(...resetKeys: unknown[]): AddedCharts {
     pins: Record<string, string> = {}) => {
     const id = crypto.randomUUID();
     const order = performance.now();
-    setCharts(prev => [...prev, { ...chart, id, closedUnits: [], pins, barValues: {}, order }]);
+    const unitPins = Object.fromEntries(Object.entries(pins).map(([unit, itemId]) => [unit, [itemId]]));
+    setCharts(prev => [...prev, { ...chart, id, closedUnits: [], pins: unitPins, barValues: {}, order }]);
     setReport({ message, chartId: id, order });
   }, []);
   const close = useCallback((id: string, pricingUnit?: string) => setCharts(prev => pricingUnit === undefined
@@ -82,9 +83,15 @@ export default function useAddedCharts(...resetKeys: unknown[]): AddedCharts {
     : prev.map(chart => chart.id === id ? { ...chart, closedUnits: [...chart.closedUnits, pricingUnit] } : chart)), []);
 
   const recordPins = useCallback((id: string, pins: Record<string, string>) => setCharts(prev =>
-    prev.map(chart => chart.id === id ? { ...chart, pins: { ...chart.pins, ...pins } } : chart)), []);
+    prev.map(chart => chart.id === id ? { ...chart, pins: withPins(chart.pins, pins) } : chart)), []);
   const setBarValue = useCallback((id: string, pricingUnit: string, barValue: BarValue) => setCharts(prev =>
     prev.map(chart => chart.id === id ? { ...chart, barValues: { ...chart.barValues, [pricingUnit]: barValue } } : chart)), []);
 
   return { charts, add, close, recordPins, setBarValue, report };
 }
+
+/** `pins` with each unit's new pin added to the ones it has. */
+const withPins = (pins: Record<string, string[]>, added: Record<string, string>) => ({
+  ...pins,
+  ...Object.fromEntries(Object.entries(added).map(([unit, itemId]) => [unit, [...pins[unit] ?? [], itemId]])),
+});
