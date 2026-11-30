@@ -4,7 +4,8 @@ import { replacementTabId, workspaceReducer, type WorkspaceState } from "../libr
 import { defaultTitleFor, type TabType, type WorkspaceTab } from "../library/tabType";
 import { loadWorkspace, pruneStoredState, removeTabState, saveWorkspace, watchOtherWindows, saveTabState, isStorageReadOnly, type PersistedSearchTab } from "../library/persist";
 import toast from "react-hot-toast";
-import { Box, Button } from "@mui/material";
+import { Box, Button, IconButton } from "@mui/material";
+import CloseIcon from "@mui/icons-material/Close";
 import type { ExplorerItem } from "../library/explorerItems";
 import {
   WorkspaceReadOnlyContext,
@@ -17,6 +18,8 @@ import {
 
 // The contexts and their hooks are in `workspaceContexts.ts`. Export only the provider from here,
 // so Fast Refresh can update it in place and keep the workspace state.
+
+const CHANGED_ELSEWHERE_TOAST = "workspace-changed-elsewhere";
 
 function createNewTab(): WorkspaceTab {
   return {
@@ -73,15 +76,19 @@ export const WorkspaceContextProvider = ({ children }: { children: React.ReactNo
   }, [workspace]);
 
   // Another window changed the saved workspace: this one stops saving (persist.ts) and asks
-  // for a reload, rather than overwriting the newer data with its own older copy.
+  // for a reload, rather than overwriting the newer data with its own older copy. The toast
+  // can be dismissed, since it covers the page; the workspace's `ReadOnlyNotice` stays.
   useEffect(() => watchOtherWindows(() => {
     setReadOnly(true);
     toast(
       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
         Your workspace changed in another browser tab or window. Changes here won't be saved.
-        <Button size="small" variant="outlined" onClick={() => window.location.reload()}>Reload</Button>
+        <Button size="small" variant="outlined" sx={{ minHeight: { xs: 44, md: 0 } }} onClick={() => window.location.reload()}>Reload</Button>
+        <IconButton aria-label="Dismiss" size="small" sx={{ minWidth: { xs: 44, md: 0 }, minHeight: { xs: 44, md: 0 } }} onClick={() => toast.dismiss(CHANGED_ELSEWHERE_TOAST)}>
+          <CloseIcon fontSize="small" />
+        </IconButton>
       </Box>,
-      { id: "workspace-changed-elsewhere", duration: Infinity },
+      { id: CHANGED_ELSEWHERE_TOAST, duration: Infinity },
     );
   }), []);
 

@@ -170,7 +170,9 @@ to `localStorage` or `sessionStorage`, use the
 - Every read is validated field by field with its own default, so one bad pin never costs the
   others.
 - **Several windows:** when another window writes a value this one didn't, this one becomes
-  read-only and asks for a reload, or pruning would delete the other's tabs.
+  read-only and asks for a reload, or pruning would delete the other's tabs. The app-wide toast
+  can be dismissed; the workspace keeps one "Workspace is read-only" notice with Reload above its
+  tabs (`Workspace/ReadOnlyNotice.tsx`), and standalone Search disables Add search to workspace.
 - **Anything that resets state when data loads undoes a restore.** Store restorable state so it
   needs no reset.
 
