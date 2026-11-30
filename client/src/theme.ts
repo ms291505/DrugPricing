@@ -1,4 +1,5 @@
 import { createTheme, type Theme, type ThemeOptions } from '@mui/material/styles';
+import { FAB } from './library/constants';
 import type { ColorMode } from './library/settings';
 
 /*
@@ -131,11 +132,23 @@ export const LIGHT_CHART_SERIES_COLORS = [
  * keeps it clear of both (WCAG 2.4.11).
  */
 const APP_BAR_SCROLL_PADDING = { xs: 56 + 8, sm: 64 + 8 };
-const PHONE_FAB_SCROLL_PADDING = 16 + 40 + 8;
+const PHONE_FAB_SCROLL_PADDING = FAB.bottom + FAB.height + 8;
+
+/** How high surfaces sit (MUI's `elevation`). In dark mode, a higher surface is drawn lighter. */
+const ELEVATION = {
+  /** The highest in-page surface (the app bar's); light mode draws these flat, with a border. */
+  maxFlat: 4,
+  /**
+   * Anything that floats over the page: popovers (the custom dates), menus, and, in dark mode,
+   * Autocomplete dropdowns. Lighter than the cards, so a dropdown stands apart from the panel.
+   */
+  floating: 8,
+};
 
 /** Shared by both modes: everything but the palette. */
 const SHARED_OPTIONS: ThemeOptions = {
   "components": {
+    "MuiPopover": { "defaultProps": { "slotProps": { "paper": { "elevation": ELEVATION.floating } } } },
     "MuiDialog": {
       "styleOverrides": {
         "paper": { backgroundImage: "none" },
@@ -208,10 +221,18 @@ export const darkTheme = createTheme({
     "chart": { "series": CHART_SERIES_COLORS, "rise": COLORS.orange, "drop": COLORS.green },
     "dialogBackdrop": COLORS.deepShade,
   },
+  "components": {
+    ...SHARED_OPTIONS.components,
+    // MUI's default dropdown sits at the cards' elevation, so it was drawn the panel's color.
+    "MuiAutocomplete": {
+      "defaultProps": { "slotProps": { "paper": { "elevation": ELEVATION.floating } } },
+      "styleOverrides": {
+        // Sticky group headings paint `background.paper`; add the dropdown's lighter overlay.
+        "paper": { "& .MuiListSubheader-root": { backgroundImage: "var(--Paper-overlay)" } },
+      },
+    },
+  },
 });
-
-/** The highest elevation that in-page surfaces use (the app bar's); above it are overlays. */
-const MAX_FLAT_ELEVATION = 4;
 
 /** MUI's default light palette, for now, on grey surfaces. */
 export const lightTheme = createTheme({
@@ -246,14 +267,16 @@ export const lightTheme = createTheme({
     "dialogBackdrop": COLORS.shade,
   },
   // Flat surfaces: cards and the app bar get a thin border in place of a drop shadow. Menus,
-  // popovers and dialogs (elevation 8 and up) keep their shadow, since they float over the page.
+  // popovers and dialogs (`ELEVATION.floating`) keep their shadow, since they float over the page.
+  // Autocomplete dropdowns stay at MUI's elevation 1, unlike the dark theme's: the border that
+  // gives them reads well against a light panel.
   "components": {
     ...SHARED_OPTIONS.components,
     "MuiPaper": {
       "styleOverrides": {
         "root": ({ ownerState, theme }) =>
           ownerState.variant !== "outlined" && ownerState.elevation !== undefined
-            && ownerState.elevation > 0 && ownerState.elevation <= MAX_FLAT_ELEVATION
+            && ownerState.elevation > 0 && ownerState.elevation <= ELEVATION.maxFlat
             ? { boxShadow: "none", border: `1px solid ${theme.palette.divider}` }
             : {},
       },
@@ -267,7 +290,7 @@ export const lightTheme = createTheme({
   },
 });
 
-export const THEMES: Record<ColorMode, Theme> ={ dark: darkTheme, light: lightTheme };
+export const THEMES: Record<ColorMode, Theme> = { dark: darkTheme, light: lightTheme };
 
 const SERIES_PALETTES = [CHART_SERIES_COLORS, LIGHT_CHART_SERIES_COLORS];
 
