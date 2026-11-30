@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useNadacSearchContext } from "../Context/NadacSearchContext";
 import { useQuery } from "@tanstack/react-query";
 import { getNadacSearchResults } from "../api/nadacEndpoints";
-import { CONSTANT, SEARCH_QUERY_KEYS } from "../library/constants";
+import { STALE_TIME, SEARCH_QUERY_KEYS } from "../library/constants";
 import { FULL_WINDOW, type DateWindow } from "../library/dates";
 import {
   nadacFilterOptions, nadacHiddenCounts, refineNadac, snapToAsOfDates,
@@ -40,7 +40,7 @@ export function useNadacSearch() {
     // The signal aborts a search a new one replaces (React Query drops the old query).
     queryFn: async ({ signal }) => getNadacSearchResults(loaded!, signal),
     enabled: loaded !== null && searchEnabled,
-    staleTime: CONSTANT.staleTime,
+    staleTime: STALE_TIME.default,
   });
 }
 

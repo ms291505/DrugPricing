@@ -4,11 +4,10 @@ import TabInstance from "./TabInstance";
 import WorkspaceDrawer from "./WorkspaceDrawer";
 import MobileDrawerFab from "./MobileDrawerFab";
 import ReadOnlyNotice from "./ReadOnlyNotice";
-import { CONSTANT } from "../../library/constants";
+import { FAB } from "../../library/constants";
 
 /** @param onScreen - false while another route is open; the workspace stays mounted, hidden. */
 export default function Workspace({ onScreen }: { onScreen: boolean }) {
-  const { fabBottom, fabHeight } = CONSTANT;
   const tabs = useWorkspaceTabs();
   const { paneAssignment } = useWorkspacePanes();
   return (
@@ -29,7 +28,7 @@ export default function Workspace({ onScreen }: { onScreen: boolean }) {
             minWidth: 0,
             // Narrow layouts fix the drawer and tab buttons to the bottom edge. Room after the
             // tab lets its last row scroll above them; the page's own bottom padding adds the gap.
-            pb: { xs: `calc(${fabBottom + fabHeight}px + env(safe-area-inset-bottom, 0px))`, md: 0 },
+            pb: { xs: `calc(${FAB.bottom + FAB.height}px + env(safe-area-inset-bottom, 0px))`, md: 0 },
           }}
         >
           <ReadOnlyNotice />

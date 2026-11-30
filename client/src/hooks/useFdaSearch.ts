@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { getAdvancedFdaSearchReqults, } from "../api/fdaEndpoints";
 import { useFdaSearchContext } from "../Context/FdaSearchContext";
 import { useQuery } from "@tanstack/react-query";
-import { CONSTANT, SEARCH_QUERY_KEYS } from "../library/constants";
+import { SEARCH_QUERY_KEYS, STALE_TIME } from "../library/constants";
 import { FULL_WINDOW, toDateInput, type DateWindow } from "../library/dates";
 import {
   fdaFilterOptions, fdaHiddenCounts, fdaShownDates, narrowToLabelers, refineFda, widenToAsOfDates,
@@ -35,7 +35,7 @@ export default function useFdaSearch() {
       }, signal);
     },
     enabled: loaded !== null && searchEnabled,
-    staleTime: CONSTANT.staleTime,
+    staleTime: STALE_TIME.default,
   });
 }
 

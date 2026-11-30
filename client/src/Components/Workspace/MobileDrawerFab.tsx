@@ -1,5 +1,5 @@
 
-import { CONSTANT } from "../../library/constants.ts";
+import { FAB, APP_DRAWER } from "../../library/constants.ts";
 import { Fab, } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import Menu from "@mui/icons-material/Menu";
@@ -14,8 +14,6 @@ export default function MobileDrawerFab() {
     setMobileDrawerIsOpen(open => !open);
   };
 
-  const { opacity, drawerWidth, fabBottom } = CONSTANT;
-
   const scrolled = useScrolled();
 
   return (
@@ -28,9 +26,9 @@ export default function MobileDrawerFab() {
       onClick={handleClick}
       sx={{
         position: "fixed",
-        bottom: fabBottom,
+        bottom: FAB.bottom,
         left: 16,
-        transform: mobileDrawerIsOpen ? `translateX(${drawerWidth}px)` : "translateX(0)",
+        transform: mobileDrawerIsOpen ? `translateX(${APP_DRAWER.width}px)` : "translateX(0)",
         transition: (theme) =>
           [
             theme.transitions.create("transform", {
@@ -44,7 +42,7 @@ export default function MobileDrawerFab() {
           ].join(", "),
         zIndex: (theme) => theme.zIndex.drawer + 1,
         display: { xs: "flex", md: "none" },
-        bgcolor: (theme) => alpha(theme.palette.primary.main, scrolled ? opacity : 1),
+        bgcolor: (theme) => alpha(theme.palette.primary.main, scrolled ? FAB.opacity : 1),
         backdropFilter: "blur(10px)",
         WebkitBackdropFilter: "blur(10px)",
       }}
