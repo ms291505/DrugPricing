@@ -3,6 +3,7 @@ import { useWorkspacePanes, useWorkspaceTabs } from "../../Context/workspaceCont
 import TabInstance from "./TabInstance";
 import WorkspaceDrawer from "./WorkspaceDrawer";
 import MobileDrawerFab from "./MobileDrawerFab";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 
 /** @param onScreen - false while another route is open; the workspace stays mounted, hidden. */
 export default function Workspace({ onScreen }: { onScreen: boolean }) {
@@ -18,24 +19,26 @@ export default function Workspace({ onScreen }: { onScreen: boolean }) {
         }}
       >
         <WorkspaceDrawer />
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: "minmax(0, 1fr)",
-            flexGrow: 1,
-            minWidth: 0,
-          }}
-        >
-          {
-            tabs.map(tab => (
-              <TabInstance
-                key={tab.id}
-                visible={paneAssignment.includes(tab.id)}
-                onScreen={onScreen && paneAssignment.includes(tab.id)}
-                workspaceTab={tab}
-              />
-            ))
-          }
+        <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
+          <ReadOnlyNotice />
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "minmax(0, 1fr)",
+              minWidth: 0,
+            }}
+          >
+            {
+              tabs.map(tab => (
+                <TabInstance
+                  key={tab.id}
+                  visible={paneAssignment.includes(tab.id)}
+                  onScreen={onScreen && paneAssignment.includes(tab.id)}
+                  workspaceTab={tab}
+                />
+              ))
+            }
+          </Box>
         </Box>
       </Box>
     </>
