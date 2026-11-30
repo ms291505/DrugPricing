@@ -82,7 +82,14 @@ selection. The table keeps a hidden row selected (`keepNonExistentRowsSelected`)
 counts shown rows and names hidden ones ("Chart 3 selected (5 hidden)"), but unchecking every shown
 row clears the hidden ones too. Line and Bar are disabled with no shown selection or past 30 series
 (`CHART_SERIES_LIMIT`), and an add past 8 (`CHART_SERIES_WARNING`) toasts a warning. A new card
-neither scrolls nor takes focus; with the `autoPinCharts` setting an add also pins a copy. On the narrow tier the chart label is a
+neither scrolls nor takes focus; with the `autoPinCharts` setting an add also pins a copy. An added
+chart's report has Pin beside Show, which pins that chart's open cards that draw something and
+aren't pinned yet, from the chart's own rows whatever is selected now ("Pin", "Pin both charts",
+"Pin 3 charts"; `addedChartPinState`). Every pin of a card (the card's Pin, the report's, or
+`autoPinCharts`) is recorded on the chart by unit and made the same way (`addedChartItem`, with the
+card's bar value, which `useAddedCharts` holds for it), so once each is pinned the report says
+Pinned, and removing one of those pins offers Pin again. Pinned stays the same button, marked
+`aria-disabled`, so focus stays on it; Pin and Show go once every card is closed. On the narrow tier the chart label is a
 caption above Line and Bar, and Scan is a short "Scan" under a "Price changes" caption, each as
 wide as its caption, so both groups fit one line on a phone, and FDA's detail level comes first,
 on its own line under the heading. The table's count line, on every width, lists only the
