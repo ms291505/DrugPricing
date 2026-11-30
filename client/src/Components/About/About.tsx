@@ -20,10 +20,10 @@ export default function About({ showHeading = true }: { showHeading?: boolean })
 
       <Typography component="h2" variant="h5" sx={{ mt: 3 }}>Why I built it</Typography>
       <p>
-        I think about drug prices a lot at work, and I wanted to compare the differences I saw in ingredient cost across
-        GLP-1 drugs with the differences in their NADACs. I could look up each drug on the CMS site and track the
-        figures in Excel, but seeing how those NADACs had changed since last year was much harder, so I built
-        DrugPricing to put their histories side by side.
+        I think a lot about drug prices, and I wanted to see how NADAC differences across GLP-1 drugs compared
+        with what payers typically see in ingredient cost, and how those differences had changed over time.
+        I could look up each drug on the CMS site and track the figures in Excel, but seeing how those NADACs
+        had changed since last year was much harder, so I built DrugPricing to put their histories side by side.
       </p>
       <p>
         One of those drugs, Zepbound, raised a second question about strength. Under the Medicare GLP-1 Bridge, all six

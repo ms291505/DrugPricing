@@ -144,7 +144,8 @@ results so stale-price indicators use the correct publication date.
   `onClose` on blur only while its popup is open, and with no suggestions it isn't. When the list
   arrives the suggestions open under the field with focus elsewhere, and neither a click away nor
   Escape closes them. Close on blur (or open only while the input has focus). Desktop only:
-  phones use the picker. Small.
+  phones use the picker. Small. Plan:
+  [docs/plans/suggestions-open-after-search.md](plans/suggestions-open-after-search.md).
 - **Scan presets could run the scan** at their percent (`type="submit"`). Today a preset only
   fills the field, so after choosing one by keyboard, Enter presses the preset again and Tab
   reaches Scan. A behavior change; decide separately.
