@@ -16,58 +16,22 @@ const PRICE_COLUMNS = createPriceColumns<FdaProductRow>({
 });
 
 const COLUMNS: GridColDef<FdaProductRow>[] = [
-  {
-    field: "productNdc",
-    headerName: "Product NDC",
-    cellClassName: "ndc-cell"
-  },
+  { field: "proprietaryName", headerName: "Brand Name" },
+  { field: "productNdc", headerName: "Product NDC", cellClassName: "ndc-cell" },
+  { field: "nonProprietaryName", headerName: "Generic Name", valueGetter: (_, product) => product.nonProprietaryName.join(", ") },
   PRICE_COLUMNS.latest,
-  {
-    field: "proprietaryName",
-    headerName: "Brand Name",
-  },
-  {
-    field: "strengthNumber",
-    headerName: "Strength",
-    valueGetter: (_, product) => formatStrength(product)
-  },
   activityColumn<FdaProductRow>(),
-  {
-    field: "dosageFormName",
-    headerName: "Form",
-    valueGetter: (_, product) => (product.dosageFormName.replace(", ", ": "))
-  },
+  { field: "dosageFormName", headerName: "Form", valueGetter: (_, product) => product.dosageFormName.replace(", ", ": ") },
+  { field: "strengthNumber", headerName: "Strength", valueGetter: (_, product) => formatStrength(product) },
+  { field: "routeName", headerName: "Route", valueGetter: (_, product) => product.routeName.join(", ") },
+  { field: "labelerName", headerName: "Labeler" },
   PRICE_COLUMNS.latestDate,
   ...PRICE_COLUMNS.range,
-  {
-    field: "nonProprietaryName",
-    headerName: "Generic Name",
-    valueGetter: (_, product) => (product.nonProprietaryName.join(", "))
-  },
-  {
-    field: "routeName",
-    headerName: "Route",
-    valueGetter: (_, product) => (product.routeName.join(", "))
-  },
-  {
-    field: "labelerName",
-    headerName: "Labeler",
-  },
-  {
-    field: "productTypeName",
-    headerName: "OTC Drug",
-    valueGetter: (_, product) => (
-      isFdaProductOtc(product.productTypeName) ? "Yes" : "No"
-    )
-  },
-  {
-    field: "packageCount",
-    headerName: "Packages",
-    valueGetter: (_, product) => (
-      product.fdaPackageDetails.length
-    )
-  }
+  { field: "productTypeName", headerName: "OTC Drug", valueGetter: (_, product) => isFdaProductOtc(product.productTypeName) ? "Yes" : "No" },
+  { field: "packageCount", headerName: "Packages", valueGetter: (_, product) => product.fdaPackageDetails.length },
 ];
+
+const NARROW_ORDER = ["proprietaryName", "latestPrice", "productNdc"];
 
 // Product NDC: the `ndc` of product-level prices.
 const getRowId = (row: FdaProductRow) => row.productNdc;
@@ -91,6 +55,7 @@ export default function FdaProductResultTable({ products, loading, dateWindow }:
       tableType="fdaProduct"
       rows={rows}
       columns={COLUMNS}
+      narrowOrder={NARROW_ORDER}
       getRowId={getRowId}
       rowNoun="product"
       loading={loading}

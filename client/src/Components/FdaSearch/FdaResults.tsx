@@ -67,7 +67,7 @@ export default memo(function FdaResults({ view }: Props) {
           <ResultsToolbar source={levelSource} chartPrices={chartPrices} selectedCount={selectedRows.ids.size} charts={charts} scans={scans} end={<DetailLevelSelect />}
             compact={compact} />
         )}
-        status={compact => <ResultsReport scans={scans} charts={charts} compact={compact} />}
+        status={compact => <ResultsReport scans={scans} charts={charts} chartSource={levelSource} compact={compact} />}
         notice={
           <>
             <NadacHandoffNotice result={isSuccess ? narrowedData : undefined} dateWindow={dateWindow} loaded={loaded}

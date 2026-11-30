@@ -106,19 +106,19 @@ helpers in `src/library/`. [AGENTS.md](AGENTS.md) keeps a short list of the rule
   products. The dates chip, in the header's details under the title, is the actual date window,
   and Match scale shares axes only by pricing unit.
 - Every card uses `ExplorerGridItem`: a `<section>` labelled by its heading (`h2` on the page,
-  `h3` inside Pinned and for Price changes), with a collapse toggle wired with
-  `aria-expanded`/`aria-controls`. On a phone (below `sm` by window width, as for the dialogs,
-  never the card's width) every card's header is compact: the toggle and actions, at 44px, on a
-  row of their own; then the title across the card on one line, its name cut with an ellipsis
+  `h3` inside Pinned and for Price changes). Cards don't collapse (removed 2026-11-29; "Minimizing
+  explorer cards" in [docs/future-work.md](../docs/future-work.md) tracks a redesign). On a phone
+  (below `sm` by window width, as for the dialogs, never the card's width) every card's header is
+  compact: the actions, at 44px, on a row of their own; then the title across the card on one line, its name cut with an ellipsis
   and a chart's unit end ("· USD per mL") kept in view; then one smaller row with the details
   and the subtitle. The full title stays the heading's text and the truncation tooltip. Desktop
-  cards, half width included, keep a title of at most two lines, the details line and the
-  subtitle: a chart's unit end always shows, and when the name and the end don't fit two lines
+  cards, half width included, keep a title of at most two lines, the wrapping details and subtitle line: a chart's unit end always shows, and when the name and the end don't fit two lines
   together (a hidden copy of the title, measured with a ResizeObserver, says so), the name takes
   one cut line and the end the second. Both layouts render the same elements in one DOM order
-  (toggle, actions, title, details, subtitle) and change only their placement, so crossing
+  (actions, title, details, subtitle) and change only their placement, so crossing
   `sm`, a rotation say, remounts nothing: a pinned chart's open Dates popover keeps its anchor.
-  The heading is out of the tab order, so Tab goes toggle, then actions, in both.
+  The heading is out of the tab order, so Tab goes to the actions in both. When a card the user
+  closes or removes held focus, focus moves to the next card's heading, else the previous card's.
 - FDA table row ids are the NDC that level's chart data uses (product or package NDC), which is
   what Line and Bar filter on (`selectedChartPrices`). `setFdaResultDetailLevel` clears the
   selection on every level change.
@@ -148,7 +148,7 @@ helpers in `src/library/`. [AGENTS.md](AGENTS.md) keeps a short list of the rule
 - A chart card's header has three parts (`chartTitles.ts`, `ExplorerGridItem`). The title
   names the search, or the one series by its own label, and the currency and unit ("Humira · USD
   per mL"), so the cards a search splits into by unit differ by their headings; it is what a pin
-  stores, and a title the user chose is kept as typed. Under it, on its own line, the details:
+  stores, and a title the user chose is kept as typed. Under it, on a wrapping line with the series count, the details:
   a bar chart's bar value ("Latest price", `barValueLabel`) and every chart's dates
   (`chartDates`; on a pinned card, its Dates control, the dates chip). They are read live, so
   they follow the bar value toggle and the dates, and are never stored in the title. Bar charts
@@ -156,7 +156,7 @@ helpers in `src/library/`. [AGENTS.md](AGENTS.md) keeps a short list of the rule
   gives the series count and hidden note on added cards; a pinned card's count is in its
   provenance chip. Line and bar charts of the same rows share a title, so their names add what
   the title doesn't show (`chartKindLabel`: "line chart", "bar chart of latest price", live with
-  the toggle): the heading carries it as visually hidden text, and the collapse toggle, Pin,
+  the toggle): the heading carries it as visually hidden text, and Pin,
   Close and a pin's Actions add it to their labels. The change chart dialog's
   title names the event date, package and unit, and its context line under it gives the list and
   dates. On a phone the details move down beside the subtitle (the compact header, above), the

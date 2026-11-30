@@ -5,10 +5,11 @@ import BarChartIcon from "@mui/icons-material/BarChart";
 import SsidChartIcon from "@mui/icons-material/SsidChart";
 import { usePinActions } from "../../Context/pinnedItemsContexts";
 import { useSettings } from "../../Context/SettingsContext";
-import { createChartItems, withLoadedDates, type ChartSource, type ChartType } from "../../library/explorerItems";
-import { addedChartMessage, chartTitle, seriesLabels } from "../../library/chartTitles";
+import type { ChartSource, ChartType } from "../../library/explorerItems";
+import { addedChartMessage, seriesLabels } from "../../library/chartTitles";
+import { addedChartItem } from "../../library/addedChartPins";
 import { chartControlLabel, countSeries, manySeries, manySeriesWarning, overSeriesLimit } from "../../library/chartSeries";
-import { splitByPricingUnit } from "../../library/prices";
+import { splitByPricingUnit, type PricingUnitGroup } from "../../library/prices";
 import type { ChartPrice } from "../../library/types";
 import type { AddedCharts } from "../../hooks/useAddedCharts";
 
@@ -37,7 +38,7 @@ const CHART_TYPES: Array<{ type: ChartType, label: string, Icon: typeof BarChart
  * a copy.
  */
 export default function ChartControl({ source, chartPrices, selectedCount, charts, compact }: Props) {
-  const { loadedPrices, origin, dateWindow, colors } = source;
+  const { origin } = source;
   const { addItems } = usePinActions();
   const { settings } = useSettings();
   // At the table's level a shown row is one series, so this is also the shown selected rows.
@@ -47,17 +48,14 @@ export default function ChartControl({ source, chartPrices, selectedCount, chart
   const cantAdd = seriesCount === 0 || overSeriesLimit(seriesCount);
   const labelId = useId();
 
-  const pin = (chartType: ChartType) => {
-    const items = createChartItems({
-      chartType,
-      prices: withLoadedDates(chartPrices, loadedPrices()),
-      origin,
-      dateWindow,
-      colors,
-    }, unitPrices => chartTitle(origin.searchLabel, seriesLabels(unitPrices), unitPrices[0].pricingUnit));
+  // Pins each of the new chart's cards as its own Pin would, and returns their ids by pricing
+  // unit, so the status line says the cards are pinned.
+  const pin = (chartType: ChartType, groups: PricingUnitGroup[]) => {
+    const items = groups.map(group => addedChartItem(chartType, group.nadacPrices, source));
     addItems(items);
-    if (items.length > 1) toast.success(`Pinned ${items.length} ${chartType} charts, one per pricing unit (${items.map(item => item.series[0].unit).join(", ")}).`);
+    if (items.length > 1) toast.success(`Pinned ${items.length} ${chartType} charts, one per pricing unit (${groups.map(group => group.pricingUnit).join(", ")}).`);
     else if (items.length === 1) toast.success(`Pinned a ${chartType} chart.`);
+    return Object.fromEntries(groups.map((group, index) => [group.pricingUnit, items[index].id]));
   };
 
   // Like a scan's card, the new card neither scrolls into view nor takes focus: the status line
@@ -65,11 +63,12 @@ export default function ChartControl({ source, chartPrices, selectedCount, chart
   const add = (chartType: ChartType) => {
     const labels = seriesLabels(chartPrices);
     const ndcs = [...new Set(chartPrices.map(price => price.ndc))];
-    const pricingUnits = splitByPricingUnit(chartPrices).map(group => group.pricingUnit);
+    const groups = splitByPricingUnit(chartPrices);
+    const pricingUnits = groups.map(group => group.pricingUnit);
+    const pins = settings.autoPinCharts ? pin(chartType, groups) : undefined;
     charts.add({ chartType, ndcs, labels, seriesKind: origin.seriesKind, pricingUnits },
-      addedChartMessage(chartType, ndcs.length, origin.seriesKind, pricingUnits.length));
+      addedChartMessage(chartType, ndcs.length, origin.seriesKind, pricingUnits.length), pins);
     if (manySeries(seriesCount)) toast(manySeriesWarning(seriesCount));
-    if (settings.autoPinCharts) pin(chartType);
   };
 
   return (

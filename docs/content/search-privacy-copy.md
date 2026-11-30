@@ -1,6 +1,6 @@
 # Search privacy copy
 
-Copy for [Search privacy](../plans/search-privacy.md), change 3. It tells users what the app
+Copy from the search privacy plan, change 3 (shipped; the plan was removed). It tells users what the app
 saves, where, who can see it, and how to delete it. The drawer gives a short line and links to
 Help, which explains the rest. Follows the [writing style guide](../README.md#writing-style).
 

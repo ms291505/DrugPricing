@@ -8,18 +8,32 @@ same way), and `createPriceColumns` (`priceColumns.tsx`) shows them, each price 
 sorted by unit first. Each unit's summary is `stale` when its latest price is before
 `currentAsOfDate` (`library/prices.ts`: the shown dates' snapped end, capped at app-init's last
 loaded as-of date, not the rows' own newest date, which it falls back to only when app-init fails); Latest Price shows a warning triangle with
-the date, so Latest Price Date is hidden by default. A row without prices can't be selected. Keep Latest Price second or third:
-on a phone it must show without scrolling. The FDA package table leads with Brand Name on wider
-tables but orders NDC, Latest Price, Brand Name on narrow ones (`narrowOrder`, from the table's own
-width tier), since the checkbox, Brand Name and NDC before the price don't fit a phone.
+the date, so Latest Price Date is hidden by default. A row without prices can't be selected. On a
+narrow table, keep Latest Price second or third so it shows without scrolling. Both FDA tables lead
+with Brand Name and put Latest Price fourth on wider tables and second on narrow tables
+(`narrowOrder`, from the table's own width tier), so the checkbox and complete price fit on a phone.
 
 `ResultFooter` puts Columns and Reset columns beside pagination; below the table's own `sm`
-width it omits Reset and keeps Columns and pagination on one row. Reset is disabled when the
-visible columns match defaults. Column visibility choices
-are saved per table type in Settings (`columnOverrides`), shared by standalone pages and
-workspace tabs and followed by other windows. Save only deviations from `DEFAULT_HIDDEN_COLUMNS`,
-merge them over current defaults, and clear them on Reset: saving the complete default model
-would freeze defaults for browsers that never customized. Validate each table and field independently.
+width it omits Reset and keeps Columns and pagination on one row, with Rows per page (as "Rows:")
+only while the table is expanded. Reset is disabled when the visible columns match defaults.
+Column visibility choices are saved per table type in Settings (`columnOverrides`), shared by
+standalone pages and workspace tabs and followed by other windows. Save only deviations from
+`DEFAULT_HIDDEN_COLUMNS`, merge them over current defaults, and clear them on Reset: saving the
+complete default model would freeze defaults for browsers that never customized. Validate each
+table and field independently.
+
+Expand table, beside the count line, turns any results table into a full-viewport view, and Close
+or Escape turns it back (`ExpandableTable`). The grid is never moved or remounted: its frame
+becomes `position: fixed` and a spacer holds its place, so sort, page, selection, column
+visibility, and the page's scroll position survive entry, rotation, and exit. The view is a modal
+dialog that keeps focus inside it, and the grid's popups (the Columns panel, column menus, Rows
+per page) open inside the frame meanwhile (`gridPopupsIn`), so screen readers and the focus trap
+count them as part of it. Escape in a popup closes only the popup, and closing the view moves
+focus to the toggle only if it was in the table. It sits just under the `modal` layer, so the
+app's modals and toasts show above it. Its scroll lock pins `<body>` with `position: fixed`
+(iOS Safari still scrolls under `overflow: hidden`) and hides `<html>`'s overflow, never touching
+the `<body>` overflow MUI's modals save and restore. A hidden page shows its table in place, and the view comes
+back when the page is shown.
 
 `AutosizeColumns` sizes every visible data column (not the checkbox) to its widest rendered cell
 or header after data, visibility, paging, sorting, filtering and column-array changes. Bounds are
@@ -68,7 +82,14 @@ selection. The table keeps a hidden row selected (`keepNonExistentRowsSelected`)
 counts shown rows and names hidden ones ("Chart 3 selected (5 hidden)"), but unchecking every shown
 row clears the hidden ones too. Line and Bar are disabled with no shown selection or past 30 series
 (`CHART_SERIES_LIMIT`), and an add past 8 (`CHART_SERIES_WARNING`) toasts a warning. A new card
-neither scrolls nor takes focus; with the `autoPinCharts` setting an add also pins a copy. On the narrow tier the chart label is a
+neither scrolls nor takes focus; with the `autoPinCharts` setting an add also pins a copy. An added
+chart's report has Pin beside Show, which pins that chart's open cards that draw something and
+aren't pinned yet, from the chart's own rows whatever is selected now ("Pin", "Pin both charts",
+"Pin 3 charts"; `addedChartPinState`). Every pin of a card (the card's Pin, the report's, or
+`autoPinCharts`) is recorded on the chart by unit and made the same way (`addedChartItem`, with the
+card's bar value, which `useAddedCharts` holds for it), so once each is pinned the report says
+Pinned, and removing one of those pins offers Pin again. Pinned stays the same button, marked
+`aria-disabled`, so focus stays on it; Pin and Show go once every card is closed. On the narrow tier the chart label is a
 caption above Line and Bar, and Scan is a short "Scan" under a "Price changes" caption, each as
 wide as its caption, so both groups fit one line on a phone, and FDA's detail level comes first,
 on its own line under the heading. The table's count line, on every width, lists only the

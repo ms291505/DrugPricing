@@ -3,7 +3,7 @@ import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
 import toast from "react-hot-toast";
 import { usePinActions } from "../../Context/pinnedItemsContexts";
 import {
-  createChartItem, withLoadedDates, type ChartChangeSpan, type ChartOrigin, type ChartType, type ExplorerItemSource,
+  createChartItem, withLoadedDates, type ChartChangeSpan, type ChartItem, type ChartOrigin, type ChartType, type ExplorerItemSource,
 } from "../../library/explorerItems";
 import type { ChartPrice } from "../../library/types";
 import type { DateWindow } from "../../library/dates";
@@ -13,6 +13,16 @@ type Props = {
   title: string,
   /** The button's name for the chart, when the title alone doesn't tell it apart (`chartCardName`). */
   label?: string,
+  /** Called after the pin was added, with the pinned copy. */
+  onPinned?: (item: ChartItem) => void,
+} & (ChartFields | {
+  /** Makes the pinned copy, for a chart whose pins are all made one way (an added chart's card: `addedChartItem`). */
+  makeItem: () => ChartItem,
+});
+
+/** The chart to pin, which `createChartItem` copies. */
+type ChartFields = {
+  makeItem?: never,
   chartType: ChartType,
   /** What the chart draws: the page's result as shown. */
   prices: ChartPrice[],
@@ -28,25 +38,22 @@ type Props = {
   barValue?: BarValue,
   /** A pinned item's provenance, for a chart opened from it (`createChartItem`'s `source`). */
   source?: ExplorerItemSource,
-  /** Called after the pin was added. */
-  onPinned?: () => void,
 }
 
 /**
  * Pins a system (auto) chart: copies it into the tab's Pinned section as a frozen snapshot,
  * which then survives new searches and filter changes.
  */
-export default function PinButton({ title, label = title, chartType, prices, loadedPrices, origin, dateWindow, changeSpan, eventDate, colors, barValue, source, onPinned }: Props) {
+export default function PinButton({ title, label = title, onPinned, ...chart }: Props) {
   const { addItems } = usePinActions();
 
   const handlePin = () => {
-    const item = createChartItem({
-      chartType, prices: withLoadedDates(prices, loadedPrices()), defaultTitle: title, origin, dateWindow, changeSpan, eventDate,
-      colors, barValue, source,
+    const item = chart.makeItem ? chart.makeItem() : createChartItem({
+      ...chart, prices: withLoadedDates(chart.prices, chart.loadedPrices()), defaultTitle: title,
     });
     addItems([item]);
     toast.success(`Pinned "${title}"`);
-    onPinned?.();
+    onPinned?.(item);
   };
 
   return (

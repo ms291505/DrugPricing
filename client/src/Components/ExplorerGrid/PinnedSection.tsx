@@ -1,6 +1,6 @@
 import { memo, useId, useMemo } from "react";
-import { Box, Button, Chip, Grid, Typography } from "@mui/material";
-import { usePinActions, usePinHighlight, usePinnedItems } from "../../Context/pinnedItemsContexts";
+import { Box, Chip, Grid, Typography } from "@mui/material";
+import { usePinHighlight, usePinnedItems } from "../../Context/pinnedItemsContexts";
 import { isScaleMatched, matchedPriceRange, samePriceRanges } from "../../library/explorerItems";
 import useStableValue from "../../hooks/useStableValue";
 import PinnedItemCard from "./PinnedItemCard";
@@ -15,7 +15,6 @@ import PinnedItemCard from "./PinnedItemCard";
 export default memo(function PinnedSection() {
   const pinnedItems = usePinnedItems();
   const highlight = usePinHighlight();
-  const { setAllCollapsed } = usePinActions();
   const headingId = useId();
 
   // Shared axes for the charts the user matched; each card gets them only if it is matched. Kept
@@ -24,16 +23,11 @@ export default memo(function PinnedSection() {
 
   if (pinnedItems.length === 0) return null;
 
-  const anyExpanded = pinnedItems.some(item => !item.collapsed);
-
   return (
     <Box component="section" aria-labelledby={headingId} sx={{ display: "flex", flexDirection: "column", gap: 1, }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: { xs: 1, md: 0 } }}>
         <Typography component="h2" variant="h6" id={headingId}>Pinned</Typography>
         <Chip size="small" label={pinnedItems.length} aria-label={`${pinnedItems.length} pinned items`} />
-        {pinnedItems.length > 0 && <Button size="small" sx={{ ml: "auto" }} onClick={() => setAllCollapsed(anyExpanded)}>
-          {anyExpanded ? "Collapse all" : "Expand all"}
-        </Button>}
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ px: { xs: 1, md: 0 } }}>
         Pinned items keep their own data and dates: searches and filters don't change them.

@@ -7,7 +7,7 @@ it ships. The code and pull request preserve the implementation history.
 
 ### Search autocomplete follow-ups (2026-11-29)
 
-Autocomplete shipped in four PRs ([docs/plans/autocomplete.md](plans/autocomplete.md)): name
+Autocomplete shipped in four PRs (#94, #96, #98, and #100): name
 suggestions in NADAC Description and FDA Brand and Generic name, matched in the browser, and a
 full-screen picker for those fields and Labeler on phones.
 
@@ -132,6 +132,19 @@ results so stale-price indicators use the correct publication date.
   cell focus, seen in the iOS Simulator, 2026-11-22). The focus and touch cleanup kept the
   DataGrid's focus handling on purpose; decide whether the outline after a tap is worth styling
   away (for example, only under `:focus-visible`). Small.
+- **Typing in the Columns filter, then Tab and Space, toggles a hidden column** (found while
+  testing PR 102, reproduced on `dev` 2026-11-29). MUI X filters the Columns panel 150ms after
+  typing (`columnFilterDebounceMs`), so a quick Tab lands on a checkbox from the unfiltered list.
+  Space toggles that column (Brand Name for "price"), the checkbox then unmounts, and focus falls
+  to `<body>` (to the dialog frame in the expanded table). `searchDebounceMs: 0` in
+  `ResultTable`'s `slotProps.columnsManagement` fixed it in a local test. Small.
+- **FDA name suggestions open after Search when the names list loads late** (found while testing
+  PR 102, reproduced on `dev` 2026-11-29). The names list is fetched on the field's first focus.
+  If Search runs before it arrives, `SuggestField` has set `open` from typing, but MUI calls
+  `onClose` on blur only while its popup is open, and with no suggestions it isn't. When the list
+  arrives the suggestions open under the field with focus elsewhere, and neither a click away nor
+  Escape closes them. Close on blur (or open only while the input has focus). Desktop only:
+  phones use the picker. Small.
 - **Scan presets could run the scan** at their percent (`type="submit"`). Today a preset only
   fills the field, so after choosing one by keyboard, Enter presses the preset again and Tab
   reaches Scan. A behavior change; decide separately.
@@ -175,7 +188,7 @@ results so stale-price indicators use the correct publication date.
   (3 PACK)" is stored as "AJOVY 225 MG/1.5 ML AUTOINJECT", so typing the name the table shows
   finds nothing. Either update the stored description to the latest, or search every
   description an NDC has had. Either way it changes what typed searches find. Autocomplete's
-  NADAC names list reads `DrugPackages` too ([docs/plans/autocomplete.md](plans/autocomplete.md)),
+  NADAC names list reads `DrugPackages` too,
   so it follows the fix with no change of its own. Small.
 - **Back the WCAG 2.2 AA target with checks** (from PR 64's review). The rules in the accessibility skill
   can't show conformance on their own, and nothing lints accessibility today. Add
@@ -189,8 +202,13 @@ results so stale-price indicators use the correct publication date.
   dialog is announced by its title and context line, the Pin status line, the scan report and the
   chart toasts are spoken, and where the cursor lands after a menu's Remove or Close tab.
   Also check that a tap on Unlock doesn't switch `useChartReadout` into announcing.
-- **Card header targets on the narrow tier** (from PR 67's review). A card header's collapse
-  toggle, Pin and a price change list's X are small `IconButton`s, about 34px, and client/AGENTS.md asks
+- **Minimizing explorer cards.** Collapsing was removed (2026-11-29): every card's chevron, the
+  Pinned section's Collapse all and Expand all, and the saved `collapsed` field on pins (the
+  loader now drops it). Design how a results table, added chart, price change list, or pin can be
+  minimized before bringing it back: where the control sits in the compact header, whether a
+  pin's state is saved, and what a whole section offers. Medium.
+- **Card header targets on the narrow tier** (from PR 67's review). A card header's Pin and a
+  price change list's X are small `IconButton`s, about 34px, and client/AGENTS.md asks
   for 44px on narrow layouts. On a phone the compact header (PR 85) makes them 44px; a card that
   is narrow on a wider window (a workspace pane beside the drawer) still has the small ones.
   Small.
@@ -351,7 +369,7 @@ workspace tab (see **Linkable search results**). Two consequences for current st
   meets every threshold and reads "from $0" (`fromZero` in `library/priceActivity.ts`).
 - **"Popular searches" needs search counts,** which nothing records today. The server never
   records a search term (the Privacy rule in AGENTS.md, from
-  [Search privacy](plans/search-privacy.md)), so this needs its own decision: counts only,
+  the search privacy work), so this needs its own decision: counts only,
   without the requester's IP.
 
 ### Linkable search results

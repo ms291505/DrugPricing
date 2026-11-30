@@ -190,8 +190,6 @@ export default memo(function PinnedItemCard({ item, isFirst, isLast, highlight, 
           }
         </>}
         actions={actions}
-        collapsed={item.collapsed}
-        onCollapsedChange={(collapsed: boolean) => updateItem(item.id, prev => ({ ...prev, collapsed }))}
       >
         {visibleItem.kind === "chart"
           ? <ChartItemBody item={visibleItem} priceRanges={priceRanges} />
@@ -202,7 +200,7 @@ export default memo(function PinnedItemCard({ item, isFirst, isLast, highlight, 
 })
 
 /**
- * Where keyboard focus goes when `card` is removed: the next pinned card's collapse toggle, else
+ * Where keyboard focus goes when `card` is removed: the next pinned card's heading, else
  * the previous card's, else the results heading, else the search's first field. The pinned
  * section isn't inside the results on standalone pages, so these are found through the DOM.
  */
@@ -210,7 +208,7 @@ function removalFocusTarget(card: HTMLElement): HTMLElement | null {
   const cards = [...card.parentElement?.querySelectorAll<HTMLElement>(":scope > [data-pinned-item]") ?? []];
   const index = cards.indexOf(card);
   const neighbor = cards[index + 1] ?? cards[index - 1];
-  return neighbor?.querySelector<HTMLElement>("[data-collapse-toggle]")
+  return neighbor?.querySelector<HTMLElement>("[data-card-heading]")
     ?? nearestVisible(card, "[data-results-heading]")
     ?? nearestVisible(card, "[data-first-term]");
 }

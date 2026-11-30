@@ -1,8 +1,9 @@
 import { useGridApiRef, GridFooter, GridFooterContainer, ColumnsPanelTrigger, Toolbar, ToolbarButton, DataGrid, GRID_CHECKBOX_SELECTION_COL_DEF, GridCellCheckboxRenderer, type GridColDef, type GridInitialState, type GridRenderCellParams, type GridRowId, type GridRowParams, type GridRowSelectionModel } from "@mui/x-data-grid";
 import { Box, Button, Tooltip, Typography } from "@mui/material";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { DATA_GRID_PAGE_SIZES, DEFAULT_DATA_GRID_PAGE_SIZE } from "../../library/constants";
 import AutosizeColumns from "./AutosizeColumns";
+import ExpandableTable from "./ExpandableTable";
 import useWidthTier from "../../hooks/useWidthTier";
 import ViewColumnIcon from "@mui/icons-material/ViewColumn";
 import { useSettings } from "../../Context/SettingsContext";
@@ -38,6 +39,9 @@ const INITIAL_STATE: GridInitialState = {
   pagination: { paginationModel: { pageSize: DEFAULT_DATA_GRID_PAGE_SIZE } },
 };
 
+/** A narrow table's footer, where "Rows per page" shows only expanded, has room for a shorter label. */
+const NARROW_LOCALE_TEXT = { paginationRowsPerPage: "Rows:" };
+
 const hasPrices = (row: PricedRow) => row.priceSummaries.length > 0;
 const isRowSelectable = (params: GridRowParams<PricedRow>) => hasPrices(params.row);
 
@@ -71,16 +75,23 @@ export default function ResultTable<R extends PricedRow>({ rows, tableType, colu
     onSelectionChange(model.ids.size > 0 && !keepsShownRow ? { type: "include", ids: new Set() } : model);
   };
 
+  // Expand table's full-viewport view (`ExpandableTable`). The grid stays the same element.
+  const [expanded, setExpanded] = useState(false);
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
+
   const windowText = dateWindow ? formatWindow(dateWindow, null) : null;
 
+  const summary = (
+    <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 0.5 }}>
+      {rows.length} {rowNoun}{rows.length === 1 ? "" : "s"}
+      {rows.length > 0 && `: ${activityCounts(rows.map(row => row.priceActivity))}`}
+      {/* An open window (All dates) has no text here; the search panel shows the dates. */}
+      {windowText ? ` · ${windowText}` : ""}
+    </Typography>
+  );
+
   return (
-    <>
-      <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 0.5 }}>
-        {rows.length} {rowNoun}{rows.length === 1 ? "" : "s"}
-        {rows.length > 0 && `: ${activityCounts(rows.map(row => row.priceActivity))}`}
-        {/* An open window (All dates) has no text here; the search panel shows the dates. */}
-        {windowText ? ` · ${windowText}` : ""}
-      </Typography>
+    <ExpandableTable summary={summary} compact={widthTier === "narrow"} expanded={expanded} onExpandedChange={setExpanded} onFrame={setFrame}>
       <DataGrid
         apiRef={apiRef}
         ref={tableRef}
@@ -106,7 +117,9 @@ export default function ResultTable<R extends PricedRow>({ rows, tableType, colu
         onColumnVisibilityModelChange={model => updateColumnOverrides(tableType, columnOverridesFromModel(DEFAULT_HIDDEN_COLUMNS[tableType], model))}
         slots={{ footer: ResultFooter }}
         slotProps={{
-          footer: { resultTableType: tableType, compact: widthTier === "narrow" },
+          ...gridPopupsIn(frame, expanded),
+          // The expanded view has room for more rows, so a narrow one shows Rows per page too.
+          footer: { resultTableType: tableType, compact: widthTier === "narrow", pageSizeShown: widthTier !== "narrow" || expanded },
           columnsManagement: {
             // MUI's Reset returns to the mount-time saved choices, not the app defaults.
             // The footer's Reset columns owns that action instead.
@@ -115,6 +128,7 @@ export default function ResultTable<R extends PricedRow>({ rows, tableType, colu
           },
         }}
         hideFooterSelectedRowCount={widthTier === "narrow"}
+        localeText={widthTier === "narrow" ? NARROW_LOCALE_TEXT : undefined}
         pageSizeOptions={DATA_GRID_PAGE_SIZES}
         isRowSelectable={isRowSelectable}
         rowSelectionModel={selection}
@@ -128,8 +142,23 @@ export default function ResultTable<R extends PricedRow>({ rows, tableType, colu
         disableAutosize
       />
       <AutosizeColumns apiRef={apiRef} rows={rows} visibility={visibility} columns={allColumns} maxWidths={maxWidths} />
-    </>
+    </ExpandableTable>
   );
+}
+
+/**
+ * Where the grid's popups go: into the expanded frame, so they're inside its modal dialog, else
+ * the default (`<body>`). For the grid's `slotProps`: `basePopper` (the Columns panel, column
+ * menus) and `basePagination` (the Rows per page menu, through the deprecated `SelectProps`, since
+ * the grid sets the pagination's `slotProps` itself while loading).
+ */
+function gridPopupsIn(frame: HTMLDivElement | null, expanded: boolean) {
+  if (!expanded || !frame) return {};
+  const container = frame;
+  return {
+    basePopper: { material: { container } },
+    basePagination: { material: { SelectProps: { MenuProps: { container } } } },
+  };
 }
 
 /** The selection column, with a tooltip on the checkbox of a row that has no prices. */
@@ -156,10 +185,11 @@ declare module "@mui/x-data-grid" {
   interface FooterPropsOverrides {
     resultTableType: ResultTableType;
     compact: boolean;
+    pageSizeShown: boolean;
   }
 }
 
-function ResultFooter({ resultTableType, compact }: { resultTableType: ResultTableType, compact: boolean }) {
+function ResultFooter({ resultTableType, compact, pageSizeShown }: { resultTableType: ResultTableType, compact: boolean, pageSizeShown: boolean }) {
   const { settings, updateColumnOverrides } = useSettings();
   const defaults = DEFAULT_HIDDEN_COLUMNS[resultTableType];
   const visibility = columnVisibilityModel(defaults, settings.columnOverrides[resultTableType]);
@@ -180,7 +210,9 @@ function ResultFooter({ resultTableType, compact }: { resultTableType: ResultTab
       <GridFooter sx={{
         border: 0, flex: "1 1 auto", minWidth: 0, minHeight: 44,
         ...(compact && {
-          "& .MuiTablePagination-selectLabel, & .MuiTablePagination-input": { display: "none" },
+          // The grid hides Rows per page below `sm` by window width; the more specific selectors win.
+          "& .MuiTablePagination-root .MuiTablePagination-selectLabel": pageSizeShown ? { display: "block", m: 0 } : { display: "none" },
+          "& .MuiTablePagination-root .MuiTablePagination-input": pageSizeShown ? { display: "inline-flex", ml: 0.5, mr: 1 } : { display: "none" },
           "& .MuiTablePagination-toolbar": { p: 0 },
           "& .MuiTablePagination-actions": { ml: 0 },
           "& .MuiTablePagination-displayedRows": { m: 0 },

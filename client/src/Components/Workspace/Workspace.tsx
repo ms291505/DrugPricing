@@ -3,6 +3,8 @@ import { useWorkspacePanes, useWorkspaceTabs } from "../../Context/workspaceCont
 import TabInstance from "./TabInstance";
 import WorkspaceDrawer from "./WorkspaceDrawer";
 import MobileDrawerFab from "./MobileDrawerFab";
+import ReadOnlyNotice from "./ReadOnlyNotice";
+import { FAB } from "../../library/constants";
 
 /** @param onScreen - false while another route is open; the workspace stays mounted, hidden. */
 export default function Workspace({ onScreen }: { onScreen: boolean }) {
@@ -20,22 +22,34 @@ export default function Workspace({ onScreen }: { onScreen: boolean }) {
         <WorkspaceDrawer />
         <Box
           sx={{
-            display: "grid",
-            gridTemplateColumns: "minmax(0, 1fr)",
+            display: "flex",
+            flexDirection: "column",
             flexGrow: 1,
             minWidth: 0,
+            // Narrow layouts fix the drawer and tab buttons to the bottom edge. Room after the
+            // tab lets its last row scroll above them; the page's own bottom padding adds the gap.
+            pb: { xs: `calc(${FAB.bottom + FAB.height}px + env(safe-area-inset-bottom, 0px))`, md: 0 },
           }}
         >
-          {
-            tabs.map(tab => (
-              <TabInstance
-                key={tab.id}
-                visible={paneAssignment.includes(tab.id)}
-                onScreen={onScreen && paneAssignment.includes(tab.id)}
-                workspaceTab={tab}
-              />
-            ))
-          }
+          <ReadOnlyNotice />
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "minmax(0, 1fr)",
+              minWidth: 0,
+            }}
+          >
+            {
+              tabs.map(tab => (
+                <TabInstance
+                  key={tab.id}
+                  visible={paneAssignment.includes(tab.id)}
+                  onScreen={onScreen && paneAssignment.includes(tab.id)}
+                  workspaceTab={tab}
+                />
+              ))
+            }
+          </Box>
         </Box>
       </Box>
     </>

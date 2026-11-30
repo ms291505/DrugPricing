@@ -18,11 +18,24 @@ export const DATA_GRID_PAGE_SIZES = [5, 10, 25];
 export const NDC_NDC_DESCRIPTION_DELIMITER = " - ";
 export const DEFAULT_TOOLTIP_FONT_SIZE = 12;
 
-export const CONSTANT = {
-  staleTime: 1000 * 60 * 10,
-  drawerWidth: 240,
+export const APP_DRAWER = {
+  width: 240,
+}
+
+export const STALE_TIME = {
+  default: 1000 * 60 * 10,
+}
+
+export const FAB = {
   opacity: 0.6,
   tabContextFabHeight: 220,
+  width: 220,
+  /** The workspace's fixed bottom buttons on narrow layouts: their gap from the bottom edge. */
+  fabBottom: 16,
+  bottom: 16,
+  /** The taller of the two bottom buttons (the drawer's small Fab and the tab button). */
+  fabHeight: 44,
+  height: 44,
 }
 
 export const SMALL_SPACING = 1;

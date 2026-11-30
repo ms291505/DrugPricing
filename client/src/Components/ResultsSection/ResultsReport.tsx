@@ -1,7 +1,13 @@
-import { useState, type MouseEvent } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import { Box, Button, Typography } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
+import toast from "react-hot-toast";
+import { usePinActions, usePinnedItems } from "../../Context/pinnedItemsContexts";
 import { priceChangeListTitle } from "../../library/chartTitles";
+import { addedChartItem, addedChartPinState, pinChartsLabel } from "../../library/addedChartPins";
+import { selectedChartPrices } from "../../library/chartSeries";
+import type { ChartSource } from "../../library/explorerItems";
+import { splitByPricingUnit } from "../../library/prices";
 import type { PriceChangeScans } from "../../hooks/usePriceChangeScans";
 import type { AddedCharts } from "../../hooks/useAddedCharts";
 import { fromKeyboard, nearestVisible } from "../ui/focus";
@@ -11,6 +17,8 @@ type Props = {
   scans: PriceChangeScans,
   /** The page's added charts (`useAddedCharts`): the last report, and the cards still open. */
   charts: AddedCharts,
+  /** What the added charts draw (`ResultCards`' `chartSource`): Pin pins their cards from it. */
+  chartSource: ChartSource,
   /** The results' narrow tier: Show is 44px tall. */
   compact: boolean,
 };
@@ -20,12 +28,18 @@ type Props = {
  * report and the last added chart's, with Show to go to its card while it's open. A new card
  * neither scrolls nor takes focus; Show does. Empty, the row takes no space.
  *
+ * An added chart's report also has Pin, which pins that chart's open cards that draw something
+ * and aren't pinned, from the chart's own rows whatever is selected now ("Pin both charts" for
+ * two pricing units). Once each is pinned, by Pin, the card's own Pin, or Pin charts when you
+ * make them, it says Pinned; unpinning one offers Pin again for it. Pinned stays the same button,
+ * marked `aria-disabled`, so focus stays where it was after Pin.
+ *
  * A live region speaks only when its text changes, and a second scan at the same percent or a
  * second chart of the same rows repeats the message. So the visible line is hidden from screen
  * readers, and two always-mounted, visually hidden status regions take turns: each report goes
  * into the one that was empty, so it is announced every time.
  */
-export default function ResultsReport({ scans, charts, compact }: Props) {
+export default function ResultsReport({ scans, charts, chartSource, compact }: Props) {
   const scanReport = scans.report;
   const chartReport = charts.report;
   const chartIsNewer = chartReport !== null && (scanReport === null || chartReport.order > scanReport.order);
@@ -34,12 +48,19 @@ export default function ResultsReport({ scans, charts, compact }: Props) {
   const [slot, setSlot] = useState<{ order: number | undefined, index: 0 | 1 }>({ order: report?.order, index: 0 });
   if (slot.order !== report?.order) setSlot({ order: report?.order, index: slot.index === 0 ? 1 : 0 });
 
+  // The reported chart while any of its cards is open.
+  const chart = chartIsNewer ? charts.charts.find(c => c.id === chartReport.chartId) : undefined;
+  const pinnedItems = usePinnedItems();
+  const { addItems } = usePinActions();
+  // Its open cards that draw something: one per pricing unit of its rows' shown prices, as `AddedChartCard` draws them.
+  const shownGroups = useMemo(() => chart ? splitByPricingUnit(selectedChartPrices(chartSource.prices, new Set(chart.ndcs))) : [],
+    [chart, chartSource.prices]);
+  const pinState = useMemo(() => chart && addedChartPinState(shownGroups.map(group => group.pricingUnit), chart.closedUnits,
+    chart.pins, new Set(pinnedItems.map(item => item.id))), [chart, shownGroups, pinnedItems]);
+
   // The card Show goes to, and its name for Show's label, while it's still open.
   const target = chartIsNewer
-    ? (() => {
-      const chart = charts.charts.find(c => c.id === chartReport.chartId);
-      return chart && { selector: `[data-added-chart="${chart.id}"]`, name: `the added ${chart.chartType} chart` };
-    })()
+    ? chart && { selector: `[data-added-chart="${chart.id}"]`, name: `the added ${chart.chartType} chart` }
     : (() => {
       const scan = scanReport?.scanId ? scans.scans.find(s => s.id === scanReport.scanId) : undefined;
       return scan && { selector: `[data-price-change-list="${scan.id}"]`, name: priceChangeListTitle(scan.thresholdPercent) };
@@ -58,6 +79,21 @@ export default function ResultsReport({ scans, charts, compact }: Props) {
     if (fromKeyboard(event)) card.querySelector<HTMLElement>("[data-card-heading]")?.focus({ preventScroll: true });
   };
 
+  // Pins only the cards not pinned yet, so pressing it again, or after a card's own Pin, adds no copies.
+  const pin = () => {
+    if (!chart || !pinState?.unpinned.length) return;
+    const groups = shownGroups.filter(group => pinState.unpinned.includes(group.pricingUnit));
+    const items = groups.map(group => addedChartItem(chart.chartType, group.nadacPrices, chartSource, chart.barValues[group.pricingUnit]));
+    addItems(items);
+    charts.recordPins(chart.id, Object.fromEntries(groups.map((group, index) => [group.pricingUnit, items[index].id])));
+    toast.success(items.length === 1
+      ? `Pinned "${items[0].defaultTitle}"`
+      : `Pinned ${items.length} ${chart.chartType} charts, one per pricing unit (${groups.map(group => group.pricingUnit).join(", ")}).`);
+  };
+  const unpinnedCount = pinState?.unpinned.length ?? 0;
+  const pinned = unpinnedCount === 0 && (pinState?.pinned.length ?? 0) > 0;
+  const pinName = target && (unpinnedCount === 1 ? `Pin ${target.name}` : `${pinChartsLabel(unpinnedCount)} of ${target.name}`);
+
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1, px: { xs: 1, md: 0 }, mt: report ? 1 : 0 }}>
       <Typography aria-hidden variant="body2" color="text.secondary">{report?.message}</Typography>
@@ -67,6 +103,20 @@ export default function ResultsReport({ scans, charts, compact }: Props) {
       </Box>
       {target && <Button size="small" aria-label={`Show ${target.name}`} onClick={show}
         sx={compact ? { minHeight: 44 } : undefined}>Show</Button>}
+      {target && (unpinnedCount > 0 || pinned) && (
+        <Button size="small" onClick={pinned ? undefined : pin} disableTouchRipple={pinned}
+          aria-disabled={pinned || undefined} aria-label={pinned ? `Pinned ${target.name}` : pinName}
+          sx={{ ...(compact && { minHeight: 44 }), ...(pinned && pinnedSx) }}>
+          {pinned ? "Pinned" : pinChartsLabel(unpinnedCount)}
+        </Button>
+      )}
     </Box>
   );
 }
+
+/** Pinned looks like a disabled button but keeps focus, which a disabled one would drop. */
+const pinnedSx = {
+  color: "text.disabled",
+  cursor: "default",
+  "&:hover": { backgroundColor: "transparent" },
+} as const;

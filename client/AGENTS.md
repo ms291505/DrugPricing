@@ -87,7 +87,7 @@ contract the user sees.
 - **Clear search** puts every field back to a new tab's, so nothing loads; the pins, the tab, and
   FDA's detail level stay.
 - **On a phone, term fields open a full-screen picker** (`SearchPanel/TermPicker.tsx`, below
-  `sm` by window width, like the global modal), because Safari's keyboard takes about half the
+  `sm` by window width), because Safari's keyboard takes about half the
   screen and leaves a dropdown no room. A narrow workspace pane on a desktop keeps the dropdown.
   The field becomes a button (`TermOpener`); the picker is mounted and its text box focused
   within the tap, or iOS won't open the keyboard. It edits a copy: Labeler's Done applies the
@@ -143,7 +143,7 @@ contract the user sees.
   Before adding a color, a role, or a chart series color, or retheming, use the
   [`theme`](../.agents/skills/theme/SKILL.md) skill.
 - **Global modal** (`openModal`, `openHelp`) is an MUI `Dialog` that owns the width, height, and
-  padding (600px, full screen below `sm`, title and close button in `TitleBar`). Its contents
+  padding (600px, full screen below `sm` or at a viewport height of 500px or less, title and close button in `TitleBar`). Its contents
   bring no `Container`, outer padding, or page heading (`About` and `OnBoarding` take
   `showHeading={false}`). Settings apply at once, so it has no Save button. Openers read only
   `useGlobalModalActions` (stable); `GlobalModal` alone reads the open modal, so Help buttons in
@@ -163,14 +163,16 @@ contract the user sees.
 
 The workspace and each search tab's state (search criteria, detail level, and pinned items) go to
 `localStorage` and are restored on load; a restored tab re-runs its search when first shown.
-Selection and system-card collapse state aren't saved. Before adding or changing anything saved
+Selection isn't saved. Before adding or changing anything saved
 to `localStorage` or `sessionStorage`, use the
 [`persisted-state`](../.agents/skills/persisted-state/SKILL.md) skill.
 
 - Every read is validated field by field with its own default, so one bad pin never costs the
   others.
 - **Several windows:** when another window writes a value this one didn't, this one becomes
-  read-only and asks for a reload, or pruning would delete the other's tabs.
+  read-only and asks for a reload, or pruning would delete the other's tabs. The app-wide toast
+  can be dismissed; the workspace keeps one "Workspace is read-only" notice with Reload above its
+  tabs (`Workspace/ReadOnlyNotice.tsx`), and standalone Search disables Add search to workspace.
 - **Anything that resets state when data loads undoes a restore.** Store restorable state so it
   needs no reset.
 

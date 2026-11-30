@@ -57,7 +57,7 @@ export default memo(function NadacResults({ view }: Props) {
           <ResultsToolbar source={source} chartPrices={chartPrices} selectedCount={selectedRows.ids.size} charts={charts} scans={scans}
             compact={compact} />
         )}
-        status={compact => <ResultsReport scans={scans} charts={charts} compact={compact} />}
+        status={compact => <ResultsReport scans={scans} charts={charts} chartSource={source} compact={compact} />}
         notice={isTooManyRows(error)
           ? <TooManyRowsNotice message={error.message} />
           : hint && <HiddenResultsNotice hint={hint} noun={PACKAGES} onShow={() => setCriteria(prev => revealNadac(prev, hint))} />}

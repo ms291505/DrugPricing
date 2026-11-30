@@ -72,7 +72,7 @@ const legacyNadacSearch = { ndcDescription: "eliquis", ndc: "", minDate: "2025-1
 // A pinned chart as saved before charts had dates.
 const oldItem = {
   kind: "chart", id: "i1", defaultTitle: "Line chart: 1 product", createdAt: 1, layout: { width: "half" },
-  collapsed: false, chartType: "line",
+  chartType: "line",
   series: [{ ndc: "A", label: "Drug A", unit: "each", points: [[1, 2]] }],
   source: { searchLabel: "humira", seriesKind: "product", seriesCount: 1, resultSeriesCount: 1, filtered: false },
 };
@@ -124,6 +124,31 @@ describe("loading saved tab state", () => {
     expect(asChart(state.pinnedItems[0]).matchScale).toBeUndefined();
   });
 
+  it("drops the retired collapsed field and keeps each pin's chart settings", () => {
+    const settings = { chartType: "bar", barValue: "average", matchScale: true, showPriceChanges: false, title: "Mine" };
+    const listPin = {
+      kind: "price-change-list", id: "list", defaultTitle: "Metformin: price changes of 7.5% or more", createdAt: 1,
+      layout: { width: "full" }, thresholdPercent: 7.5, dateWindow: { start: 1, end: 3 },
+      histories: [{ ...oldItem.series[0], points: [[1, 10], [2, 8]] }], source: oldItem.source,
+    };
+    saveRaw("collapsed", {
+      type: "nadac", criteria: nadacCriteria, pinnedItems: [
+        { ...oldItem, ...settings, id: "collapsed", collapsed: true, dateWindow: { start: 1, end: 2 } },
+        { ...oldItem, id: "expanded", collapsed: false },
+        { ...listPin, collapsed: true },
+        { ...oldItem, id: "odd", collapsed: "yes" },
+      ],
+    });
+    const items = loaded(persist.loadNadacTabState("collapsed")).pinnedItems;
+    expect(items).toEqual([
+      { ...oldItem, ...settings, id: "collapsed", dateWindow: { start: 1, end: 2 } },
+      { ...oldItem, id: "expanded", dateWindow: FULL_WINDOW },
+      listPin,
+      { ...oldItem, id: "odd", dateWindow: FULL_WINDOW },
+    ]);
+    expect(items.every(item => !("collapsed" in item))).toBe(true);
+  });
+
   it("round-trips partial package identities without discarding the pin", () => {
     const partialPin = {
       ...oldItem,
@@ -154,7 +179,7 @@ describe("loading saved tab state", () => {
   describe("pinned price change lists", () => {
     const list = {
       kind: "price-change-list", id: "list", defaultTitle: "Metformin: price changes of 7.5% or more", createdAt: 1,
-      layout: { width: "half" }, collapsed: false, thresholdPercent: 7.5, dateWindow: { start: 1, end: 3 },
+      layout: { width: "half" }, thresholdPercent: 7.5, dateWindow: { start: 1, end: 3 },
       histories: [{ ndc: "A", label: "Drug A", unit: "each", points: [[1, 10], [2, 8]], color: "#123456" }],
       source: { searchSource: "nadac", searchLabel: "metformin", seriesKind: "ndc", seriesCount: 1, resultSeriesCount: 4, filtered: false },
     };
