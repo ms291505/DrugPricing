@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useMemo, useRef, type MouseEvent, type ReactNode } from "react";
 import { Grid, IconButton, Tooltip, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import BarViz from "../Charts/BarViz";
@@ -7,6 +7,7 @@ import ExplorerGridItem from "../ExplorerGrid/ExplorerGridItem";
 import PinButton from "../ExplorerGrid/PinButton";
 import { HALF_WIDTH_GRID_SIZE } from "../../library/constants";
 import { barValueLabel, chartCardName, chartDates, chartKindLabel, chartTitle, hiddenSeriesNote, seriesCountLabel, seriesLabels, unitTitleEnd } from "../../library/chartTitles";
+import { addedChartItemTitle } from "../../library/addedChartPins";
 import { countSeries, openPricingUnits, selectedChartPrices } from "../../library/chartSeries";
 import type { BarValue, ChartSource } from "../../library/explorerItems";
 import { splitByPricingUnit } from "../../library/prices";
@@ -20,13 +21,16 @@ const gridItemSx = { alignSelf: "flex-start", minWidth: 0 } as const;
  * (`ResultCards`). It draws its rows' shown prices, so it redraws with the dates and filters, as
  * one card per pricing unit, next to each other. It is never stored: Pin keeps a copy, and Close
  * removes that card (the last open one removes the chart). Each grid item carries
- * `data-added-chart` (the chart's id), which Show in the status line scrolls to.
+ * `data-added-chart` (the chart's id), which Show in the status line scrolls to. A pin from a
+ * card is recorded on the chart, so the status line's Pin knows the card is pinned.
  */
-export default function AddedChartCard({ source, chart, onClose }: {
+export default function AddedChartCard({ source, chart, onClose, onPinned, onBarValueChange }: {
   /** At the table's level: its shown and loaded prices, origin, colors and dates. */
   source: ChartSource,
   chart: AddedChart,
   onClose: AddedCharts["close"],
+  onPinned: AddedCharts["recordPins"],
+  onBarValueChange: AddedCharts["setBarValue"],
 }) {
   const ndcs = useMemo(() => new Set(chart.ndcs), [chart.ndcs]);
   const prices = useMemo(() => selectedChartPrices(source.prices, ndcs), [source.prices, ndcs]);
@@ -60,6 +64,8 @@ export default function AddedChartCard({ source, chart, onClose }: {
       pricingUnit={group.pricingUnit}
       hiddenCount={hiddenCount}
       onClose={close(group.pricingUnit)}
+      onPinned={itemId => onPinned(chart.id, { [group.pricingUnit]: itemId })}
+      onBarValueChange={barValue => onBarValueChange(chart.id, group.pricingUnit, barValue)}
     />
   ));
 }
@@ -67,13 +73,15 @@ export default function AddedChartCard({ source, chart, onClose }: {
 type CloseHandler = (event: MouseEvent<HTMLElement>, card: HTMLElement | null) => void;
 
 /** One pricing unit's card of an added chart. */
-function UnitChart({ chart, source, pricingUnit, hiddenCount, onClose }: {
+function UnitChart({ chart, source, pricingUnit, hiddenCount, onClose, onPinned, onBarValueChange }: {
   chart: AddedChart, source: ChartSource, pricingUnit: string, hiddenCount: number, onClose: CloseHandler,
+  onPinned: (itemId: string) => void, onBarValueChange: (barValue: BarValue) => void,
 }) {
   const { prices, loadedPrices, origin, colors, dateWindow } = source;
-  const [barValue, setBarValue] = useState<BarValue>("latest");
+  const barValue = chart.barValues[pricingUnit] ?? "latest";
   const labels = seriesLabels(prices);
-  const title = chartTitle(origin.searchLabel, labels, pricingUnit);
+  // As `addedChartItem` titles a pin of this card, so every Pin makes the same snapshot.
+  const title = addedChartItemTitle(origin.searchLabel, prices);
   // The header's details follow the bar value and dates as they change; the title (and a pin's) doesn't.
   const details = [chart.chartType === "bar" ? barValueLabel(barValue) : "", chartDates(dateWindow, prices)]
     .filter(Boolean).join(" · ");
@@ -84,12 +92,12 @@ function UnitChart({ chart, source, pricingUnit, hiddenCount, onClose }: {
       subtitle={subtitle} onClose={onClose}
       pin={<PinButton
         title={title} label={chartCardName(title, chart.chartType, chart.chartType === "bar" ? barValue : undefined)} chartType={chart.chartType} prices={prices} loadedPrices={loadedPrices} origin={origin} dateWindow={dateWindow}
-        colors={colors} barValue={chart.chartType === "bar" ? barValue : undefined}
+        colors={colors} barValue={chart.chartType === "bar" ? barValue : undefined} onPinned={item => onPinned(item.id)}
       />}>
       {chart.chartType === "line"
         ? <LineViz seriesKind={origin.seriesKind} nadacPrices={prices} title={title} colors={colors} dateWindow={dateWindow} />
         : <BarViz nadacPrices={prices} title={title} colors={colors} dateWindow={dateWindow}
-          barValue={barValue} onBarValueChange={setBarValue} />}
+          barValue={barValue} onBarValueChange={onBarValueChange} />}
     </UnitCard>
   );
 }

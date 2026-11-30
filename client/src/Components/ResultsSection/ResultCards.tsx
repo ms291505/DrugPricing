@@ -48,7 +48,7 @@ const gridItemSx = { alignSelf: "flex-start", minWidth: 0 } as const;
  */
 export default function ResultCards({ chartSource, charts: chartState, packageSource, scans: scanState }: Props) {
   const { prices, loadedPrices, origin, colors, dateWindow } = packageSource;
-  const { charts, close: onCloseChart } = chartState;
+  const { charts, close: onCloseChart, recordPins, setBarValue } = chartState;
   const { autoClosed, closeAuto: onCloseAuto, scans, closeScan: onCloseScan } = scanState;
   const groups = useMemo(() => groupPriceEvents(derivePriceEvents(prices, "package")), [prices]);
   // The user's own open/close of a group's package details, kept across searches (a search's
@@ -85,7 +85,10 @@ export default function ResultCards({ chartSource, charts: chartState, packageSo
                 thresholdPercent={NOTABLE_PRICE_CHANGE_PERCENT} groups={groups} detailsKeyPrefix="" {...listProps} />
             );
           case "chart":
-            return <AddedChartCard key={made.card.id} source={chartSource} chart={made.card} onClose={onCloseChart} />;
+            return (
+              <AddedChartCard key={made.card.id} source={chartSource} chart={made.card} onClose={onCloseChart}
+                onPinned={recordPins} onBarValueChange={setBarValue} />
+            );
           case "scan":
             return (
               <PriceChangeListCard key={made.card.id} listId={made.card.id} title={priceChangeListTitle(made.card.thresholdPercent)}

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { ChartType, SeriesKind } from "../library/explorerItems";
+import type { BarValue, ChartType, SeriesKind } from "../library/explorerItems";
 
 /**
  * A card that Line or Bar added: the rows it charts (their ids, a series' `ndc` at the table's
@@ -17,6 +17,14 @@ export type AddedChart = {
   pricingUnits: string[],
   /** Pricing units whose card was closed while the chart's other cards stay. */
   closedUnits: string[],
+  /**
+   * Each pricing unit's card's last pin: the pinned item's id, from the card's Pin, Pin in the
+   * status line, or Pin charts when you make them. Whether that id is still pinned says whether
+   * the card is (`addedChartPinState`).
+   */
+  pins: Record<string, string>,
+  /** Bar charts: each pricing unit's card's bar value, when it isn't the latest price. */
+  barValues: Record<string, BarValue>,
   /** When it was made (`performance.now()`): its place among the page's cards (`madeCardsInOrder`). */
   order: number,
 };
@@ -32,10 +40,14 @@ export type ChartReport = {
 export type AddedCharts = {
   /** Oldest first. */
   charts: AddedChart[],
-  /** Adds a card and reports it. */
-  add: (chart: Omit<AddedChart, "id" | "closedUnits" | "order">, message: string) => void,
+  /** Adds a card and reports it, with the pins Pin charts when you make them made of it. */
+  add: (chart: Omit<AddedChart, "id" | "closedUnits" | "pins" | "barValues" | "order">, message: string, pins?: Record<string, string>) => void,
   /** Removes the chart, or with `pricingUnit` only that unit's card. */
   close: (id: string, pricingUnit?: string) => void,
+  /** Records new pins of the chart's cards, by pricing unit: each replaces that card's last pin. */
+  recordPins: (id: string, pins: Record<string, string>) => void,
+  /** Sets one pricing unit's card's bar value. */
+  setBarValue: (id: string, pricingUnit: string, barValue: BarValue) => void,
   /** What the last add made; null until the first, and again once the charts reset. */
   report: ChartReport | null,
 };
@@ -45,7 +57,8 @@ export type AddedCharts = {
  * while the selection changes. A new search, Clear search or an FDA detail level change makes the
  * rows another result's, so the caller passes those as `resetKeys` and a change to any removes
  * every card and the report. The reset happens during render, as for scans, so the cards never
- * draw a frame for rows that are gone. Nothing here is saved.
+ * draw a frame for rows that are gone. Nothing here is saved. Each card's bar value lives here,
+ * not in the card, so Pin in the status line pins what the card shows.
  */
 export default function useAddedCharts(...resetKeys: unknown[]): AddedCharts {
   const [charts, setCharts] = useState<AddedChart[]>([]);
@@ -57,15 +70,21 @@ export default function useAddedCharts(...resetKeys: unknown[]): AddedCharts {
     setReport(null);
   }
 
-  const add = useCallback((chart: Omit<AddedChart, "id" | "closedUnits" | "order">, message: string) => {
+  const add = useCallback((chart: Omit<AddedChart, "id" | "closedUnits" | "pins" | "barValues" | "order">, message: string,
+    pins: Record<string, string> = {}) => {
     const id = crypto.randomUUID();
     const order = performance.now();
-    setCharts(prev => [...prev, { ...chart, id, closedUnits: [], order }]);
+    setCharts(prev => [...prev, { ...chart, id, closedUnits: [], pins, barValues: {}, order }]);
     setReport({ message, chartId: id, order });
   }, []);
   const close = useCallback((id: string, pricingUnit?: string) => setCharts(prev => pricingUnit === undefined
     ? prev.filter(chart => chart.id !== id)
     : prev.map(chart => chart.id === id ? { ...chart, closedUnits: [...chart.closedUnits, pricingUnit] } : chart)), []);
 
-  return { charts, add, close, report };
+  const recordPins = useCallback((id: string, pins: Record<string, string>) => setCharts(prev =>
+    prev.map(chart => chart.id === id ? { ...chart, pins: { ...chart.pins, ...pins } } : chart)), []);
+  const setBarValue = useCallback((id: string, pricingUnit: string, barValue: BarValue) => setCharts(prev =>
+    prev.map(chart => chart.id === id ? { ...chart, barValues: { ...chart.barValues, [pricingUnit]: barValue } } : chart)), []);
+
+  return { charts, add, close, recordPins, setBarValue, report };
 }

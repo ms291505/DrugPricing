@@ -3,7 +3,7 @@ import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
 import toast from "react-hot-toast";
 import { usePinActions } from "../../Context/pinnedItemsContexts";
 import {
-  createChartItem, withLoadedDates, type ChartChangeSpan, type ChartOrigin, type ChartType, type ExplorerItemSource,
+  createChartItem, withLoadedDates, type ChartChangeSpan, type ChartItem, type ChartOrigin, type ChartType, type ExplorerItemSource,
 } from "../../library/explorerItems";
 import type { ChartPrice } from "../../library/types";
 import type { DateWindow } from "../../library/dates";
@@ -28,8 +28,8 @@ type Props = {
   barValue?: BarValue,
   /** A pinned item's provenance, for a chart opened from it (`createChartItem`'s `source`). */
   source?: ExplorerItemSource,
-  /** Called after the pin was added. */
-  onPinned?: () => void,
+  /** Called after the pin was added, with the pinned copy. */
+  onPinned?: (item: ChartItem) => void,
 }
 
 /**
@@ -46,7 +46,7 @@ export default function PinButton({ title, label = title, chartType, prices, loa
     });
     addItems([item]);
     toast.success(`Pinned "${title}"`);
-    onPinned?.();
+    onPinned?.(item);
   };
 
   return (
