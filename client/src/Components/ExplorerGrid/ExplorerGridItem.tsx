@@ -34,9 +34,9 @@ type Props = {
 }
 
 /**
- * Card shell for everything in the explorer grid: the results table, added charts, and pinned
- * items. A labelled `<section>` with a real heading and slots for the
- * header's details, a subtitle, badges, and actions.
+ * Card shell for the explorer grid's cards: added charts, price change lists, and pinned items.
+ * A labelled `<section>` with a real heading and slots for the header's details, a subtitle,
+ * badges, and actions.
  */
 export default function ExplorerGridItem({
   children,
