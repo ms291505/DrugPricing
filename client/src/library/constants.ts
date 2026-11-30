@@ -23,6 +23,10 @@ export const CONSTANT = {
   drawerWidth: 240,
   opacity: 0.6,
   tabContextFabHeight: 220,
+  /** The workspace's fixed bottom buttons on narrow layouts: their gap from the bottom edge. */
+  fabBottom: 16,
+  /** The taller of the two bottom buttons (the drawer's small Fab and the tab button). */
+  fabHeight: 40,
 }
 
 export const SMALL_SPACING = 1;

@@ -14,7 +14,7 @@ export default function MobileDrawerFab() {
     setMobileDrawerIsOpen(open => !open);
   };
 
-  const { opacity, drawerWidth } = CONSTANT;
+  const { opacity, drawerWidth, fabBottom } = CONSTANT;
 
   const scrolled = useScrolled();
 
@@ -28,7 +28,7 @@ export default function MobileDrawerFab() {
       onClick={handleClick}
       sx={{
         position: "fixed",
-        bottom: 16,
+        bottom: fabBottom,
         left: 16,
         transform: mobileDrawerIsOpen ? `translateX(${drawerWidth}px)` : "translateX(0)",
         transition: (theme) =>

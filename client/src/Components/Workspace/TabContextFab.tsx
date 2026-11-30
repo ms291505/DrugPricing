@@ -10,7 +10,7 @@ import useMobile from "../../hooks/useMobile.ts";
 
 export default function TabContextFab() {
 
-  const { opacity, drawerWidth, tabContextFabHeight } = CONSTANT;
+  const { opacity, drawerWidth, tabContextFabHeight, fabBottom, fabHeight } = CONSTANT;
 
   const theme = useTheme();
 
@@ -25,7 +25,7 @@ export default function TabContextFab() {
   const tabMenuId = `${uuid}-menu`;
   // Phones keep the tab's controls at the bottom, in thumb reach; wider screens use the top.
   const isMobile = useMobile();
-  const edge = isMobile ? { bottom: 16 } : { top: 82 };
+  const edge = isMobile ? { bottom: fabBottom } : { top: 82 };
 
   const tabTitle = tabs.find(t => t.id === id)?.title ?? "Workspace";
 
@@ -75,7 +75,7 @@ export default function TabContextFab() {
           ...edge,
           left: { xs: "50%", md: `calc(50% + ${drawerWidth / 2}px)` },
           transform: "translateX(-50%)",
-          height: 40,
+          height: fabHeight,
           bgcolor: alpha(theme.palette.inverse.main, tabMenuOpen ? 1 : scrolled ? opacity : 1),
           color: theme.palette.inverse.contrastText,
           backdropFilter: "blur(10px)",
@@ -148,22 +148,37 @@ export default function TabContextFab() {
           horizontal: "center"
         }}
         sx={{
+          // The menu continues the tab button, so it takes the button's surface and text.
+          // MUI's hover and focus tints are made for the page's own surface and vanish on this
+          // one, so its items get their own, in the text color.
           '& .MuiPaper-root': {
-
             width: tabContextFabHeight,
-            bgcolor: theme.palette.primary.dark,
+            bgcolor: theme.palette.inverse.main,
+            color: theme.palette.inverse.contrastText,
             ...(isMobile ? { pb: 2 } : { pt: 2 }),
             borderRadius: isMobile ? "16px 16px 4px 4px" : "4px 4px 16px 16px",
-
+          },
+          '& .MuiMenuItem-root': {
+            justifyContent: "center",
+            // A tap leaves MUI's hover tint behind, so hover shows only with a pointer.
+            '&:hover': { bgcolor: "transparent" },
+            '@media (hover: hover)': {
+              '&:hover': { bgcolor: alpha(theme.palette.inverse.contrastText, 0.12) },
+            },
+            '&.Mui-focusVisible': {
+              bgcolor: alpha(theme.palette.inverse.contrastText, 0.2),
+              outline: `2px solid ${theme.palette.inverse.contrastText}`,
+              outlineOffset: -2,
+            },
           },
           zIndex: theme.zIndex.fab - 1,
         }}
       >
         <MenuList >
-          <MenuItem onClick={handleClickRename} sx={{ justifyContent: "center" }}>Rename</MenuItem>
-          <MenuItem onClick={handleMinimizeTab} sx={{ justifyContent: "center" }}>Minimize Tab</MenuItem>
-          <MenuItem onClick={handleCloseTab} sx={{ justifyContent: "center" }}>Close Tab</MenuItem>
-          <MenuItem onClick={handleCloseTabConextMenu} sx={{ justifyContent: "center" }}>New Tab</MenuItem>
+          <MenuItem onClick={handleClickRename}>Rename</MenuItem>
+          <MenuItem onClick={handleMinimizeTab}>Minimize Tab</MenuItem>
+          <MenuItem onClick={handleCloseTab}>Close Tab</MenuItem>
+          <MenuItem onClick={handleCloseTabConextMenu}>New Tab</MenuItem>
         </MenuList>
       </Menu>
 
