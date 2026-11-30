@@ -6,7 +6,7 @@ import type { ChartItem } from "./explorerItems";
 
 const pin: ChartItem = {
   id: "snapshot", kind: "chart", defaultTitle: "Earlier search", createdAt: 1,
-  collapsed: false, layout: { width: "half" }, chartType: "line",
+  layout: { width: "half" }, chartType: "line",
   series: [{ ndc: "A", label: "Drug", unit: "each", points: [[100, 5]], packageNdcs: ["package-A"] }],
   dateWindow: { start: 0, end: 200 },
   source: { searchLabel: "earlier", seriesKind: "product", seriesCount: 1, resultSeriesCount: 1, filtered: false },

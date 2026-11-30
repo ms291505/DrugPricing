@@ -14,7 +14,6 @@ export type PinActions = {
   removeItem: (id: string) => void;
   /** Moves an item up (-1) or down (+1) one place. */
   moveItem: (id: string, delta: -1 | 1) => void;
-  setAllCollapsed: (collapsed: boolean) => void;
 };
 
 export const PinnedItemsContext = createContext<ExplorerItem[] | null>(null);

@@ -10,15 +10,14 @@
  *   so nothing moves.
  * - A menu item decides with `fromKeyboard(event)`, since MUI focuses menu items even after a
  *   tap, and moves focus after the menu has closed, or the menu's focus trap pulls it back.
- * - The target is a surviving neighbor (the next card's toggle, else the previous card's, else a
- *   heading), focused with `preventScroll` unless `fromKeyboard(event)`.
+ * - The target is a surviving neighbor (the next card's heading, else the previous card's, else a
+ *   page heading), focused with `preventScroll` unless `fromKeyboard(event)`.
  *
  * Focus targets found through the DOM use data attributes, not class names or text:
- * `data-collapse-toggle` (`ExplorerGridItem`'s collapse button), `data-card-heading` (its
- * heading), `data-results-heading` (`ResultsSection`'s `h2`), `data-first-term` (the search
- * panel's first text field), `data-price-change-list` (each list card's grid item),
- * `data-pinned-item` (each pinned card's grid item) and `data-tab-creator` (a blank tab's search
- * chooser).
+ * `data-card-heading` (`ExplorerGridItem`'s heading, focusable from code),
+ * `data-results-heading` (`ResultsSection`'s `h2`), `data-first-term` (the search panel's first
+ * text field), `data-price-change-list` (each list card's grid item), `data-pinned-item` (each
+ * pinned card's grid item) and `data-tab-creator` (a blank tab's search chooser).
  */
 
 /**

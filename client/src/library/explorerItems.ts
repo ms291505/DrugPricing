@@ -80,7 +80,6 @@ type ExplorerItemBase = {
   title?: string,
   createdAt: number,
   layout: { width: ExplorerItemWidth },
-  collapsed: boolean,
   source: ExplorerItemSource,
 };
 
@@ -287,7 +286,6 @@ export function createChartItem({
     defaultTitle,
     createdAt: Date.now(),
     layout: { width: "half" },
-    collapsed: false,
     chartType,
     series,
     dateWindow,
@@ -330,7 +328,6 @@ export function createPriceChangeListItem({
     defaultTitle,
     createdAt: Date.now(),
     layout: { width: "half" },
-    collapsed: false,
     thresholdPercent,
     dateWindow,
     histories,

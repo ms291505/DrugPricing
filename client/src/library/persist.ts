@@ -224,7 +224,6 @@ const hasStoredItemBase = (x: Record<string, unknown>) =>
   isString(x.id) && isString(x.defaultTitle)
   && (x.title === undefined || isString(x.title)) && typeof x.createdAt === "number"
   && isObject(x.layout) && (x.layout.width === "half" || x.layout.width === "full")
-  && typeof x.collapsed === "boolean"
   && isObject(x.source) && isString(x.source.searchLabel) && isSeriesKind(x.source.seriesKind)
   && typeof x.source.seriesCount === "number" && typeof x.source.resultSeriesCount === "number"
   && typeof x.source.filtered === "boolean";
@@ -249,10 +248,14 @@ const isStoredPriceChangeList = (x: unknown): x is PriceChangeListItem =>
   && isThresholdPercent(x.thresholdPercent) && isDateWindow(x.dateWindow)
   && Array.isArray(x.histories) && x.histories.length > 0 && x.histories.every(isSeriesSnapshot);
 
-/** Keeps the items that are well formed; one bad item does not cost the user the rest. */
+/**
+ * Keeps the items that are well formed; one bad item does not cost the user the rest. Pins saved
+ * while cards could collapse have a `collapsed` field: it is dropped, and the pin kept.
+ */
 const validItems = (x: unknown): ExplorerItem[] => Array.isArray(x)
   ? x.filter((item): item is StoredExplorerItem | PriceChangeListItem =>
-    isStoredExplorerItem(item) || isStoredPriceChangeList(item)).map((item): ExplorerItem => {
+    isStoredExplorerItem(item) || isStoredPriceChangeList(item)).map((stored): ExplorerItem => {
+    const { collapsed, ...item } = stored as typeof stored & { collapsed?: unknown };
     // This field was added after pins existed. Drop only an invalid value; keep the pin and every
     // other field, and leave a missing value unknown rather than inferring it from other state.
     const { searchSource, ...metadata } = item.source;

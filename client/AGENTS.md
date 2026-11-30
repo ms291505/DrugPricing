@@ -163,7 +163,7 @@ contract the user sees.
 
 The workspace and each search tab's state (search criteria, detail level, and pinned items) go to
 `localStorage` and are restored on load; a restored tab re-runs its search when first shown.
-Selection and system-card collapse state aren't saved. Before adding or changing anything saved
+Selection isn't saved. Before adding or changing anything saved
 to `localStorage` or `sessionStorage`, use the
 [`persisted-state`](../.agents/skills/persisted-state/SKILL.md) skill.
 

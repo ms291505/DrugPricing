@@ -202,8 +202,13 @@ results so stale-price indicators use the correct publication date.
   dialog is announced by its title and context line, the Pin status line, the scan report and the
   chart toasts are spoken, and where the cursor lands after a menu's Remove or Close tab.
   Also check that a tap on Unlock doesn't switch `useChartReadout` into announcing.
-- **Card header targets on the narrow tier** (from PR 67's review). A card header's collapse
-  toggle, Pin and a price change list's X are small `IconButton`s, about 34px, and client/AGENTS.md asks
+- **Minimizing explorer cards.** Collapsing was removed (2026-11-29): every card's chevron, the
+  Pinned section's Collapse all and Expand all, and the saved `collapsed` field on pins (the
+  loader now drops it). Design how a results table, added chart, price change list, or pin can be
+  minimized before bringing it back: where the control sits in the compact header, whether a
+  pin's state is saved, and what a whole section offers. Medium.
+- **Card header targets on the narrow tier** (from PR 67's review). A card header's Pin and a
+  price change list's X are small `IconButton`s, about 34px, and client/AGENTS.md asks
   for 44px on narrow layouts. On a phone the compact header (PR 85) makes them 44px; a card that
   is narrow on a wider window (a workspace pane beside the drawer) still has the small ones.
   Small.

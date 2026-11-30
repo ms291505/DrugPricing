@@ -39,7 +39,7 @@ holds a search term, a result, or a pin goes in a workspace tab or in `sessionSt
 4. **Follow the save rules.** Tab providers load once on mount and save on every change. Blank
    tabs save nothing. Closing a tab or changing its type removes its state. Failed writes warn once
    with a toast, and a save the caller depends on returns whether it worked (`saveTabState`).
-   Selection and system-card collapse state aren't saved.
+   Selection isn't saved.
 5. **Keep pruning safe.** `pruneStoredState` deletes every key under an older `VERSION`'s prefix,
    and every `.tab.` key that isn't a workspace tab or a standalone page. State keyed by tab goes
    under `.tab.<tabId>` so it's pruned with its tab; other state gets its own key.
