@@ -28,11 +28,13 @@ type Props = {
  * report and the last added chart's, with Show to go to its card while it's open. A new card
  * neither scrolls nor takes focus; Show does. Empty, the row takes no space.
  *
- * An added chart's report also has Pin, which pins that chart's open cards that draw something
+ * Show and Pin are one nowrap group, so they wrap to the next line together, never apart, and a
+ * `·` separates them. An added chart's report also has Pin, which pins that chart's open cards that draw something
  * and aren't pinned, from the chart's own rows whatever is selected now ("Pin both charts" for
  * two pricing units). Once each is pinned, by Pin, the card's own Pin, or Pin charts when you
  * make them, it says Pinned; unpinning one offers Pin again for it. Pinned stays the same button,
- * marked `aria-disabled`, so focus stays where it was after Pin.
+ * marked `aria-disabled`, so focus stays where it was after Pin; a hidden "Pinned" shares its
+ * label's grid cell so the button never changes width.
  *
  * A live region speaks only when its text changes, and a second scan at the same percent or a
  * second chart of the same rows repeats the message. So the visible line is hidden from screen
@@ -92,6 +94,7 @@ export default function ResultsReport({ scans, charts, chartSource, compact }: P
   };
   const unpinnedCount = pinState?.unpinned.length ?? 0;
   const pinned = unpinnedCount === 0 && (pinState?.pinned.length ?? 0) > 0;
+  const showPin = unpinnedCount > 0 || pinned;
   const pinName = target && (unpinnedCount === 1 ? `Pin ${target.name}` : `${pinChartsLabel(unpinnedCount)} of ${target.name}`);
 
   return (
@@ -101,18 +104,39 @@ export default function ResultsReport({ scans, charts, chartSource, compact }: P
         <span role="status">{slot.index === 0 ? report?.message : ""}</span>
         <span role="status">{slot.index === 1 ? report?.message : ""}</span>
       </Box>
-      {target && <Button size="small" aria-label={`Show ${target.name}`} onClick={show}
-        sx={compact ? { minHeight: 44 } : undefined}>Show</Button>}
-      {target && (unpinnedCount > 0 || pinned) && (
-        <Button size="small" onClick={pinned ? undefined : pin} disableTouchRipple={pinned}
-          aria-disabled={pinned || undefined} aria-label={pinned ? `Pinned ${target.name}` : pinName}
-          sx={{ ...(compact && { minHeight: 44 }), ...(pinned && pinnedSx) }}>
-          {pinned ? "Pinned" : pinChartsLabel(unpinnedCount)}
-        </Button>
+      {target && (
+        <Box sx={{ display: "inline-flex", flexWrap: "nowrap", alignItems: "center", ml: -ACTION_PX }}>
+          <Button size="small" aria-label={`Show ${target.name}`} onClick={show} sx={actionSx(compact)}>Show</Button>
+          {showPin && (
+            <>
+              <Typography aria-hidden component="span" variant="body2" color="text.secondary" sx={{ mx: 0.25 }}>·</Typography>
+              <Button size="small" onClick={pinned ? undefined : pin} disableTouchRipple={pinned}
+                aria-disabled={pinned || undefined} aria-label={pinned ? `Pinned ${target.name}` : pinName}
+                sx={{ ...actionSx(compact), ...(pinned && pinnedSx) }}>
+                {/* The label and a hidden "Pinned" share one grid cell, so the button keeps the wider width.
+                    The label starts the cell, so a short "Pin" sits by the separator and the spare width trails it. */}
+                <Box component="span" sx={{ display: "grid", justifyItems: "start" }}>
+                  <Box component="span" sx={{ gridArea: "1 / 1" }}>{pinned ? "Pinned" : pinChartsLabel(unpinnedCount)}</Box>
+                  <Box component="span" aria-hidden sx={{ gridArea: "1 / 1", visibility: "hidden" }}>Pinned</Box>
+                </Box>
+              </Button>
+            </>
+          )}
+        </Box>
       )}
     </Box>
   );
 }
+
+/** Horizontal padding of Show and Pin (theme spacing units); the group's left margin cancels it so a wrapped Show lines up with the message. */
+const ACTION_PX = 0.75;
+
+/** Show and Pin are as wide as their labels, not MUI's 64px minimum; on the narrow tier they are 44px targets. */
+const actionSx = (compact: boolean) => ({
+  minWidth: compact ? 44 : 0,
+  px: ACTION_PX,
+  ...(compact && { minHeight: 44 }),
+});
 
 /** Pinned looks like a disabled button but keeps focus, which a disabled one would drop. */
 const pinnedSx = {
