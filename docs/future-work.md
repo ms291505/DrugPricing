@@ -87,6 +87,15 @@ Size: medium. One PR (server, client, Help, AGENTS.md).
 
 ## Cleanups
 
+### Bold control names in all Help copy (2026-12-02)
+
+The [writing style guide](README.md#writing-style) now puts a control's name in bold, in app copy
+and Help alike, and the Welcome cards and the FDA search note follow it. Go through every article
+in `client/src/content/help/` and bold each control name that isn't already, matching the app's
+spelling and capitalization, and drop any quotes around one. Check About while there. Copy passed
+as a plain string (toasts, column descriptions, tooltips) can't hold bold; leave it unless a name
+there reads as part of the sentence.
+
 ### Refresh the NADAC as-of date during long sessions
 
 If a new weekly file loads while the app is open, `currentAsOfDate` can use a cached app-init

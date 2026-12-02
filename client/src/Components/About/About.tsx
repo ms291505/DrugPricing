@@ -53,13 +53,13 @@ export default function About({ showHeading = true }: { showHeading?: boolean })
       <p>
         CMS supplies the price history, but NADAC identifies each package only by its NDC and a short description such
         as “ELIQUIS 5 MG TABLET.” The FDA’s National Drug Code (NDC) Directory records much more about each NDC,
-        including its brand and generic names, strength, dosage form, route, labeler, and package, so I added it to
+        including its brand and generic names, dosage form, strength, route, labeler, and package, so I added it to
         make more advanced searching and filtering possible. Each search starts from one of them:
       </p>
       <ul>
         <li>
           <strong>FDA search</strong> finds products and packages in the FDA directory by brand or generic name, lets you
-          narrow them by labeler, strength, dosage form, or route, and shows NADAC prices for the matching packages,
+          narrow them by dosage form, strength, route, or labeler, and shows NADAC prices for the matching packages,
           either one by one or grouped into products.
         </li>
         <li>

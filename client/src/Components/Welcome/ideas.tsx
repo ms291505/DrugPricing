@@ -1,4 +1,5 @@
 import type { SvgIconComponent } from "@mui/icons-material";
+import type { ReactNode } from "react";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import CompareArrowsIcon from "@mui/icons-material/CompareArrows";
 import FilterListIcon from "@mui/icons-material/FilterList";
@@ -9,8 +10,8 @@ import type { HelpTopicId } from "../../library/help";
 
 // The first two cards say where the data comes from: NADAC, which a visitor who knows the benchmark can skip, then
 // why the FDA data is there. The middle cards explain how to read the prices, and the last puts it together in a
-// worked comparison.
-export const IDEAS: { title: string, text: string, link: string, topic: HelpTopicId, Icon: SvgIconComponent }[] = [
+// worked comparison. Control names are bold, as in Help.
+export const IDEAS: { title: string, text: ReactNode, link: string, topic: HelpTopicId, Icon: SvgIconComponent }[] = [
   {
     title: "Where NADAC comes from",
     text: "Retail pharmacies voluntarily submit purchase invoices to a monthly survey for the Centers for Medicare & Medicaid Services (CMS). CMS publishes the National Average Drug Acquisition Cost (NADAC) each week, and new price files are automatically added to this app.",
@@ -20,14 +21,14 @@ export const IDEAS: { title: string, text: string, link: string, topic: HelpTopi
   },
   {
     title: "Find prices more easily with FDA data",
-    text: "NADAC identifies each package only by its NDC and a short description. The FDA’s National Drug Code Directory adds each package’s dosage form, route, strength, and labeler, so in FDA search you can narrow results by any of them under More filters, and choose Products under Show to see packages grouped into products.",
+    text: <>NADAC identifies each package only by its NDC and a short description. The FDA’s National Drug Code Directory adds each package’s dosage form, strength, route, and labeler, so in <strong>FDA search</strong> you can narrow results by any of them under <strong>More filters</strong>, and choose <strong>Products</strong> under <strong>Show</strong> to see packages grouped into products.</>,
     link: "The FDA directory",
     topic: "the-fda-directory",
     Icon: FilterListIcon
   },
   {
     title: "See when the price changed",
-    text: "Choose 'All' under NADAC price dates to see the history back to 2022. Notable price changes are listed when a package’s price moved 10% or more. Scan your search results to list other price changes.",
+    text: <>Choose <strong>All</strong> under <strong>NADAC price dates</strong> to see the history back to 2022. Notable price changes are listed when a package’s price moved 10% or more. Scan your search results to list other price changes.</>,
     link: "Price changes",
     topic: "price-changes",
     Icon: TimelineIcon
@@ -48,7 +49,7 @@ export const IDEAS: { title: string, text: string, link: string, topic: HelpTopi
   },
   {
     title: "Compare two drugs",
-    text: "Your plan’s PBM report shows different ingredient costs for Mounjaro and Zepbound. Does NADAC show a similar gap? In FDA search, enter tirzepatide as the Generic name, select a 5 mg pen of each, and choose Line. Pin the chart to keep its data and dates when you search again, so you can add other drugs to the comparison.",
+    text: <>Your plan’s PBM report shows different ingredient costs for Mounjaro and Zepbound. Does NADAC show a similar gap? In <strong>FDA search</strong>, enter tirzepatide as the <strong>Generic name</strong>, select a 5 mg pen of each, and choose <strong>Line</strong>. Pin the chart to keep its data and dates when you search again, so you can add other drugs to the comparison.</>,
     link: "Things to try",
     topic: "things-to-try",
     Icon: CompareArrowsIcon
