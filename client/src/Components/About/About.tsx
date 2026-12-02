@@ -15,7 +15,8 @@ export default function About({ showHeading = true }: { showHeading?: boolean })
       <p>
         DrugPricing lets you look up the National Average Drug Acquisition Cost (NADAC), compare products and packages,
         and see notable price changes. The Centers for Medicare &amp; Medicaid Services (CMS)
-        publishes NADAC weekly. It estimates what retail community pharmacies pay to buy drugs.
+        publishes NADAC weekly. It estimates what retail community pharmacies pay to buy drugs, and the FDA’s drug
+        listings let you find and filter those prices by details that NADAC’s short package descriptions leave out.
       </p>
 
       <Typography component="h2" variant="h5" sx={{ mt: 3 }}>Why I built it</Typography>
@@ -50,14 +51,16 @@ export default function About({ showHeading = true }: { showHeading?: boolean })
 
       <Typography component="h2" variant="h5" sx={{ mt: 3 }}>The two sources</Typography>
       <p>
-        CMS supplies the price history, and the FDA’s National Drug Code (NDC) Directory helps you identify products
-        and packages by brand or generic name, strength, dosage form, route, and labeler. Each search starts from one of
-        them:
+        CMS supplies the price history, but NADAC identifies each package only by its NDC and a short description such
+        as “ELIQUIS 5 MG TABLET.” The FDA’s National Drug Code (NDC) Directory records much more about each NDC,
+        including its brand and generic names, dosage form, strength, route, labeler, and package, so I added it to
+        make more advanced searching and filtering possible. Each search starts from one of them:
       </p>
       <ul>
         <li>
-          <strong>FDA search</strong> finds products and packages in the FDA directory and shows NADAC prices for the
-          matching packages.
+          <strong>FDA search</strong> finds products and packages in the FDA directory by brand or generic name, lets you
+          narrow them by dosage form, strength, route, or labeler, and shows NADAC prices for the matching packages,
+          either one by one or grouped into products.
         </li>
         <li>
           <strong>NADAC search</strong> finds packages by description or NDC, including packages with price history that no

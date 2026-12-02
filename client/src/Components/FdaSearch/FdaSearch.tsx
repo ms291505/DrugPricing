@@ -6,6 +6,7 @@ import { isTooManyRows } from "../../library/apiErrors";
 import QueryErrorToast from "../ui/QueryErrorToast";
 import FdaSearchPanel from "./FdaSearchPanel";
 import FdaResults from "./FdaResults";
+import FdaSearchIntro from "./FdaSearchIntro";
 import type { SearchPanelLayout } from "../SearchPanel";
 
 type Props = {
@@ -28,6 +29,7 @@ export default function FdaSearch({ panelLayout, searchNavigation, standaloneAct
       {/* A too-large search explains itself above the results (`TooManyRowsNotice`). */}
       <QueryErrorToast error={isTooManyRows(error) ? null : error} />
       <FdaSearchPanel view={view} layout={panelLayout} navigation={searchNavigation} standaloneAction={standaloneAction} />
+      <FdaSearchIntro />
       <FdaResults view={view} />
       {/* Pinned items render from their snapshots, so they show even when the tab's search is
           missing, still loading, or failing. */}

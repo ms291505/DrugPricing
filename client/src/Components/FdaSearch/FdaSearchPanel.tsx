@@ -101,7 +101,7 @@ export default function FdaSearchPanel({ view, layout, navigation, standaloneAct
       navigation={navigation}
       standaloneAction={standaloneAction}
       heading="Find a drug"
-      description="Search the FDA directory by brand or generic name, narrowed to labelers if you like, to see products, packages and NADAC prices."
+      description="Search the FDA directory by brand or generic name, then narrow results by dosage form, strength, route, or labeler and see NADAC prices by package or grouped into products."
       onSearch={handleSearch}
       canSearch={isValidFdaSearch(proprietaryName, nonProprietaryName) && (changed || isError)}
       busy={isLoading || waiting}

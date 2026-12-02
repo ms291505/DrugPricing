@@ -52,7 +52,10 @@ Start with the [project README](../README.md) for setup, architecture, and deplo
   or organizations involved. Say who submits invoices, who buys the drug, and who pays for a
   prescription.
 - Use sentence case for headings and labels. When referring to an existing control, match
-  its spelling and capitalization in the app.
+  its spelling and capitalization in the app, and put its name in bold, in app copy and Help
+  alike: “choose **Products** under **Show**”. Sentence case alone doesn’t set a name such as
+  Results without prices apart from the sentence around it. Don’t quote control names; quotes
+  are for quoted text such as “ELIQUIS 5 MG TABLET.”
 - Keep Help topic IDs stable so existing links continue to work.
 
 ## Future work
