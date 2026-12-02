@@ -1,14 +1,15 @@
 import type { SvgIconComponent } from "@mui/icons-material";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import CompareArrowsIcon from "@mui/icons-material/CompareArrows";
+import FilterListIcon from "@mui/icons-material/FilterList";
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
-import PushPinOutlined from "@mui/icons-material/PushPinOutlined";
 import ScaleOutlined from "@mui/icons-material/ScaleOutlined";
 import TimelineIcon from "@mui/icons-material/Timeline";
 import type { HelpTopicId } from "../../library/help";
 
-// The first card says where NADAC comes from, so a visitor who knows the benchmark can skip it. The rest start with
-// what a visitor came to do, then explain the data they'll need to read it.
+// The first two cards say where the data comes from: NADAC, which a visitor who knows the benchmark can skip, then
+// why the FDA data is there. The middle cards explain how to read the prices, and the last puts it together in a
+// worked comparison.
 export const IDEAS: { title: string, text: string, link: string, topic: HelpTopicId, Icon: SvgIconComponent }[] = [
   {
     title: "Where NADAC comes from",
@@ -18,11 +19,11 @@ export const IDEAS: { title: string, text: string, link: string, topic: HelpTopi
     Icon: AttachMoneyIcon
   },
   {
-    title: "Compare two drugs",
-    text: "Your plan’s PBM report shows different ingredient costs for Mounjaro and Zepbound. Does NADAC show a similar gap? In FDA search, enter tirzepatide as the Generic name, select a 5 mg pen of each, and choose Line.",
-    link: "Things to try",
-    topic: "things-to-try",
-    Icon: CompareArrowsIcon
+    title: "Find prices more easily with FDA data",
+    text: "NADAC identifies each package only by its NDC and a short description. The FDA’s National Drug Code Directory adds each package’s dosage form, route, strength, and labeler, so in FDA search you can narrow results by any of them under More filters, and choose Products under Show to see packages grouped into products.",
+    link: "The FDA directory",
+    topic: "the-fda-directory",
+    Icon: FilterListIcon
   },
   {
     title: "See when the price changed",
@@ -46,10 +47,10 @@ export const IDEAS: { title: string, text: string, link: string, topic: HelpTopi
     Icon: Inventory2Outlined
   },
   {
-    title: "Pin a chart to keep it",
-    text: "Pin a chart to keep its data and dates when you search again. The FDA and NADAC pages under Search share their pins, and each workspace tab keeps its own.",
-    link: "Pinning and comparing",
-    topic: "pinning-and-comparing",
-    Icon: PushPinOutlined
+    title: "Compare two drugs",
+    text: "Your plan’s PBM report shows different ingredient costs for Mounjaro and Zepbound. Does NADAC show a similar gap? In FDA search, enter tirzepatide as the Generic name, select a 5 mg pen of each, and choose Line. Pin the chart to keep its data and dates when you search again, so you can add other drugs to the comparison.",
+    link: "Things to try",
+    topic: "things-to-try",
+    Icon: CompareArrowsIcon
   },
 ];
