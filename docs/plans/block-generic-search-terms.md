@@ -29,7 +29,7 @@ The queries used are at the end of this plan. Rerun them with the final word lis
 
 ## Decisions
 
-The author decided all six on 2026-12-10.
+The author decided all seven on 2026-12-10.
 
 1. **Form-and-route-only names become unreachable by description** (decided 2026-12-10: accept). These are the 11 NADAC packages measured above, such as “EYE DROPS” and “ENEMA”. Help says such products can be found by NDC or by generic name in FDA search. A picked suggestion that matches exactly could reach them later. That belongs to the autocomplete item on short names, not to this PR.
 2. **OTC label words stay searchable** (decided 2026-12-10). The backlog listed “relief” and “allergy” as generic. They describe what a product treats, not its form, route, or strength, and they narrow a search (see the table above). Leave “relief”, “allergy”, “pain”, “gas”, “child”, “children”, “childrens”, “adult”, “day”, and “night” out of the fixed list, and say why beside the list. Keep “gnp”: a store brand names no drug.
@@ -37,6 +37,7 @@ The author decided all six on 2026-12-10.
 4. **FDA: which name fields the rule checks.** Every non-empty name after trimming. A blocked brand name with a valid generic name gets a 400, because the brand field filters the match and would otherwise filter by “tablet”. NADAC drops a short description today, but no FDA field is dropped.
 5. **The autocomplete strength units** (`STRENGTH_UNITS` in `library/drugNames.ts`). Leave them in `drugNames.ts`. They parse a strength's number and unit for matching, while this rule only asks whether a word is generic. Add a comment to each list pointing to the other. Every alphanumeric unit in `STRENGTH_UNITS` must also be a generic word, and a client test should check that against the examples file. `%` is the exception: the rule's word split treats it as a separator, so it is never a word, and the shared cases cover it through behavior instead (“1%” and “nasal spray 1%” are not searchable).
 6. **Fold in the untrimmed FDA name fix** (backlog item “The FDA search validates untrimmed names”). The word check needs trimmed names, so this PR touches the same lines. Without it the rule has a gap: five spaces pass the untrimmed length check, have no words for the rule to block, and then the repository drops the empty filter and searches every active product. Trim in `PostAdvancedSearch`, validate and search with the trimmed values, and remove that backlog item.
+7. **Partial generic words are generic, with an exceptions list built from the data** (decided 2026-12-10, from the PR review). NADAC description search is a contains match, so “table” and “ablet” each match about 18,830 descriptions on dev, as “tablet” does, and “capsu” matches 4,418. A word that is part of a generic word therefore counts as generic. That alone would wrongly block real whole words that happen to sit inside a generic word: the brand “integra” is inside “disintegrating”, the brand “transderm” inside “transdermal”, and “chloride” inside “hydrochloride”. So the server also sends `wholeWords`: every word that appears whole in a NADAC description or an FDA name and is part of a generic word without being generic itself. Those stay searchable. On dev that is about 100 words. Because whole NADAC abbreviations like “ointm”, “powd”, and “syr” would land in that list, the fixed list adds them as generic (see the draft below).
 
 ## The rule
 
@@ -51,6 +52,7 @@ A word is generic when it is one of the following:
 - all digits, such as “10” or “0” and “9” from “0.9”
 - in `genericWords`
 - digits followed by letters that are in `genericWords`, such as “10mg” or “24hr”. “4jointz” is not generic, and neither is “b12”, which starts with a letter.
+- part of a word in `genericWords` and not in `wholeWords` (decision 7), such as “table”, “ablet”, or “capsu”. “integra” and “transderm” are in `wholeWords`, so they stay searchable.
 
 A term is **searchable** when it has at least one word that is not generic. A term with no words, such as “_____” or “-----”, is not searchable: `IsSearchable` and `isSearchableTerm` return false for it. The length minimum can't catch it, since “_____” is five characters after trimming.
 
@@ -58,7 +60,7 @@ A term is **searchable** when it has at least one word that is not generic. A te
 
 - **FDA words.** Each distinct `FdaProducts.DosageFormName`, plus each `RouteName` array element, from active products (`DelistedAt == null`), split by the same rule.
 - **A fixed list** in `server/Constants/SearchRules.cs`, grouped with a one-line reason for each group. Where a single word needs explanation, give it its own reason. The draft, to check against the data:
-  - NADAC abbreviations: `tab tabs cap caps susp soln sol odt chew caplet packet vial inj eye ear drop`
+  - NADAC abbreviations: `tab tabs cap caps susp sus suspen soln sol solu odt chew caplet packet pack vial inj inject injec eye ear drop syr oint ointm oin powd liq conc supp suppos supposit ophth vag inh inhal spr eff effer elix`. Many of these are parts of FDA words, and are listed so they don't land in `wholeWords` (decision 7). Review that list on the real data: any abbreviation found there belongs here.
   - Release words not already in the FDA set: `release er xr sr dr ec hr xl la cr ir`. “extended” and “delayed” already come from the FDA set.
   - Salt suffixes only: `hcl hydrochloride hbr hydrobromide succ succinate fumarate mesylate tartrate maleate besylate`. Not `sodium`, `potassium`, `calcium`, or `sod`, because they name drugs.
   - Units: `mg mcg ml g gm meq unit units iu`
@@ -66,7 +68,9 @@ A term is **searchable** when it has at least one word that is not generic. A te
 
 Build the set once per cache lifetime in `FdaProductService` from the existing `ListUniqueDosageFormNamesAsync` and `ListUniqueRouteNamesAsync`, which app-init already calls. Cache it as the dosage-form and route lists are cached.
 
-The rule lives in one server method, `SearchRules.IsSearchable(string term, IReadOnlySet<string> genericWords)`, and one client function, `isSearchableTerm(term, rules)` in a new `client/src/library/searchRules.ts`. The two implementations must split words identically. The shared examples file checks that.
+`wholeWords` is built after `genericWords`, from the same data the names lists read: every word of every `DrugPackages.NdcDescriptionLower`, and of every active FDA brand and generic name, split by the rule. It keeps the words that are part of a generic word but not in `genericWords` and not all digits. Build it in a service that can read both repositories, for example a small `SearchRulesService` that app-init and the two search endpoints use, and cache it with `genericWords` for `CacheDuration.Reference`. A weekly NADAC load can add a word, so the cache lifetime bounds how long a new brand inside a generic word stays blocked. Review the list once by hand when it's first built, and move any abbreviation in it to the fixed list.
+
+The rule lives in one server method, `SearchRules.IsSearchable(string term, IReadOnlySet<string> genericWords, IReadOnlySet<string> wholeWords)`, and one client function, `isSearchableTerm(term, rules)` in a new `client/src/library/searchRules.ts`. The two implementations must split words identically. The shared examples file checks that.
 
 ## Server
 
@@ -78,7 +82,8 @@ The rule lives in one server method, `SearchRules.IsSearchable(string term, IRea
      "minNdcLength": 5,
      "maxNdcLength": 11,
      "minFdaNameLength": 5,
-     "genericWords": ["aerosol", "..."]
+     "genericWords": ["aerosol", "..."],
+     "wholeWords": ["chloride", "integra", "transderm", "..."]
    }
    ```
 
@@ -90,7 +95,7 @@ The rule lives in one server method, `SearchRules.IsSearchable(string term, IRea
 
 ## Client
 
-1. **Types and access.** Add `searchRules` to `AppInitResponse` and `AppInit` in `api/types.ts`, and map `genericWords` to a `Set`. Add `useSearchRules()` to `hooks/useAppInit.ts`. It returns the rules, or `null` while app-init is loading or after it failed.
+1. **Types and access.** Add `searchRules` to `AppInitResponse` and `AppInit` in `api/types.ts`, and map `genericWords` and `wholeWords` to `Set`s. Add `useSearchRules()` to `hooks/useAppInit.ts`. It returns the rules, or `null` while app-init is loading or after it failed.
 2. **`library/searchRules.ts`** (new). This file defines `SearchRules`, `isSearchableTerm(term, rules)`, and a `blockedTermMessage(term)` helper for the field message. Delete `MIN_NDC_DESCRIPTION_LENGTH`, `MIN_NDC_LENGTH`, and `MAX_NDC_LENGTH` from `library/constants.ts`, and change every importer to take the rules.
 3. **Validity checks take the rules.**
    - `isValidNadacSearch` and `isValidNadacNdc` (`nadacSearch.ts`), and `isValidFdaSearch` (`searchCriteria.ts`), take `rules: SearchRules | null`.
@@ -124,11 +129,12 @@ The rule lives in one server method, `SearchRules.IsSearchable(string term, IRea
 ## Tests
 
 - **Shared examples**, `shared/search-rule-examples.json` at the repo root:
-  - `genericWords`: a fixture list, a small FDA sample plus the fixed list
+  - `genericWords`: a fixture list, a small FDA sample (including “tablet”, “capsule”, “transdermal”, “disintegrating”, and “hydrochloride”) plus the fixed list
+  - `wholeWords`: a fixture list including “chloride”, “integra”, and “transderm”
   - `cases`: `{ term, searchable }` pairs
   - Required cases:
-    - Blocked: “tablet”, “oral tablet”, “10 mg tablet”, “TABLET, FILM COATED”, “10mg tablet”, “eye drops”, “nasal spray 1%”, “1%”, “hcl”, “gnp tablet”
-    - Allowed: “allergy relief”, “pain relief”, “metformin tablet”, “sodium chloride”, “potassium chloride”, “calcium carbonate”, “b12”, “0.9%saline”, “eliquis”
+    - Blocked: “tablet”, “oral tablet”, “10 mg tablet”, “TABLET, FILM COATED”, “10mg tablet”, “eye drops”, “nasal spray 1%”, “1%”, “hcl”, “gnp tablet”, “table”, “ablet”, “capsu”, “table 10 mg”
+    - Allowed: “integra”, “transderm”, “chloride”, “allergy relief”, “pain relief”, “metformin tablet”, “sodium chloride”, “potassium chloride”, “calcium carbonate”, “b12”, “0.9%saline”, “eliquis”
   - Edge cases: punctuation-only terms at or past the length minimum (“_____”, “-----”) and number-only terms (“12345”), which are not searchable
 - **Server** (`server.Tests/`, xUnit). The project's purpose is to prove that the server's copy of the rule gives the same answers as the client's, without a running API or database. It references `server/` and holds two test classes:
   - `IsSearchable` over the shared cases.
@@ -141,7 +147,7 @@ The rule lives in one server method, `SearchRules.IsSearchable(string term, IRea
 
 Run `dotnet build` and `dotnet test`. In `client/`, run `npm run lint`, `npm test`, and `npm run build`. Then, with servers from a claimed worktree slot (`worktree-servers` skill):
 
-- [ ] Swagger: NADAC `{ ndcDescription: "tablet" }` returns 400 with the generic message. The same with a valid NDC also returns 400. “tab” plus a valid NDC searches by NDC. “_____” returns 400, not a search of every description. “metformin tablet” and “sodium chloride” return results.
+- [ ] Swagger: NADAC `{ ndcDescription: "tablet" }` returns 400 with the generic message. The same with a valid NDC also returns 400. “tab” plus a valid NDC searches by NDC. “_____” returns 400, not a search of every description. “metformin tablet” and “sodium chloride” return results. “ablet” returns 400, and “integra” returns results.
 - [ ] Swagger: FDA, brand “tablet”, generic “metformin” returns 400. Generic “metformin” alone returns results. A name of five spaces returns 400, not a search of everything.
 - [ ] The server console shows no term from any of these requests.
 - [ ] `GET /api/app-init` includes `searchRules`. `nadac-prices/names` and `fda-products/names` contain no blocked names, such as “EYE DROPS”, and still contain “ALLERGY RELIEF”.
@@ -174,6 +180,18 @@ with nw as (
 select word, count(*) from nw
 where word not in (select word from gw) and word !~ '^[0-9]'
 group by word order by count(*) desc limit 100;
+
+-- wholeWords: NADAC description words that are part of a generic word but not generic.
+-- Add the FDA brand and generic name words the same way. Review for abbreviations.
+with nw as (
+  select distinct "Ndc", x.w word
+  from "DrugPackages", regexp_split_to_table("NdcDescriptionLower", '[^a-z0-9]+') as x(w)
+  where x.w <> '' and x.w !~ '^[0-9]+$'
+)
+select nw.word, count(distinct nw."Ndc"), min(g.word) as inside
+from nw join gw g on g.word like '%' || nw.word || '%' and g.word <> nw.word
+where nw.word not in (select word from gw)
+group by nw.word order by 2 desc;
 
 -- Packages whose description has no searchable word
 select "NdcDescriptionLower" from "DrugPackages" d
