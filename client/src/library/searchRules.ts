@@ -75,4 +75,4 @@ export const isSearchableTerm = (term: string, rules: SearchRules): boolean =>
 
 /** The field message for a term that doesn't name a drug. It stays in the browser. */
 export const blockedTermMessage = (term: string) =>
-  `“${term.trim()}” doesn’t name a drug. Add one, as in “metformin tablet”.`;
+  `“${term.trim()}” doesn’t name a drug. Add one, as in “metformin hcl”.`;

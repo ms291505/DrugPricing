@@ -51,6 +51,6 @@ describe("splitWords", () => {
 
 describe("blockedTermMessage", () => {
   it("quotes the trimmed term", () => {
-    expect(blockedTermMessage("  tablet ")).toBe("“tablet” doesn’t name a drug. Add one, as in “metformin tablet”.");
+    expect(blockedTermMessage("  tablet ")).toBe("“tablet” doesn’t name a drug. Add one, as in “metformin hcl”.");
   });
 });
