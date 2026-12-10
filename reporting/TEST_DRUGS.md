@@ -112,7 +112,7 @@ A description search rarely mixes classes, because brand descriptions use the br
 | `metformin hcl 750`, `rivaroxaban 2.5` | Multi-word "contains" with a number |
 | NDC `00003-0893-21`, `3089321` | Dashed input is converted to the stored form (`toStoredNadacNdc`) |
 | `relion` | No results on either page: the empty state for a real-sounding name |
-| `tablet`, `oral solution`, `10 mg` | The field says the term doesn't name a drug, and Search stays disabled: a term of only forms, routes, units, or numbers is blocked. `metformin tablet` searches |
+| `tablet`, `oral solution`, `10 mg` | The field says the term doesn't name a drug, and Search stays disabled: a term of only forms, routes, units, or numbers is blocked. `metformin hcl` searches and finds results |
 | `eliq_`, `eliq%` | No results (regression check for the wildcard fix below). `_____` and `%%%%%` no longer reach the search, because a term with no words is blocked |
 | `clobetasol 0.05%` | Only descriptions containing a literal `0.05%` (187 packages on dev, 2026-12-10). A bare `0.05%` is blocked, since it has only numbers |
 

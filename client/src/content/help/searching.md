@@ -2,7 +2,7 @@
   in **NDC**. Choose **Search** or press Enter.
 - A name or description search needs a drug name, so a term made only of forms, routes, units,
   or numbers, such as `tablet`, `oral solution`, or `10 mg`, isn't searched, while
-  `metformin tablet` is. A product named only by its form, such as Eye Drops, can be found by
+  `metformin hcl` is. A product named only by its form, such as Eye Drops, can be found by
   its NDC, or by generic name in FDA search.
 - A search matches anywhere in the text, regardless of capitalization. For example,
   `loratadine` also matches `desloratadine`.
