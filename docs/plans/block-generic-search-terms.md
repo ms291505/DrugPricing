@@ -35,7 +35,7 @@ The author decided all six on 2026-12-10.
 2. **OTC label words stay searchable** (decided 2026-12-10). The backlog listed “relief” and “allergy” as generic. They describe what a product treats, not its form, route, or strength, and they narrow a search (see the table above). Leave “relief”, “allergy”, “pain”, “gas”, “child”, “children”, “childrens”, “adult”, “day”, and “night” out of the fixed list, and say why beside the list. Keep “gnp”: a store brand names no drug.
 3. **A server test project** (decided 2026-12-10: keep it). The server has none. The backlog asks for a test on each side with the same examples. Add a small xUnit project at `server.Tests/`, a sibling of `server/`. It must not be a folder inside `server/`, because `server.csproj`'s default globs would compile its files into the API. In this PR, it tests only the rule. Both sides read one examples file, so the examples can't drift (see [Tests](#tests)).
 4. **FDA: which name fields the rule checks.** Every non-empty name after trimming. A blocked brand name with a valid generic name gets a 400, because the brand field filters the match and would otherwise filter by “tablet”. NADAC drops a short description today, but no FDA field is dropped.
-5. **The autocomplete strength units** (`STRENGTH_UNITS` in `library/drugNames.ts`). Leave them in `drugNames.ts`. They parse a strength's number and unit for matching, while this rule only asks whether a word is generic. Add a comment to each list pointing to the other. Every unit in `STRENGTH_UNITS` must also be a generic word, and a client test should check that against the examples file.
+5. **The autocomplete strength units** (`STRENGTH_UNITS` in `library/drugNames.ts`). Leave them in `drugNames.ts`. They parse a strength's number and unit for matching, while this rule only asks whether a word is generic. Add a comment to each list pointing to the other. Every alphanumeric unit in `STRENGTH_UNITS` must also be a generic word, and a client test should check that against the examples file. `%` is the exception: the rule's word split treats it as a separator, so it is never a word, and the shared cases cover it through behavior instead (“1%” and “nasal spray 1%” are not searchable).
 6. **Fold in the untrimmed FDA name fix** (backlog item “The FDA search validates untrimmed names”). The word check needs trimmed names, so this PR touches the same lines. Without it the rule has a gap: five spaces pass the untrimmed length check, have no words for the rule to block, and then the repository drops the empty filter and searches every active product. Trim in `PostAdvancedSearch`, validate and search with the trimmed values, and remove that backlog item.
 
 ## The rule
@@ -52,7 +52,7 @@ A word is generic when it is one of the following:
 - in `genericWords`
 - digits followed by letters that are in `genericWords`, such as “10mg” or “24hr”. “4jointz” is not generic, and neither is “b12”, which starts with a letter.
 
-A term is **searchable** when it has at least one word that is not generic. A term with no words is handled by the length minimum, not by this rule.
+A term is **searchable** when it has at least one word that is not generic. A term with no words, such as “_____” or “-----”, is not searchable: `IsSearchable` and `isSearchableTerm` return false for it. The length minimum can't catch it, since “_____” is five characters after trimming.
 
 `genericWords` is the union of the following:
 
@@ -96,10 +96,13 @@ The rule lives in one server method, `SearchRules.IsSearchable(string term, IRea
    - `isValidNadacSearch` and `isValidNadacNdc` (`nadacSearch.ts`), and `isValidFdaSearch` (`searchCriteria.ts`), take `rules: SearchRules | null`.
    - With `null`, apply no client checks. Any non-empty trimmed term, or any digits-only NDC, passes, and the server decides.
    - With rules, check the lengths from `rules`, and use `minFdaNameLength` for FDA. FDA no longer borrows the NADAC description minimum. Then check `isSearchableTerm` on the NADAC description and on each non-empty FDA name, following decision 4.
-   - Also update `nadacTabTitle` and `nadacHandoffTerm`. The handoff skips a blocked name the same way it skips a short one.
+   - Update `nadacHandoffTerm`: the handoff skips a blocked name the same way it skips a short one.
+   - **Keep `nadacTabTitle` free of the rules.** Today it returns `null` for a search that isn't valid. `NadacSearchPanel` uses its result for `appliedTitle`, the title the search on screen gave the tab, which `titleFollowsSearch` (`library/tabType.ts`) compares with the tab's title. A tab restored with “tablet” and titled “TABLET” would then get `null`, so Clear search and the next valid search would treat “TABLET” as a name the user chose and keep it. Have `nadacTabTitle` describe the terms as given: the trimmed description uppercased when there is one, else “NDC …” when there is an NDC, else `null`. `handleSearch` already checks validity before it renames. `fdaTabTitle` already works this way. Add `tabType` or panel-level tests for Clear search and for a new valid search after a restored blocked search, with both an automatic title and a title the user chose.
 4. **Loads wait for the rules, as they already wait for the dates.** `useSearchLoad` passes `useLastAsOfDate().forSearch`, which is `null` while app-init is pending, so no load runs before app-init answers. Change `loadRequest(criteria, lastAsOfDate)` to `loadRequest(criteria, { lastAsOfDate, rules })`, with `rules` from the same app-init result: rules when it answered, or `null` when it failed. A restored tab saved as “tablet” before this change therefore does not search once rules arrive. Its field shows the message, and Search stays disabled.
 5. **Saved state** (`persist.ts`). `readNadacCriteria` and `readFdaCriteria` run before app-init, and use `hasSearch` only to decide whether to keep exclusion lists. Make `hasSearch` rule-free: a trimmed term or NDC is present. Document why. A blocked or short term may keep its exclusions, but they filter nothing until a valid search runs. The saved shape doesn't change, so `VERSION` stays as is. Follow the `persisted-state` skill, and update `persist.test.ts`.
-6. **The field message.** When a description or name meets the length minimum but is not searchable, pass `error: blockedTermMessage(term)` for that term in `NadacSearchPanel` and `FdaSearchPanel`. `SearchPanel` and `SuggestField` already render `error` as MUI helper text, linked by `aria-describedby`, on desktop and in the phone picker. Show nothing below the minimum, as today. Use this wording, written with `quoted`:
+6. **The field message.** When a description or name meets the length minimum but is not searchable, pass `error: blockedTermMessage(term)` for that term in `NadacSearchPanel` and `FdaSearchPanel`. `SearchPanel` and `SuggestField` render `error` as MUI helper text, linked by `aria-describedby`. Show nothing below the minimum, as today, with one exception: in FDA search, a short blocked name that stops an otherwise valid search shows the message too. With “hcl” in **Brand name** and “metformin” in **Generic name**, the generic name meets the minimum but decision 4 rejects the brand, so without the message Search would be disabled with no reason given. Show it on the field that blocks.
+
+   **The phone picker needs its own check.** Below `sm`, `SuggestField` passes `error` to `TermOpener`, the field the picker opens from. The open `TermPicker` edits a separate `draft`, and its `TextField` takes no error or helper text. Give `TermPicker` `error` and `helperText` props, passed to its `TextField` so MUI links the message to the input with `aria-describedby`. `SuggestField` works out the picker's message from `draft` with the same check, through a `validate(text)` callback that the panel passes in place of a fixed `error` string. Then the picker shows the message while the user types, before Done, and clears it once the text is fixed. Cancel discards the draft and leaves the field and its message as they were. Use the `accessibility` skill. Use this wording, written with `quoted`:
 
    > “tablet” doesn't name a drug. Add one, as in “metformin tablet”.
 
@@ -124,29 +127,31 @@ The rule lives in one server method, `SearchRules.IsSearchable(string term, IRea
   - `genericWords`: a fixture list, a small FDA sample plus the fixed list
   - `cases`: `{ term, searchable }` pairs
   - Required cases:
-    - Blocked: “tablet”, “oral tablet”, “10 mg tablet”, “TABLET, FILM COATED”, “10mg tablet”, “eye drops”, “nasal spray 1%”, “hcl”, “gnp tablet”
+    - Blocked: “tablet”, “oral tablet”, “10 mg tablet”, “TABLET, FILM COATED”, “10mg tablet”, “eye drops”, “nasal spray 1%”, “1%”, “hcl”, “gnp tablet”
     - Allowed: “allergy relief”, “pain relief”, “metformin tablet”, “sodium chloride”, “potassium chloride”, “calcium carbonate”, “b12”, “0.9%saline”, “eliquis”
-  - Edge cases: punctuation-only and number-only terms, which are not searchable
+  - Edge cases: punctuation-only terms at or past the length minimum (“_____”, “-----”) and number-only terms (“12345”), which are not searchable
 - **Server** (`server.Tests/`, xUnit). The project's purpose is to prove that the server's copy of the rule gives the same answers as the client's, without a running API or database. It references `server/` and holds two test classes:
   - `IsSearchable` over the shared cases.
   - The word-list builder: “TABLET, FILM COATED” and a route array split into words, the fixed list merged in, and “sodium”, “potassium”, and “calcium” never generic.
 
   Endpoints, 400s, and the names lists stay with the Swagger checks below. Add `dotnet test` to the README beside `dotnet build`. Check that `deploy.yml` builds the server by its project path, so a new sibling project doesn't change the deploy. Later server work can add tests for other pure rules here, such as `LikePattern`, `NormalizeNdc`, `ValidateLabelerCodes`, and `LabelerGroups.Normalize`. Those belong to the backlog's “Tests are thin” item, not to this PR.
-- **Client** (Vitest): `searchRules.test.ts` runs `isSearchableTerm` over the shared cases. Add one test that every `STRENGTH_UNITS` word is generic in the fixture (decision 5). Extend `nadacSearch.test.ts` and `searchCriteria.test.ts` for both `rules: null` (no checks) and blocked terms, and `persist.test.ts` for `hasSearch`.
+- **Client** (Vitest): `searchRules.test.ts` runs `isSearchableTerm` over the shared cases. Add one test that every `STRENGTH_UNITS` word is generic in the fixture (decision 5). Extend `nadacSearch.test.ts` and `searchCriteria.test.ts` for both `rules: null` (no checks) and blocked terms, `persist.test.ts` for `hasSearch`, and add a `fdaNadacHandoff` test that a blocked brand with a valid generic name hands off the generic name.
 
 ## Checks
 
 Run `dotnet build` and `dotnet test`. In `client/`, run `npm run lint`, `npm test`, and `npm run build`. Then, with servers from a claimed worktree slot (`worktree-servers` skill):
 
-- [ ] Swagger: NADAC `{ ndcDescription: "tablet" }` returns 400 with the generic message. The same with a valid NDC also returns 400. “tab” plus a valid NDC searches by NDC. “metformin tablet” and “sodium chloride” return results.
+- [ ] Swagger: NADAC `{ ndcDescription: "tablet" }` returns 400 with the generic message. The same with a valid NDC also returns 400. “tab” plus a valid NDC searches by NDC. “_____” returns 400, not a search of every description. “metformin tablet” and “sodium chloride” return results.
 - [ ] Swagger: FDA, brand “tablet”, generic “metformin” returns 400. Generic “metformin” alone returns results. A name of five spaces returns 400, not a search of everything.
 - [ ] The server console shows no term from any of these requests.
 - [ ] `GET /api/app-init` includes `searchRules`. `nadac-prices/names` and `fda-products/names` contain no blocked names, such as “EYE DROPS”, and still contain “ALLERGY RELIEF”.
-- [ ] NADAC Description: typing “tablet” shows the message and disables Search. Adding “ metformin” clears the message. FDA Brand and Generic name work the same way. In the phone picker at phone width, the message shows there too.
+- [ ] NADAC Description: typing “tablet” shows the message and disables Search. Adding “ metformin” clears the message. FDA Brand and Generic name work the same way.
+- [ ] FDA: “hcl” in Brand name with “metformin” in Generic name shows the message on Brand name, and Search stays disabled. Removing “hcl” enables Search.
+- [ ] Phone width: in the Description picker, typing “tablet” shows the message before Done, adding “ metformin” clears it, and Cancel leaves the field's text and message unchanged. Done with “tablet” puts the message on the field.
 - [ ] Autocomplete never offers a blocked name.
 - [ ] A workspace tab saved with “tablet”, which can be made by editing `localStorage` before loading the branch, restores without searching, shows the message, and keeps Search disabled.
 - [ ] With app-init blocked in the browser, a typed “tablet” search runs, and the toast shows the server's message.
-- [ ] The FDA → NADAC handoff with a blocked brand name and a valid generic name hands off the generic name.
+- [ ] The FDA → NADAC handoff: with a short brand name that isn't generic and a valid generic name that together find no priced FDA results, **Search NADAC** carries the generic name. A blocked brand can't reach the handoff, because decision 4 stops that search and the notice needs a successful result, so `nadacHandoffTerm` skipping a blocked name is a unit test instead (below).
 
 ## Queries
 
