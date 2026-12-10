@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toDateInput, type DateWindow } from "../library/dates";
 import type { AsOfReference } from "../library/prices";
+import type { LoadContext } from "../library/searchCriteria";
+import type { SearchRules } from "../library/searchRules";
 import { getAppInit } from "../api/appInitEndpoints";
 
 // The ETL loads new data weekly, so an hour-old answer is fine.
@@ -43,4 +45,23 @@ export function useLastAsOfDate(): { forSearch: number | null, forDisplay: numbe
   const [today] = useState(() => Date.parse(toDateInput(Date.now())));
   if (data) return { forSearch: data.nadacDates.last, forDisplay: data.nadacDates.last };
   return { forSearch: isPending ? null : today, forDisplay: today };
+}
+
+/**
+ * The search minimums and the generic-word rule, or null while app-init is loading or after it
+ * failed. With null, the validity checks apply no client checks and the server decides.
+ */
+export function useSearchRules(): SearchRules | null {
+  return useAppInit().data?.searchRules ?? null;
+}
+
+/**
+ * What a search's load request resolves against (`LoadContext`), or null while app-init is still
+ * loading, so no load runs before it answers: then the last as-of date and the rules, or today
+ * and no rules when it failed.
+ */
+export function useLoadContext(): LoadContext | null {
+  const lastAsOfDate = useLastAsOfDate().forSearch;
+  const rules = useSearchRules();
+  return useMemo(() => lastAsOfDate === null ? null : { lastAsOfDate, rules }, [lastAsOfDate, rules]);
 }

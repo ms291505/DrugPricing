@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useFdaSearchContext } from "../../Context/FdaSearchContext";
+import { useSearchRules } from "../../hooks/useAppInit";
 import useFdaSearch, { type FdaResultView } from "../../hooks/useFdaSearch";
 import useRenameAfterSearch, { useRestoreTitleAfterClear } from "../../hooks/useRenameAfterSearch";
 import {
@@ -9,6 +10,7 @@ import {
 } from "../../library/searchCriteria";
 import type { LabelerChoice } from "../../library/labelers";
 import { activityCategoryLabel, isActivityCategory } from "../../library/priceActivity";
+import { blockedTermMessage, isSearchableTerm, type SearchRules } from "../../library/searchRules";
 import { includeLabel } from "../../library/searchToasts";
 import SearchPanel, { ExclusionSelect, type SearchPanelLayout } from "../SearchPanel";
 
@@ -36,6 +38,17 @@ const LIST_GROUPS: { label: string, lists: ListField[] }[] = [
   },
 ];
 
+/**
+ * A name's message when it doesn't name a drug: once it meets the minimum, as for NADAC, or when
+ * short but stopping a search the other name would make ("hcl" with "metformin"), so Search is
+ * never disabled without a reason shown.
+ */
+function nameMessage(text: string, other: string, rules: SearchRules | null): string | undefined {
+  if (rules === null || text.trim() === "" || isSearchableTerm(text, rules)) return undefined;
+  const shown = text.trim().length >= rules.minFdaNameLength || other.trim().length >= rules.minFdaNameLength;
+  return shown ? blockedTermMessage(text) : undefined;
+}
+
 /** The criteria with a list's exclusions set. Price activity's values are its categories. */
 const withExcluded = (criteria: FdaCriteria, key: FdaListKey, excluded: string[]): FdaCriteria =>
   key === "excludedActivities"
@@ -62,6 +75,8 @@ export default function FdaSearchPanel({ view, layout, navigation, standaloneAct
   const { isLoading, isError, refetch } = useFdaSearch();
   const renameAfterSearch = useRenameAfterSearch();
   const restoreTitleAfterClear = useRestoreTitleAfterClear();
+  // Null while app-init loads or after it failed: then the server decides.
+  const rules = useSearchRules();
 
   // A restored tab shows the search it re-ran.
   const [proprietaryName, setProprietaryName] = useState(criteria.proprietaryName);
@@ -75,6 +90,7 @@ export default function FdaSearchPanel({ view, layout, navigation, standaloneAct
   const appliedTitle = applied ? fdaTabTitle(criteria) : null;
 
   const handleSearch = () => {
+    if (!isValidFdaSearch(proprietaryName, nonProprietaryName, rules)) return;
     // The search on screen failed: applying the same name changes nothing, so run it again.
     if (!changed) return void refetch();
     renameAfterSearch(fdaTabTitle({ ...terms, labelers: criteria.labelers }), appliedTitle);
@@ -103,7 +119,7 @@ export default function FdaSearchPanel({ view, layout, navigation, standaloneAct
       heading="Find a drug"
       description="Search the FDA directory by brand or generic name, then narrow results by dosage form, strength, route, or labeler and see NADAC prices by package or grouped into products."
       onSearch={handleSearch}
-      canSearch={isValidFdaSearch(proprietaryName, nonProprietaryName) && (changed || isError)}
+      canSearch={isValidFdaSearch(proprietaryName, nonProprietaryName, rules) && (changed || isError)}
       busy={isLoading || waiting}
       onClearSearch={handleClearSearch}
       canClearSearch={applied || proprietaryName !== "" || nonProprietaryName !== "" || criteria.labelers.length > 0}
@@ -111,10 +127,12 @@ export default function FdaSearchPanel({ view, layout, navigation, standaloneAct
         // Each suggests on its own; the other field's draft doesn't narrow it.
         {
           id: "proprietaryName", label: "Brand name", placeholder: "e.g. Eliquis", value: proprietaryName, onChange: setProprietaryName,
+          validate: text => nameMessage(text, nonProprietaryName, rules),
           suggest: { source: "brand", includeOtc: criteria.includeOtc },
         },
         {
           id: "nonProprietaryName", label: "Generic name", placeholder: "e.g. apixaban", value: nonProprietaryName, onChange: setNonProprietaryName,
+          validate: text => nameMessage(text, proprietaryName, rules),
           suggest: { source: "generic", includeOtc: criteria.includeOtc },
         },
         {

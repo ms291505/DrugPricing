@@ -7,13 +7,12 @@ namespace DrugPricing.Services;
 public class NadacService
 {
   private readonly INadacRepository _nadacRepo;
-  private const int MIN_NDC_DESCRIPTION_LENGTH = 5;
-  private const int MIN_NDC_LENGTH = 5;
-  private const int MAX_NDC_LENGTH = 11;
+  private readonly SearchRulesService _searchRules;
 
-  public NadacService(INadacRepository nadacRepo)
+  public NadacService(INadacRepository nadacRepo, SearchRulesService searchRules)
   {
     _nadacRepo = nadacRepo;
+    _searchRules = searchRules;
   }
 
   public async Task<DateOnly> SnapMinSearchDateAsync(DateOnly minDate, CancellationToken cancellationToken = default)
@@ -54,22 +53,36 @@ public class NadacService
   /// client snaps the search window to before filtering names. The calendar is read first and the
   /// names are cached under its last date, so the names are never older than the calendar sent
   /// with them: after a weekly load, the latest week has suggestions once the calendar shows it.
+  /// Descriptions the generic-word rule blocks are left out after the cached list is read, so a
+  /// reload of the FDA words needs no new names cache key.
   /// </summary>
   public async Task<(List<NadacName> names, List<DateOnly> asOfDates)> ListNamesAsync(
     CancellationToken cancellationToken = default
   )
   {
     var asOfDates = await _nadacRepo.ListAsOfDatesAsync(cancellationToken);
-    var names = asOfDates.Count == 0
-      ? []
-      : await _nadacRepo.ListNamesAsync(asOfDates[^1], MIN_NDC_DESCRIPTION_LENGTH, cancellationToken);
-    return (names, asOfDates);
+    if (asOfDates.Count == 0)
+      return ([], asOfDates);
+
+    var names = await _nadacRepo.ListNamesAsync(
+      asOfDates[^1],
+      SearchRules.MinNdcDescriptionLength,
+      cancellationToken
+    );
+    var sets = await _searchRules.GetWordSetsAsync(cancellationToken);
+    return (names.Where(n => SearchRules.IsSearchable(n.Name, sets)).ToList(), asOfDates);
   }
 
   public bool ValidateNdcDescription(string ndcDescription)
   {
-    return (ndcDescription.Length >= MIN_NDC_DESCRIPTION_LENGTH);
+    return (ndcDescription.Length >= SearchRules.MinNdcDescriptionLength);
   }
+
+  /// <summary>Whether a normalized description names a drug (<see cref="SearchRules"/>).</summary>
+  public Task<bool> IsSearchableDescriptionAsync(
+    string ndcDescription,
+    CancellationToken cancellationToken = default
+  ) => _searchRules.IsSearchableAsync(ndcDescription, cancellationToken);
 
   /// <summary>
   /// The stored form of an NDC search without dashes, as the client's <c>toStoredNadacNdc</c>
@@ -83,8 +96,8 @@ public class NadacService
   /// <summary>Checks a normalized NDC (<see cref="NormalizeNdc"/>): 5 to 11 ASCII digits.</summary>
   public bool ValidateNdc(string normalizedNdc)
   {
-    return normalizedNdc.Length >= MIN_NDC_LENGTH
-      && normalizedNdc.Length <= MAX_NDC_LENGTH
+    return normalizedNdc.Length >= SearchRules.MinNdcLength
+      && normalizedNdc.Length <= SearchRules.MaxNdcLength
       && normalizedNdc.All(char.IsAsciiDigit);
   }
 

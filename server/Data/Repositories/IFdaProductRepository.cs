@@ -29,5 +29,12 @@ public interface IFdaProductRepository
 
   Task<List<string>> ListUniqueDosageFormNamesAsync();
 
+  /// <summary>
+  /// Every distinct word of every active brand and generic name, lower-cased and split as
+  /// <c>SearchRules.SplitWords</c> splits a term. Not cached: <c>SearchRulesService</c> caches
+  /// what it builds from them.
+  /// </summary>
+  Task<List<string>> ListNameWordsAsync(CancellationToken cancellationToken = default);
+
   Task<List<string>> ListUniqueRouteNamesAsync();
 }

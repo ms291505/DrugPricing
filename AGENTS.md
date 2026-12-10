@@ -75,12 +75,17 @@ NADAC searches. **Before adding or changing a search endpoint or the
 query it runs, use the [`add-server-search`](.agents/skills/add-server-search/SKILL.md) skill.**
 
 Endpoints whose use isn't obvious from `Endpoints/`: the client reads only the NADAC date range
-from `app-init`, not its name lists; `nadac-prices/advanced-search` is a stub; POST
+and `searchRules` from `app-init`, not its name lists; `nadac-prices/advanced-search` is a stub; POST
 `fda-products/advanced-search` is the FDA page's only search; `fda-products/labelers` sends
 every labeler group; and `nadac-prices/names` and `fda-products/names` send every searchable
 description (with its price dates and the as-of calendar) and every priced brand and generic name,
 for the autocomplete fields to match in the browser.
 
+- **`app-init` serves `searchRules`,** which the client uses for the length minimums and the
+  generic-word rule (a text search must name a drug, so "tablet" alone is refused with a 400 and
+  "metformin tablet" runs). The rule lives in `Constants/SearchRules.cs`, with its shared cases in
+  `shared/search-rule-examples.json`, which the server tests (`server.Tests/`) and the client tests
+  both run. Apply `SearchRules.IsSearchable` to any new name or description field.
 - **Every search counts its rows first and refuses past `SearchLimits.MaxRows`** with a 422
   `too-many-rows` (`Endpoints/SearchErrors.cs`) before loading anything, and returns
   `LimitedRows<T>`, never a `null`. An FDA search counts packages as rows too.
@@ -143,10 +148,10 @@ search reads) and FDA runs `tombstone_fda.py`. Tests: `pytest` (models and parsi
 
 - Keep the NADAC types aligned: `server/Models/NadacPrice.cs`, `etl/library/models.py`, and
   `client/src/library/types.ts` with `src/api/types.ts`.
-- **Minimum search lengths are duplicated:** server `NadacService` and `FdaProductService`, client
-  `library/constants.ts`. Change both. So is the labeler code limit: `SearchLimits.MaxLabelerCodes`
-  and `MAX_LABELER_CODES`. An FDA search needs a name of the minimum length on both sides
-  (`FdaProductEndpoints`, `isValidFdaSearch`); Labeler picks don't count toward it.
+- **The labeler code limit is duplicated:** `SearchLimits.MaxLabelerCodes` and
+  `MAX_LABELER_CODES`. Change both. An FDA search needs a name of the minimum length, which both
+  sides read from `SearchRules` (`FdaProductEndpoints`, `isValidFdaSearch`); Labeler picks don't
+  count toward it.
 - **`LabelerGroups.Normalize` and the client's `normalizeLabeler` mirror each other;** change both.
 - A repository method that calls `TryGetValue` must also write through `_cache.SetList`
   (`Data/CacheExtensions.cs`), with its own `CacheKeys` key (a shared key serves one list as

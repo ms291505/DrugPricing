@@ -1,0 +1,280 @@
+{
+  "description": "Shared cases for the generic-word search rule. The server (server.Tests) and the client (searchRules.test.ts) both run every case, so their copies of the rule can't drift. genericWords is a small FDA sample plus the server's fixed list (SearchRules.FixedGenericWords); wholeWords is a fixture of whole-word exceptions.",
+  "genericWords": [
+    "acetate",
+    "aer",
+    "aero",
+    "besylate",
+    "cap",
+    "caplet",
+    "caps",
+    "capsule",
+    "chew",
+    "coated",
+    "conc",
+    "concent",
+    "cp",
+    "cr",
+    "cream",
+    "del",
+    "delay",
+    "delayed",
+    "dis",
+    "disintegrating",
+    "dr",
+    "drop",
+    "drops",
+    "ear",
+    "ec",
+    "eff",
+    "effer",
+    "elix",
+    "enema",
+    "er",
+    "ext",
+    "extended",
+    "eye",
+    "film",
+    "ft",
+    "fumarate",
+    "g",
+    "gm",
+    "gnp",
+    "gram",
+    "gran",
+    "gs",
+    "hbr",
+    "hcl",
+    "hm",
+    "hr",
+    "hyclate",
+    "hydrobromide",
+    "hydrochlorid",
+    "hydrochloride",
+    "inh",
+    "inhal",
+    "inj",
+    "injec",
+    "inject",
+    "injection",
+    "intravenous",
+    "ir",
+    "iu",
+    "la",
+    "liq",
+    "liqui",
+    "lot",
+    "loz",
+    "maleate",
+    "mcg",
+    "meq",
+    "mesylate",
+    "mg",
+    "ml",
+    "nas",
+    "nasal",
+    "odt",
+    "oin",
+    "oint",
+    "ointm",
+    "ointmen",
+    "ophth",
+    "ophthalmic",
+    "oral",
+    "orally",
+    "otic",
+    "pack",
+    "packet",
+    "pen",
+    "pow",
+    "powd",
+    "powde",
+    "qc",
+    "recta",
+    "rel",
+    "release",
+    "shampo",
+    "sl",
+    "sm",
+    "softgel",
+    "sol",
+    "soln",
+    "solu",
+    "solub",
+    "solution",
+    "spr",
+    "spray",
+    "sr",
+    "subcutaneous",
+    "succ",
+    "succinat",
+    "succinate",
+    "sulfate",
+    "supp",
+    "suppos",
+    "supposit",
+    "sus",
+    "susp",
+    "suspen",
+    "syr",
+    "syringe",
+    "system",
+    "tab",
+    "tablet",
+    "tabs",
+    "tartrate",
+    "tb",
+    "topica",
+    "topical",
+    "transdermal",
+    "unit",
+    "units",
+    "vag",
+    "vial",
+    "vl",
+    "xl",
+    "xr",
+    "xt",
+    "xten",
+    "xtend"
+  ],
+  "wholeWords": [
+    "chloride",
+    "integra",
+    "transderm"
+  ],
+  "cases": [
+    {
+      "term": "tablet",
+      "searchable": false
+    },
+    {
+      "term": "oral tablet",
+      "searchable": false
+    },
+    {
+      "term": "10 mg tablet",
+      "searchable": false
+    },
+    {
+      "term": "TABLET, FILM COATED",
+      "searchable": false
+    },
+    {
+      "term": "10mg tablet",
+      "searchable": false
+    },
+    {
+      "term": "eye drops",
+      "searchable": false
+    },
+    {
+      "term": "nasal spray 1%",
+      "searchable": false
+    },
+    {
+      "term": "1%",
+      "searchable": false
+    },
+    {
+      "term": "hcl",
+      "searchable": false
+    },
+    {
+      "term": "gnp tablet",
+      "searchable": false
+    },
+    {
+      "term": "table",
+      "searchable": false
+    },
+    {
+      "term": "ablet",
+      "searchable": false
+    },
+    {
+      "term": "capsu",
+      "searchable": false
+    },
+    {
+      "term": "table 10 mg",
+      "searchable": false
+    },
+    {
+      "term": "_____",
+      "searchable": false
+    },
+    {
+      "term": "-----",
+      "searchable": false
+    },
+    {
+      "term": "12345",
+      "searchable": false
+    },
+    {
+      "term": "   ",
+      "searchable": false
+    },
+    {
+      "term": "",
+      "searchable": false
+    },
+    {
+      "term": "integra",
+      "searchable": true
+    },
+    {
+      "term": "transderm",
+      "searchable": true
+    },
+    {
+      "term": "chloride",
+      "searchable": true
+    },
+    {
+      "term": "allergy relief",
+      "searchable": true
+    },
+    {
+      "term": "pain relief",
+      "searchable": true
+    },
+    {
+      "term": "metformin tablet",
+      "searchable": true
+    },
+    {
+      "term": "sodium chloride",
+      "searchable": true
+    },
+    {
+      "term": "potassium chloride",
+      "searchable": true
+    },
+    {
+      "term": "calcium carbonate",
+      "searchable": true
+    },
+    {
+      "term": "b12",
+      "searchable": true
+    },
+    {
+      "term": "0.9%saline",
+      "searchable": true
+    },
+    {
+      "term": "eliquis",
+      "searchable": true
+    },
+    {
+      "term": "4jointz",
+      "searchable": true
+    },
+    {
+      "term": "Metformin HCl 500 MG Tablet",
+      "searchable": true
+    }
+  ]
+}

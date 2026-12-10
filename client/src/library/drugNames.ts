@@ -58,7 +58,12 @@ export function normalizeDrugName(text: string): string {
 /** A word with a digit matches only an equal word: "10" never finds "100", nor "0.5" "10.5". */
 const isExactWord = (word: string) => /\d/.test(word);
 
-const STRENGTH_UNITS = new Set(["mg", "mcg", "ml", "g", "%", "unit", "units"]);
+/**
+ * Units a strength is written in, for matching. The search rule's generic words
+ * (`searchRules.ts`) answer a different question, whether a word names a drug, but each
+ * alphanumeric unit here must also be a generic word (`searchRules.test.ts` checks it).
+ */
+export const STRENGTH_UNITS: ReadonlySet<string> = new Set(["mg", "mcg", "ml", "g", "%", "unit", "units"]);
 const NUMBER = /^\d+(\.\d+)?$/;
 const NUMBER_WITH_UNIT = /^\d+(\.\d+)?(mg|mcg|ml|g|%|units?)$/;
 const isStrengthWord = (word: string) => NUMBER.test(word) || STRENGTH_UNITS.has(word) || NUMBER_WITH_UNIT.test(word);
