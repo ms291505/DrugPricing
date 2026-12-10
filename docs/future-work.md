@@ -139,6 +139,16 @@ results so stale-price indicators use the correct publication date.
   description an NDC has had. Either way it changes what typed searches find. Autocomplete's
   NADAC names list reads `DrugPackages` too,
   so it follows the fix with no change of its own. Small.
+- **A term with words in a different order or with words skipped finds nothing** (found in
+  PR 110's checks, 2026-12-10). Description and name search match the whole term as one
+  contiguous string, so “metformin tablet” passes the generic-word rule but matches no NADAC
+  description, because they read “METFORMIN HCL 500 MG TABLET”. Help gives “metformin tablet” as
+  an example of a term that is searched, so it should name one that also finds results until this
+  is fixed. One fix is to match each word separately, each through `LikePattern`, so the term
+  matches descriptions that contain all of its words. That widens some searches (“allergy relief”
+  would also match “relief allergy”), and it changes row counts against `SearchLimits.MaxRows`,
+  the search cache keys, and Help's “matches anywhere in the text”. FDA generic names carry no
+  form, so “metformin tablet” in **Generic name** would still find nothing. Medium.
 - **Back the WCAG 2.2 AA target with checks** (from PR 64's review). The rules in the accessibility skill
   can't show conformance on their own, and nothing lints accessibility today. Add
   `eslint-plugin-jsx-a11y`, run axe (DevTools or Lighthouse) once per page type (Welcome, each
