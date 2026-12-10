@@ -5,7 +5,7 @@ import { useNadacSearchContext } from "../../Context/NadacSearchContext.tsx";
 import { useNadacSearch, type NadacResultView } from "../../hooks/useNadacSearch.ts";
 import useRenameAfterSearch, { useRestoreTitleAfterClear, useRetitleSearch } from "../../hooks/useRenameAfterSearch.ts";
 import { toStoredNadacNdc } from "../../library/ndc.ts";
-import { isBlockedNadacDescription, isValidNadacNdc, isValidNadacSearch, nadacTabTitle } from "../../library/nadacSearch.ts";
+import { isBlockedNadacDescription, isValidNadacNdc, isValidNadacSearch, nadacTabTitle, nadacTabTitles } from "../../library/nadacSearch.ts";
 import { blockedTermMessage } from "../../library/searchRules.ts";
 import {
   clearNadacRefine, exclusionCount, nadacActiveFilterCount, NADAC_EXCLUSION_KEYS, resolveSearchDates, type BrandGeneric,
@@ -82,6 +82,8 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   // The title the search on screen gave the tab, which the next search or a clear may replace.
   // It leaves out the generic-word rule, so a restored "tablet" tab still knows its title.
   const appliedTitle = nadacTabTitle(criteria.ndcDescription, criteria.ndc, rules);
+  // Before the rules arrive, either title it could have given ("TAB" or "NDC 3089321").
+  const appliedTitles = nadacTabTitles(criteria.ndcDescription, criteria.ndc, rules);
 
   // A search made before app-init answered was titled without the rules, which can change its
   // title: "tab" with an NDC is "TAB" without them, but they drop a description that short and
@@ -100,12 +102,12 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
     if (ndcError || !isValidNadacSearch(ndcDescription, searchNdc, rules)) return;
     // The search on screen failed: applying the same terms changes nothing, so run it again.
     if (!changed) return void refetch();
-    renameAfterSearch(nadacTabTitle(ndcDescription, searchNdc, rules), appliedTitle);
+    renameAfterSearch(nadacTabTitle(ndcDescription, searchNdc, rules), appliedTitles);
     search(terms);
   };
 
   const handleClearSearch = () => {
-    restoreTitleAfterClear(appliedTitle);
+    restoreTitleAfterClear(appliedTitles);
     setDraft({ ndcDescription: "", ndc: "" });
     clearSearch();
   };

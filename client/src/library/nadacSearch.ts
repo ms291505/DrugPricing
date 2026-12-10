@@ -48,6 +48,21 @@ export const isValidNadacSearch = (description: string, storedNdc: string, rules
  *
  * @param storedNdc - the NDC in NADAC's stored form (`toStoredNadacNdc`)
  */
+/**
+ * The titles a NADAC tab may have taken from its search (`nadacTabTitle`): the one title with
+ * rules. Without them (app-init loading or failed), both the description's title and the NDC's,
+ * since the tab may have been titled while the rules were known: a tab restored with "tab" and
+ * NDC 3089321 is titled "NDC 3089321", but "TAB" without the rules.
+ *
+ * @param storedNdc - the NDC in NADAC's stored form (`toStoredNadacNdc`)
+ */
+export function nadacTabTitles(description: string, storedNdc: string, rules: SearchRules | null): string[] {
+  const titles = rules !== null
+    ? [nadacTabTitle(description, storedNdc, rules)]
+    : [nadacTabTitle(description, storedNdc, null), nadacTabTitle("", storedNdc, null)];
+  return [...new Set(titles.filter(title => title !== null))];
+}
+
 export function nadacTabTitle(description: string, storedNdc: string, rules: SearchRules | null): string | null {
   if (storedNdc !== "" && !isValidNadacNdc(storedNdc, rules)) return null;
   const trimmed = description.trim();

@@ -1,6 +1,6 @@
 import { useWorkspaceActions, useWorkspaceTab } from "../Context/workspaceContexts";
 import { useTabInstanceContext } from "../Context/TabInstanceContext";
-import { titleAfterClear, titleAfterSearchTitleChange, titleFollowsSearch } from "../library/tabType";
+import { titleAfterClear, titleAfterSearchTitleChange, titleFollowsSearch, type SearchTitle } from "../library/tabType";
 
 /**
  * Names a search tab after each search while its title follows its search (`titleFollowsSearch`:
@@ -15,7 +15,7 @@ export default function useRenameAfterSearch() {
   const { renameTab } = useWorkspaceActions();
   const { id } = useTabInstanceContext();
   const tab = useWorkspaceTab(id);
-  return (title: string | null, previousTitle: string | null) => {
+  return (title: string | null, previousTitle: SearchTitle) => {
     if (tab && title && title !== tab.title && titleFollowsSearch(tab, previousTitle)) renameTab(id, title);
   };
 }
@@ -30,7 +30,7 @@ export function useRestoreTitleAfterClear() {
   const { renameTab } = useWorkspaceActions();
   const { id } = useTabInstanceContext();
   const tab = useWorkspaceTab(id);
-  return (searchTitle: string | null) => {
+  return (searchTitle: SearchTitle) => {
     if (!tab) return;
     const title = titleAfterClear(tab, searchTitle);
     if (title !== tab.title) renameTab(id, title);

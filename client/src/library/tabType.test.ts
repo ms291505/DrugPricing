@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
 import examples from "../../../shared/search-rule-examples.json";
-import { nadacTabTitle } from "./nadacSearch";
+import { nadacTabTitle, nadacTabTitles } from "./nadacSearch";
 import type { SearchRules } from "./searchRules";
 import { defaultTitleFor, titleAfterClear, titleAfterSearchTitleChange, titleFollowsSearch } from "./tabType";
 
+const rules: SearchRules = {
+  minNdcDescriptionLength: 5,
+  minNdcLength: 5,
+  maxNdcLength: 11,
+  minFdaNameLength: 5,
+  genericWords: new Set(examples.genericWords),
+  wholeWords: new Set(examples.wholeWords),
+};
+
 describe("a NADAC tab restored with a blocked term", () => {
-  const rules: SearchRules = {
-    minNdcDescriptionLength: 5,
-    minNdcLength: 5,
-    maxNdcLength: 11,
-    minFdaNameLength: 5,
-    genericWords: new Set(examples.genericWords),
-    wholeWords: new Set(examples.wholeWords),
-  };
   // The panel passes the applied criteria's title as the search title.
   const appliedTitle = nadacTabTitle("tablet", "", rules);
   const restored = { id: "a", type: "nadac", title: "TABLET" } as const;
@@ -38,14 +39,6 @@ describe("a NADAC tab restored with a blocked term", () => {
 });
 
 describe("a NADAC search made before the rules arrived", () => {
-  const rules: SearchRules = {
-    minNdcDescriptionLength: 5,
-    minNdcLength: 5,
-    maxNdcLength: 11,
-    minFdaNameLength: 5,
-    genericWords: new Set(examples.genericWords),
-    wholeWords: new Set(examples.wholeWords),
-  };
   // "tab" with an NDC: without rules the description names the tab, but the rules drop it.
   const provisional = nadacTabTitle("tab", "3089321", null);
   const appliedTitle = nadacTabTitle("tab", "3089321", rules);
@@ -71,6 +64,31 @@ describe("a NADAC search made before the rules arrived", () => {
 
   it("keeps a title the user chose", () => {
     expect(titleAfterSearchTitleChange({ ...searched, title: "My list" }, provisional, appliedTitle)).toBe("My list");
+  });
+});
+
+describe("a NADAC tab restored and cleared before the rules arrive", () => {
+  // Titled "NDC 3089321" while the rules were known, then restored before app-init answered.
+  const restored = { id: "a", type: "nadac", title: "NDC 3089321" } as const;
+  const pendingTitles = nadacTabTitles("tab", "3089321", null);
+
+  it("counts either title the search could have given", () => {
+    expect(pendingTitles).toEqual(["TAB", "NDC 3089321"]);
+  });
+
+  it("gets its default title back on Clear search, so the next search renames it", () => {
+    const cleared = { ...restored, title: titleAfterClear(restored, pendingTitles) };
+    expect(cleared.title).toBe(defaultTitleFor("nadac"));
+    expect(titleFollowsSearch(cleared, nadacTabTitles("", "", null))).toBe(true);
+  });
+
+  it("keeps a title the user chose", () => {
+    expect(titleAfterClear({ ...restored, title: "My list" }, pendingTitles)).toBe("My list");
+  });
+
+  it("has one title once the rules are known", () => {
+    expect(nadacTabTitles("tab", "3089321", rules)).toEqual(["NDC 3089321"]);
+    expect(nadacTabTitles("", "", rules)).toEqual([]);
   });
 });
 
