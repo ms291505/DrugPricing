@@ -3,7 +3,7 @@ import { useLastAsOfDate, useSearchRules } from "../../hooks/useAppInit.ts";
 import { NadacOfferContext } from "../../Context/searchNavigation";
 import { useNadacSearchContext } from "../../Context/NadacSearchContext.tsx";
 import { useNadacSearch, type NadacResultView } from "../../hooks/useNadacSearch.ts";
-import useRenameAfterSearch, { useRestoreTitleAfterClear } from "../../hooks/useRenameAfterSearch.ts";
+import useRenameAfterSearch, { useRestoreTitleAfterClear, useRetitleSearch } from "../../hooks/useRenameAfterSearch.ts";
 import { toStoredNadacNdc } from "../../library/ndc.ts";
 import { isBlockedNadacDescription, isValidNadacNdc, isValidNadacSearch, nadacTabTitle } from "../../library/nadacSearch.ts";
 import { blockedTermMessage } from "../../library/searchRules.ts";
@@ -82,6 +82,19 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   // The title the search on screen gave the tab, which the next search or a clear may replace.
   // It leaves out the generic-word rule, so a restored "tablet" tab still knows its title.
   const appliedTitle = nadacTabTitle(criteria.ndcDescription, criteria.ndc, rules);
+
+  // A search made before app-init answered was titled without the rules, which can change its
+  // title: "tab" with an NDC is "TAB" without them, but they drop a description that short and
+  // search the NDC alone. Retitle the tab once they arrive, unless the user has renamed it.
+  const retitleSearch = useRetitleSearch();
+  const hadRules = useRef(rules !== null);
+  const onRulesArrive = useEffectEvent(() =>
+    retitleSearch(nadacTabTitle(criteria.ndcDescription, criteria.ndc, null), appliedTitle));
+  useEffect(() => {
+    if (rules === null || hadRules.current) return;
+    hadRules.current = true;
+    onRulesArrive();
+  }, [rules]);
 
   const handleSearch = () => {
     if (ndcError || !isValidNadacSearch(ndcDescription, searchNdc, rules)) return;

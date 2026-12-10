@@ -1,6 +1,6 @@
 import { useWorkspaceActions, useWorkspaceTab } from "../Context/workspaceContexts";
 import { useTabInstanceContext } from "../Context/TabInstanceContext";
-import { titleAfterClear, titleFollowsSearch } from "../library/tabType";
+import { titleAfterClear, titleAfterSearchTitleChange, titleFollowsSearch } from "../library/tabType";
 
 /**
  * Names a search tab after each search while its title follows its search (`titleFollowsSearch`:
@@ -33,6 +33,24 @@ export function useRestoreTitleAfterClear() {
   return (searchTitle: string | null) => {
     if (!tab) return;
     const title = titleAfterClear(tab, searchTitle);
+    if (title !== tab.title) renameTab(id, title);
+  };
+}
+
+/**
+ * Moves a search tab to the new title its search gives without a new search
+ * (`titleAfterSearchTitleChange`), while its title follows the old one. Standalone pages aren't
+ * tabs, so it does nothing there.
+ *
+ * @returns a function to call with the search's old and new titles
+ */
+export function useRetitleSearch() {
+  const { renameTab } = useWorkspaceActions();
+  const { id } = useTabInstanceContext();
+  const tab = useWorkspaceTab(id);
+  return (oldTitle: string | null, newTitle: string | null) => {
+    if (!tab) return;
+    const title = titleAfterSearchTitleChange(tab, oldTitle, newTitle);
     if (title !== tab.title) renameTab(id, title);
   };
 }

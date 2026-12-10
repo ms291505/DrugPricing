@@ -32,6 +32,17 @@ export function titleAfterClear(tab: WorkspaceTab, searchTitle: string | null): 
   return titleFollowsSearch(tab, searchTitle) ? defaultTitleFor(tab.type) : tab.title;
 }
 
+/**
+ * A search tab's title when the title its search gives changes without a new search: a search
+ * made before app-init answered was titled without the rules, and they can change its title.
+ * The new title (the default when the search now has none) while the tab follows the old one,
+ * else unchanged.
+ */
+export function titleAfterSearchTitleChange(tab: WorkspaceTab, oldTitle: string | null, newTitle: string | null): string {
+  if (oldTitle === newTitle || !titleFollowsSearch(tab, oldTitle)) return tab.title;
+  return newTitle ?? defaultTitleFor(tab.type);
+}
+
 export function validateTabTitle(newTitle: string, oldTitle?: string) {
   let isValid = true;
 

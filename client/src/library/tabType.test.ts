@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import examples from "../../../shared/search-rule-examples.json";
 import { nadacTabTitle } from "./nadacSearch";
 import type { SearchRules } from "./searchRules";
-import { defaultTitleFor, titleAfterClear, titleFollowsSearch } from "./tabType";
+import { defaultTitleFor, titleAfterClear, titleAfterSearchTitleChange, titleFollowsSearch } from "./tabType";
 
 describe("a NADAC tab restored with a blocked term", () => {
   const rules: SearchRules = {
@@ -34,6 +34,43 @@ describe("a NADAC tab restored with a blocked term", () => {
     const named = { ...restored, title: "My list" };
     expect(titleFollowsSearch(named, appliedTitle)).toBe(false);
     expect(titleAfterClear(named, appliedTitle)).toBe("My list");
+  });
+});
+
+describe("a NADAC search made before the rules arrived", () => {
+  const rules: SearchRules = {
+    minNdcDescriptionLength: 5,
+    minNdcLength: 5,
+    maxNdcLength: 11,
+    minFdaNameLength: 5,
+    genericWords: new Set(examples.genericWords),
+    wholeWords: new Set(examples.wholeWords),
+  };
+  // "tab" with an NDC: without rules the description names the tab, but the rules drop it.
+  const provisional = nadacTabTitle("tab", "3089321", null);
+  const appliedTitle = nadacTabTitle("tab", "3089321", rules);
+  const searched = { id: "a", type: "nadac", title: "TAB" } as const;
+
+  it("is titled differently once the rules arrive", () => {
+    expect(provisional).toBe("TAB");
+    expect(appliedTitle).toBe("NDC 3089321");
+  });
+
+  it("takes the title the rules give, so Clear search and the next search still follow it", () => {
+    const retitled = { ...searched, title: titleAfterSearchTitleChange(searched, provisional, appliedTitle) };
+    expect(retitled.title).toBe("NDC 3089321");
+    expect(titleAfterClear(retitled, appliedTitle)).toBe(defaultTitleFor("nadac"));
+    expect(titleFollowsSearch(retitled, appliedTitle)).toBe(true);
+  });
+
+  it("gets its default title when the rules leave it no search", () => {
+    const tab = { ...searched, title: "ABC" };
+    expect(titleAfterSearchTitleChange(tab, nadacTabTitle("abc", "", null), nadacTabTitle("abc", "", rules)))
+      .toBe(defaultTitleFor("nadac"));
+  });
+
+  it("keeps a title the user chose", () => {
+    expect(titleAfterSearchTitleChange({ ...searched, title: "My list" }, provisional, appliedTitle)).toBe("My list");
   });
 });
 
