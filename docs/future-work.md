@@ -83,7 +83,8 @@ response, and its price change list (about 4,000,000 characters) is far over
 - Check the default searches (the list in `Services/CacheWarmingService.cs`), the Help search examples and
   `reporting/TEST_DRUGS.md` against the rule.
 
-Size: medium. One PR (server, client, Help, AGENTS.md).
+Size: medium. One PR (server, client, Help, AGENTS.md). Plan:
+[docs/plans/block-generic-search-terms.md](plans/block-generic-search-terms.md).
 
 ## Cleanups
 
