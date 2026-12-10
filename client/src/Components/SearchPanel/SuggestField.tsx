@@ -32,6 +32,8 @@ type Props = {
   value: string,
   onChange: (value: string) => void,
   error?: string,
+  /** The message for some text, checked against the value and the picker's draft; overrides `error`. */
+  validate?: (text: string) => string | undefined,
   suggest: SuggestSource,
   size: "small" | "medium",
   /** The panel's first term, which Clear search and a new tab focus. */
@@ -50,7 +52,10 @@ type Props = {
  * (`TermPicker`), as Labeler's does: a tapped suggestion or Done fills the field, and every other
  * close leaves it as it was.
  */
-export default function SuggestField({ id, name, label, placeholder, value, onChange, error, suggest, size, firstTerm, inputRef, sx }: Props) {
+export default function SuggestField({
+  id, name, label, placeholder, value, onChange, error: fixedError, validate, suggest, size, firstTerm, inputRef, sx,
+}: Props) {
+  const error = validate ? validate(value) : fixedError;
   const pageVisible = usePageVisible();
   const phone = useMediaQuery(useTheme().breakpoints.down("sm"), { noSsr: true });
   const [used, setUsed] = useState(false);
@@ -115,6 +120,9 @@ export default function SuggestField({ id, name, label, placeholder, value, onCh
     const groups = [MATCHES_GROUP, FUZZY_GROUP]
       .map(group => ({ group, members: suggestions.filter(suggestion => groupOf(suggestion) === group) }))
       .filter(({ members }) => members.length > 0);
+    // The draft's own message, so it shows while the user types and clears once the text is
+    // fixed; Cancel discards it with the draft.
+    const draftError = validate ? validate(draft) : fixedError;
 
     return (
       <Box sx={sx}>
@@ -139,6 +147,8 @@ export default function SuggestField({ id, name, label, placeholder, value, onCh
           inputRef={pickerInputRef}
           inputValue={draft}
           onInputChange={setDraft}
+          error={!!draftError}
+          helperText={draftError}
           // The keyboard's done key and Done both keep what was typed.
           onEnter={() => closePicker(draft)}
           onCancel={() => closePicker(null)}

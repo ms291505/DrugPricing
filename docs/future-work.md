@@ -17,26 +17,12 @@ Left out, to revisit:
   AZOR, ONFI, ELLA…) and the generic urea can't be searched on their own, so suggestions leave
   them out. `LikePattern` now stops `_____` matching everything, which was the minimum's first
   reason; the other is result size, which 5 characters doesn't bound well either ("phate").
-  Decide whether a picked suggestion, or 3 characters, may search. Both servers and
-  `library/constants.ts` hold the minimum. "Block searches for generic terms like "tablet""
-  below moves the minimums into `/api/app-init` and sets the NADAC and FDA name values; decide
-  them together, and whichever lands first updates the other.
+  Decide whether a picked suggestion, or 3 characters, may search. The minimums now
+  live in `SearchRules` and `/api/app-init`, and the client copies are gone.
 - **Suggest the drug word** ("ELIQUIS") rather than a full strength description, if
   suggestions that narrow to one strength turn out to confuse users.
 - **Narrow one FDA field's suggestions by the other's draft**, if Brand + Generic searches
   built from independent suggestions often land on nothing.
-
-### Block searches for generic terms like "tablet" (2026-11-16)
-
-A text search must name a drug. "tablet" passes the 5-character minimum but matches about 19,000
-NADAC packages, too many to pin. "metformin tablet" is a real search. The server will own the
-rule and the length minimums and serve them in `/api/app-init`. The client will disable Search
-with a message, and the server will return a 400 for a blocked term. Decided 2026-12-10, including
-keeping OTC words like "allergy relief" searchable. The plan holds the rule, the decisions and the
-checks.
-
-Size: medium. One PR (server, client, Help, AGENTS.md). Plan:
-[docs/plans/block-generic-search-terms.md](plans/block-generic-search-terms.md).
 
 ## Cleanups
 
@@ -189,13 +175,9 @@ results so stale-price indicators use the correct publication date.
   the cache with `TryGetValue` but never writes it through `SetList`, against the cache rule in
   AGENTS.md. Only `CacheWarmingService`'s fixed list of searches is cached, for five minutes
   after startup. Write results within the limit in the repository, or drop the read. Small.
-- **The FDA search validates untrimmed names** (found in PR 91's review). `ValidateNameSearch`
-  checks the raw length, so a direct API request whose name is five spaces passes, and the
-  repository's `IsNullOrWhiteSpace` then drops the filter, searching every active product (a 422,
-  or results when other filters narrow it). The client trims first (`isValidFdaSearch`), so the
-  app never sends one. Trim the names in `PostAdvancedSearch` before validating, and search with
-  the trimmed values, as `NadacPriceEndpoints.PostSearch` does. Small.
-- **Tests are thin.** There's no server test project, client tests cover `library/` only, and
+- **Tests are thin.** The server test project (`server.Tests/`) covers only the generic-word
+  search rule; pure rules such as `LikePattern`, `NormalizeNdc`, `ValidateLabelerCodes`, and
+  `LabelerGroups.Normalize` could join it. Client tests cover `library/` only, and
   the ETL's fetch, load, and tombstone steps are untested.
 - **`NadacPrice.loaded_at` defaults to `datetime.now()` at import time** (`etl/library/models.py`).
   It's harmless, since nothing keys off it, but don't copy it: the FDA models dropped that

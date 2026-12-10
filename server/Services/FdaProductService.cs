@@ -8,17 +8,23 @@ namespace DrugPricing.Services;
 public class FdaProductService
 {
   private readonly IFdaProductRepository _fdaProductRepo;
-  private const int MIN_NAME_LENGTH = 5;
+  private readonly SearchRulesService _searchRules;
 
-  public FdaProductService(IFdaProductRepository fdaProductRepo)
+  public FdaProductService(IFdaProductRepository fdaProductRepo, SearchRulesService searchRules)
   {
     _fdaProductRepo = fdaProductRepo;
+    _searchRules = searchRules;
   }
 
+  /// <summary>Whether a trimmed name is long enough to search.</summary>
   public bool ValidateNameSearch(string? name)
   {
-    return (name?.Length >= MIN_NAME_LENGTH);
+    return (name?.Length >= SearchRules.MinFdaNameLength);
   }
+
+  /// <summary>Whether a trimmed name names a drug (<see cref="SearchRules"/>).</summary>
+  public Task<bool> IsSearchableNameAsync(string name, CancellationToken cancellationToken = default) =>
+    _searchRules.IsSearchableAsync(name, cancellationToken);
 
   /// <summary>
   /// Whether every code is 4 to 6 digits (FDA's planned 12-digit NDC gives labelers 6) and at
@@ -43,10 +49,16 @@ public class FdaProductService
   ) => _fdaProductRepo.ListLabelerGroupsAsync(cancellationToken);
 
   /// <summary>
-  /// Every priced brand and generic name long enough to search, cached by the repository.
+  /// Every priced brand and generic name long enough to search, cached by the repository. Names
+  /// the generic-word rule blocks are left out after the cached list is read, so a reload of the
+  /// FDA words needs no new names cache key.
   /// </summary>
-  public Task<List<FdaName>> ListNamesAsync(CancellationToken cancellationToken = default) =>
-    _fdaProductRepo.ListNamesAsync(MIN_NAME_LENGTH, cancellationToken);
+  public async Task<List<FdaName>> ListNamesAsync(CancellationToken cancellationToken = default)
+  {
+    var names = await _fdaProductRepo.ListNamesAsync(SearchRules.MinFdaNameLength, cancellationToken);
+    var sets = await _searchRules.GetWordSetsAsync(cancellationToken);
+    return names.Where(n => SearchRules.IsSearchable(n.Name, sets)).ToList();
+  }
 
   public async Task<List<string>> ListUniqueDosageFormNamesAsync()
   {

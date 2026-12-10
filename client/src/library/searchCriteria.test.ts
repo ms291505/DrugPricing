@@ -3,13 +3,24 @@ import { fdaHasPricesInWindow, nadacHandoffTerm } from "./fdaNadacHandoff";
 import { FULL_WINDOW, type DateWindow } from "./dates";
 import {
   applyFdaSearch, applyNadacSearch, clearFdaRefine, clearNadacRefine, createFdaCriteria, createNadacCriteria,
-  exclusionCount, FDA_EXCLUSION_KEYS, FDA_LIST_KEYS, fdaActiveFilterCount, fdaLoadHolds, labelerCodesHold, narrowToLabelers, fdaFilterOptions, fdaHiddenCounts, fdaLoadRequest,
+  blockedFdaName, exclusionCount, FDA_EXCLUSION_KEYS, FDA_LIST_KEYS, fdaActiveFilterCount, fdaLoadHolds, labelerCodesHold, narrowToLabelers, fdaFilterOptions, fdaHiddenCounts, fdaLoadRequest,
   fdaResultsLabel, fdaSearchLabel, fdaTabTitle, isValidFdaSearch, hiddenResultsHint, nadacActiveFilterCount, nadacFilterOptions, nadacHiddenCounts,
   nadacLoadRequest, nadacResultsLabel, nadacSearchLabel, nextLoad, refineFda, refineNadac,
   resolveSearchDates, revealFda, revealNadac, showAllFda, showAllNadac, snapToAsOfDates, widenToAsOfDates,
-  type FdaCriteria, type FdaLoad, type NadacCriteria, type NadacLoad,
+  type FdaCriteria, type FdaLoad, type LoadContext, type NadacCriteria, type NadacLoad,
 } from "./searchCriteria";
+import examples from "../../../shared/search-rule-examples.json";
+import type { SearchRules } from "./searchRules";
 import type { FdaPackageDetail, FdaProductDetail, NadacClassification, NadacPrice } from "./types";
+
+const rules: SearchRules = {
+  minNdcDescriptionLength: 5,
+  minNdcLength: 5,
+  maxNdcLength: 11,
+  minFdaNameLength: 5,
+  genericWords: new Set(examples.genericWords),
+  wholeWords: new Set(examples.wholeWords),
+};
 
 const day = (iso: string) => Date.parse(iso);
 
@@ -36,6 +47,7 @@ const product = (productNdc: string, fdaPackageDetails: FdaPackageDetail[], opti
 
 describe("loadRequest", () => {
   const last = day("2026-11-04");
+  const context: LoadContext = { lastAsOfDate: last, rules };
 
   it("resolves presets against the last as-of date and keeps fixed dates", () => {
     expect(resolveSearchDates({ kind: "recent", months: 3 }, last)).toEqual({ start: day("2026-08-04"), end: last });
@@ -46,18 +58,38 @@ describe("loadRequest", () => {
   it("holds only the load fields, so refine changes never change it", () => {
     const criteria = { ...createNadacCriteria(), ndcDescription: "eliquis" };
     const refined = { ...criteria, includeOtc: true, brandGeneric: "brand" as const, excludedNdcDescriptions: ["X"], excludedUnits: ["each"] };
-    expect(nadacLoadRequest(refined, last)).toEqual(nadacLoadRequest(criteria, last));
-    expect(nadacLoadRequest(criteria, last)).toEqual({ ndcDescription: "eliquis", ndc: "", dates: { start: day("2025-11-04"), end: last } });
+    expect(nadacLoadRequest(refined, context)).toEqual(nadacLoadRequest(criteria, context));
+    expect(nadacLoadRequest(criteria, context)).toEqual({ ndcDescription: "eliquis", ndc: "", dates: { start: day("2025-11-04"), end: last } });
 
     const fda = { ...createFdaCriteria(), proprietaryName: "eliquis" };
-    expect(fdaLoadRequest({ ...fda, includeOtc: true, includeSamplePackages: true, excludedRoutes: ["ORAL"] }, last))
-      .toEqual(fdaLoadRequest(fda, last));
+    expect(fdaLoadRequest({ ...fda, includeOtc: true, includeSamplePackages: true, excludedRoutes: ["ORAL"] }, context))
+      .toEqual(fdaLoadRequest(fda, context));
   });
 
   it("is null when the terms aren't enough to search on", () => {
-    expect(nadacLoadRequest({ ...createNadacCriteria(), ndcDescription: "eli" }, last)).toBeNull();
-    expect(nadacLoadRequest({ ...createNadacCriteria(), ndc: "30893" }, last)).not.toBeNull();
-    expect(fdaLoadRequest({ ...createFdaCriteria(), proprietaryName: "  eli  " }, last)).toBeNull();
+    expect(nadacLoadRequest({ ...createNadacCriteria(), ndcDescription: "eli" }, context)).toBeNull();
+    expect(nadacLoadRequest({ ...createNadacCriteria(), ndc: "30893" }, context)).not.toBeNull();
+    expect(fdaLoadRequest({ ...createFdaCriteria(), proprietaryName: "  eli  " }, context)).toBeNull();
+  });
+
+  it("is null for a term that doesn't name a drug, even with a valid NDC", () => {
+    expect(nadacLoadRequest({ ...createNadacCriteria(), ndcDescription: "tablet" }, context)).toBeNull();
+    expect(nadacLoadRequest({ ...createNadacCriteria(), ndcDescription: "tablet", ndc: "3089321" }, context)).toBeNull();
+    expect(fdaLoadRequest({ ...createFdaCriteria(), proprietaryName: "hcl", nonProprietaryName: "metformin" }, context)).toBeNull();
+  });
+
+  it("drops a short description and searches on the NDC", () => {
+    expect(nadacLoadRequest({ ...createNadacCriteria(), ndcDescription: "tab", ndc: "3089321" }, context))
+      .toMatchObject({ ndc: "3089321" });
+  });
+
+  it("applies no checks of its own without rules", () => {
+    const open: LoadContext = { lastAsOfDate: last, rules: null };
+    expect(nadacLoadRequest({ ...createNadacCriteria(), ndcDescription: "tablet" }, open)).not.toBeNull();
+    expect(nadacLoadRequest({ ...createNadacCriteria(), ndcDescription: "abc" }, open)).not.toBeNull();
+    expect(nadacLoadRequest(createNadacCriteria(), open)).toBeNull();
+    expect(fdaLoadRequest({ ...createFdaCriteria(), proprietaryName: "Li" }, open)).not.toBeNull();
+    expect(fdaLoadRequest(createFdaCriteria(), open)).toBeNull();
   });
 });
 
@@ -532,21 +564,40 @@ describe("filter state", () => {
 describe("FDA name searches", () => {
   const generic = { ...createFdaCriteria(), nonProprietaryName: "atorvastatin" };
   const last = day("2026-11-04");
+  const context: LoadContext = { lastAsOfDate: last, rules };
 
   it("accepts either name at the minimum length, including a short narrowing term", () => {
-    expect(isValidFdaSearch("", "  atorvastatin  ")).toBe(true);
-    expect(isValidFdaSearch("Lipitor", "")).toBe(true);
-    expect(isValidFdaSearch("Li", "atorvastatin")).toBe(true);
-    expect(isValidFdaSearch("  Li  ", "  at  ")).toBe(false);
-    expect(isValidFdaSearch("", "")).toBe(false);
-    expect(fdaLoadRequest(generic, last)).toEqual({
+    expect(isValidFdaSearch("", "  atorvastatin  ", rules)).toBe(true);
+    expect(isValidFdaSearch("Lipitor", "", rules)).toBe(true);
+    expect(isValidFdaSearch("Xa", "atorvastatin", rules)).toBe(true);
+    // "li" is part of the generic word "liq", so a short term like it must name a drug itself.
+    expect(isValidFdaSearch("Li", "atorvastatin", rules)).toBe(false);
+    expect(isValidFdaSearch("  Li  ", "  at  ", rules)).toBe(false);
+    expect(isValidFdaSearch("", "", rules)).toBe(false);
+    expect(fdaLoadRequest(generic, context)).toEqual({
       proprietaryName: "", nonProprietaryName: "atorvastatin", labelerCodes: [],
       dates: { start: day("2025-11-04"), end: last },
     });
   });
 
+  it("refuses a name that doesn't name a drug, and says which", () => {
+    expect(isValidFdaSearch("hcl", "metformin", rules)).toBe(false);
+    expect(blockedFdaName("hcl", "metformin", rules)).toBe("proprietaryName");
+    expect(blockedFdaName("", "tablet", rules)).toBe("nonProprietaryName");
+    expect(blockedFdaName("Lipitor", "metformin", rules)).toBeNull();
+    expect(isValidFdaSearch("", "metformin", rules)).toBe(true);
+    expect(blockedFdaName("", "metformin", rules)).toBeNull();
+  });
+
+  it("applies no checks of its own without rules", () => {
+    expect(isValidFdaSearch("Li", "", null)).toBe(true);
+    expect(isValidFdaSearch("hcl", "metformin", null)).toBe(true);
+    expect(isValidFdaSearch("  ", "", null)).toBe(false);
+    expect(blockedFdaName("hcl", "tablet", null)).toBeNull();
+  });
+
   it("reloads when the generic term changes, even within the loaded dates", () => {
-    const loaded = fdaLoadRequest(generic, last)!;
+    const loaded = fdaLoadRequest(generic, context)!;
     const requested = { ...loaded, nonProprietaryName: "apixaban" };
     expect(nextLoad(loaded, requested)).toBe(requested);
     expect(nextLoad(loaded, { ...loaded, dates: { start: day("2026-08-04"), end: last } })).toBe(loaded);
@@ -581,12 +632,12 @@ describe("FDA name searches", () => {
 
   it("narrows a name search by labeler, sending the codes sorted, but never searches on picks alone", () => {
     const picks = [{ name: "B", codes: ["0025", "0013"] }, { name: "A", codes: ["0008"] }];
-    expect(fdaLoadRequest({ ...createFdaCriteria(), labelers: picks }, last)).toBeNull();
+    expect(fdaLoadRequest({ ...createFdaCriteria(), labelers: picks }, context)).toBeNull();
     const criteria = { ...createFdaCriteria(), nonProprietaryName: "chloride", labelers: picks };
-    expect(fdaLoadRequest(criteria, last)?.labelerCodes).toEqual(["0008", "0013", "0025"]);
+    expect(fdaLoadRequest(criteria, context)?.labelerCodes).toEqual(["0008", "0013", "0025"]);
     // Picked in another order: the same load, so narrowing the dates still doesn't fetch.
-    const loaded = fdaLoadRequest(criteria, last)!;
-    const reordered = fdaLoadRequest({ ...criteria, labelers: [...picks].reverse() }, last)!;
+    const loaded = fdaLoadRequest(criteria, context)!;
+    const reordered = fdaLoadRequest({ ...criteria, labelers: [...picks].reverse() }, context)!;
     expect(nextLoad(loaded, reordered)).toBe(loaded);
     // Picks apply like Dates, not as a new search: the exclusion lists stay.
     const applied = { ...criteria, excludedRoutes: ["ORAL"] };
@@ -617,8 +668,8 @@ describe("FDA name searches", () => {
     });
 
     it("never searches on picks alone", () => {
-      expect(isValidFdaSearch("", "")).toBe(false);
-      expect(fdaLoadRequest({ ...createFdaCriteria(), labelers: [{ name: "P", codes: ["0013"] }] }, last)).toBeNull();
+      expect(isValidFdaSearch("", "", rules)).toBe(false);
+      expect(fdaLoadRequest({ ...createFdaCriteria(), labelers: [{ name: "P", codes: ["0013"] }] }, context)).toBeNull();
     });
 
     it("snaps the dates over the picked labelers only, as a narrowed fetch does", () => {
@@ -687,7 +738,17 @@ describe("FDA to NADAC handoff", () => {
     [" Li ", " at ", "Li"],
     ["", " at ", "at"],
   ])("carries one applied term (%s, %s → %s)", (proprietaryName, nonProprietaryName, expected) => {
-    expect(nadacHandoffTerm({ proprietaryName, nonProprietaryName })).toBe(expected);
+    expect(nadacHandoffTerm({ proprietaryName, nonProprietaryName }, rules)).toBe(expected);
+  });
+
+  it("skips a blocked brand for a valid generic, but prefers the brand without rules", () => {
+    const terms = { proprietaryName: "tablet", nonProprietaryName: "metformin" };
+    expect(nadacHandoffTerm(terms, rules)).toBe("metformin");
+    expect(nadacHandoffTerm(terms, null)).toBe("tablet");
+  });
+
+  it("carries a blocked term as a draft when nothing else is valid", () => {
+    expect(nadacHandoffTerm({ proprietaryName: "tablet", nonProprietaryName: "" }, rules)).toBe("tablet");
   });
 
 

@@ -159,9 +159,10 @@ cumulative for the year to date (over a million rows late in the year), so leave
 | `etl/` | `pytest` | Model and parsing tests |
 | `server/` | `docker compose up -d` | Start the local Postgres |
 | `server/` | `dotnet build` | Build the API |
+| `server.Tests/` | `dotnet test` | xUnit tests of the generic-word search rule |
 | `server/` | `dotnet ef migrations add <Name>` | Add a migration |
 
-There is no server test project yet, and the client has no component tests. Work happens
+The server tests cover only the search rule, and the client has no component tests. Work happens
 on feature branches that open pull requests against `dev`; `dev` is merged into `main` to
 ship.
 

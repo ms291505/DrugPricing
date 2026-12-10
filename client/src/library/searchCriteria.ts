@@ -1,6 +1,7 @@
-import { DEFAULT_NADAC_SEARCH_MONTHS, MIN_NDC_DESCRIPTION_LENGTH } from "./constants";
+import { DEFAULT_NADAC_SEARCH_MONTHS } from "./constants";
 import { clipToWindow, windowEndingAt, type ChartDates, type DateWindow } from "./dates";
 import { isValidNadacSearch } from "./nadacSearch";
+import { isSearchableTerm, type SearchRules } from "./searchRules";
 import { ACTIVITY_CATEGORIES, packageActivity, type ActivityCategory } from "./priceActivity";
 import { compareStrength, strengthLabel } from "./strength";
 import { labelerCodes, matchesLabelerCodes, type LabelerChoice } from "./labelers";
@@ -138,9 +139,15 @@ export function resolveSearchDates(dates: ChartDates, lastAsOfDate: number): Dat
   return dates.kind === "recent" ? windowEndingAt(lastAsOfDate, dates.months) : dates.dateWindow;
 }
 
+/**
+ * What a load request is resolved against, both from app-init: the last loaded as-of date, and
+ * the search rules (null when app-init failed, so the server decides).
+ */
+export type LoadContext = { lastAsOfDate: number, rules: SearchRules | null };
+
 /** The NADAC request the criteria ask for, or null when its terms aren't enough to search on. */
-export function nadacLoadRequest(criteria: NadacCriteria, lastAsOfDate: number): NadacLoad | null {
-  if (!isValidNadacSearch(criteria.ndcDescription, criteria.ndc)) return null;
+export function nadacLoadRequest(criteria: NadacCriteria, { lastAsOfDate, rules }: LoadContext): NadacLoad | null {
+  if (!isValidNadacSearch(criteria.ndcDescription, criteria.ndc, rules)) return null;
   return {
     ndcDescription: criteria.ndcDescription,
     ndc: criteria.ndc,
@@ -149,12 +156,28 @@ export function nadacLoadRequest(criteria: NadacCriteria, lastAsOfDate: number):
 }
 
 /**
- * Either name can supply the minimum length; every supplied term, Labeler picks included,
- * narrows the match. Picks alone are not a search (decided 2026-11-27). Mirrors the server's
- * check in `FdaProductEndpoints`.
+ * The FDA name that stops a search because it doesn't name a drug, brand first, or null. Every
+ * name given is checked, short ones too: the brand field filters the match, so "hcl" with a valid
+ * generic name would filter by "hcl". Null without rules.
  */
-export const isValidFdaSearch = (proprietaryName: string, nonProprietaryName: string) =>
-  [proprietaryName, nonProprietaryName].some(name => name.trim().length >= MIN_NDC_DESCRIPTION_LENGTH);
+export function blockedFdaName(
+  proprietaryName: string, nonProprietaryName: string, rules: SearchRules | null,
+): "proprietaryName" | "nonProprietaryName" | null {
+  if (rules === null) return null;
+  if (proprietaryName.trim() !== "" && !isSearchableTerm(proprietaryName, rules)) return "proprietaryName";
+  if (nonProprietaryName.trim() !== "" && !isSearchableTerm(nonProprietaryName, rules)) return "nonProprietaryName";
+  return null;
+}
+
+/**
+ * Either name can supply the minimum length; every supplied term, Labeler picks included,
+ * narrows the match, and every name given must name a drug. Picks alone are not a search
+ * (decided 2026-11-27). Mirrors the server's check in `FdaProductEndpoints`. Without rules
+ * (app-init failed) any name that isn't blank passes, and the server decides.
+ */
+export const isValidFdaSearch = (proprietaryName: string, nonProprietaryName: string, rules: SearchRules | null) =>
+  blockedFdaName(proprietaryName, nonProprietaryName, rules) === null
+  && [proprietaryName, nonProprietaryName].some(name => name.trim().length >= (rules?.minFdaNameLength ?? 1));
 
 /** The names searched on, trimmed, brand first. */
 const fdaNames = (terms: FdaTerms) => [terms.proprietaryName.trim(), terms.nonProprietaryName.trim()].filter(Boolean);
@@ -190,8 +213,8 @@ export const nadacResultsLabel = (terms: NadacTerms) =>
   terms.ndcDescription.trim() ? quoted(terms.ndcDescription.trim()) : nadacSearchLabel(terms);
 
 /** The FDA request the criteria ask for, or null when its terms aren't enough to search on. */
-export function fdaLoadRequest(criteria: FdaCriteria, lastAsOfDate: number): FdaLoad | null {
-  if (!isValidFdaSearch(criteria.proprietaryName, criteria.nonProprietaryName)) return null;
+export function fdaLoadRequest(criteria: FdaCriteria, { lastAsOfDate, rules }: LoadContext): FdaLoad | null {
+  if (!isValidFdaSearch(criteria.proprietaryName, criteria.nonProprietaryName, rules)) return null;
   return {
     proprietaryName: criteria.proprietaryName,
     nonProprietaryName: criteria.nonProprietaryName,

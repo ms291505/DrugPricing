@@ -112,15 +112,17 @@ A description search rarely mixes classes, because brand descriptions use the br
 | `metformin hcl 750`, `rivaroxaban 2.5` | Multi-word "contains" with a number |
 | NDC `00003-0893-21`, `3089321` | Dashed input is converted to the stored form (`toStoredNadacNdc`) |
 | `relion` | No results on either page: the empty state for a real-sounding name |
-| `_____`, `%%%%%` | No results (regression check for the wildcard fix below) |
-| `0.05%` | Only descriptions containing a literal `0.05%` (369 NDCs for one week, not 401) |
+| `tablet`, `oral solution`, `10 mg` | The field says the term doesn't name a drug, and Search stays disabled: a term of only forms, routes, units, or numbers is blocked. `metformin tablet` searches |
+| `eliq_`, `eliq%` | No results (regression check for the wildcard fix below). `_____` and `%%%%%` no longer reach the search, because a term with no words is blocked |
+| `clobetasol 0.05%` | Only descriptions containing a literal `0.05%` (187 packages on dev, 2026-12-10). A bare `0.05%` is blocked, since it has only numbers |
 
 **LIKE wildcards (fixed in PR #22).** The server used to build its searches as
 `ILIKE '%{term}%'` without escaping `%` or `_`, so five underscores passed the 5-character
 minimum and matched every row: one week of NADAC came back as 14.7 MB, and the FDA search
 returned every product. Every `EF.Functions.ILike` on a search term now goes through
 `server/Data/LikePattern.cs`, which escapes `\`, `%` and `_`, so they match themselves. Keep
-`_____` and `%%%%%` as regression checks: they must come back empty. If one ever returns rows,
+`eliq_` and `eliq%` as regression checks: they must come back empty. A direct API request with
+`_____` or `%%%%%` now gets a 400 from the generic-word rule rather than an empty result. If one ever returns rows,
 stop before running it over a wide date range or against production.
 
 ## Sources

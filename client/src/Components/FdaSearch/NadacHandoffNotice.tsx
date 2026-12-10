@@ -1,4 +1,5 @@
 import { useContext } from "react";
+import { useSearchRules } from "../../hooks/useAppInit";
 import { Alert, Button } from "@mui/material";
 import { TryNadacContext } from "../../Context/searchNavigation";
 import { fdaHasPricesInWindow, nadacHandoffTerm } from "../../library/fdaNadacHandoff";
@@ -23,10 +24,11 @@ type Props = {
  */
 export default function NadacHandoffNotice({ result, dateWindow, loaded, labelersPicked }: Props) {
   const onTryNadac = useContext(TryNadacContext);
+  const rules = useSearchRules();
   if (!onTryNadac || !result || fdaHasPricesInWindow(result, dateWindow)) return null;
   return (
     <Alert severity="info"
-      action={<Button color="inherit" onClick={() => onTryNadac(nadacHandoffTerm(loaded))}>Search NADAC</Button>}>
+      action={<Button color="inherit" onClick={() => onTryNadac(nadacHandoffTerm(loaded, rules))}>Search NADAC</Button>}>
       {result.products.length === 0
         ? labelersPicked ? "No FDA matches for the selected labelers." : "No FDA matches found."
         : "No FDA results have prices in these dates."} NADAC has prices for packages FDA search can’t match. Try searching the full NADAC data.

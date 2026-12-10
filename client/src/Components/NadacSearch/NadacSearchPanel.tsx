@@ -1,11 +1,12 @@
 import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
-import { useLastAsOfDate } from "../../hooks/useAppInit.ts";
+import { useLastAsOfDate, useSearchRules } from "../../hooks/useAppInit.ts";
 import { NadacOfferContext } from "../../Context/searchNavigation";
 import { useNadacSearchContext } from "../../Context/NadacSearchContext.tsx";
 import { useNadacSearch, type NadacResultView } from "../../hooks/useNadacSearch.ts";
 import useRenameAfterSearch, { useRestoreTitleAfterClear } from "../../hooks/useRenameAfterSearch.ts";
 import { toStoredNadacNdc } from "../../library/ndc.ts";
-import { isValidNadacNdc, isValidNadacSearch, nadacTabTitle } from "../../library/nadacSearch.ts";
+import { isBlockedNadacDescription, isValidNadacNdc, isValidNadacSearch, nadacTabTitle } from "../../library/nadacSearch.ts";
+import { blockedTermMessage } from "../../library/searchRules.ts";
 import {
   clearNadacRefine, exclusionCount, nadacActiveFilterCount, NADAC_EXCLUSION_KEYS, resolveSearchDates, type BrandGeneric,
 } from "../../library/searchCriteria.ts";
@@ -38,6 +39,8 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   const { isLoading, isError, refetch } = useNadacSearch();
   const renameAfterSearch = useRenameAfterSearch();
   const restoreTitleAfterClear = useRestoreTitleAfterClear();
+  // Null while app-init loads or after it failed: then the server decides.
+  const rules = useSearchRules();
 
   // The requested window, as Dates shows it: suggestions follow it before a search runs.
   const { forDisplay: lastAsOfDate } = useLastAsOfDate();
@@ -52,7 +55,7 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   const appliedOffer = useRef<typeof offer>(null);
   const applyHandoff = useEffectEvent((description: string) => {
     setDraft({ ndcDescription: description, ndc: "" });
-    if (isValidNadacSearch(description, "")) search({ ndcDescription: description, ndc: "" });
+    if (isValidNadacSearch(description, "", rules)) search({ ndcDescription: description, ndc: "" });
   });
   // Only an explicit handoff replaces the draft and runs a search.
   useEffect(() => {
@@ -67,7 +70,7 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   // The server matches NDCs in NADAC's stored form, so convert what the user typed
   // ("00003089321", "0003-0893-21", "11788-037-60") before searching.
   const searchNdc = toStoredNadacNdc(ndc);
-  const ndcError = ndc !== "" && !isValidNadacNdc(searchNdc)
+  const ndcError = ndc !== "" && !isValidNadacNdc(searchNdc, rules)
     ? "An NDC search needs 5 to 11 digits, not counting leading zeros."
     : undefined;
 
@@ -77,13 +80,14 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   const changed = terms.ndcDescription !== criteria.ndcDescription || terms.ndc !== criteria.ndc;
 
   // The title the search on screen gave the tab, which the next search or a clear may replace.
-  const appliedTitle = nadacTabTitle(criteria.ndcDescription, criteria.ndc);
+  // It leaves out the generic-word rule, so a restored "tablet" tab still knows its title.
+  const appliedTitle = nadacTabTitle(criteria.ndcDescription, criteria.ndc, rules);
 
   const handleSearch = () => {
-    if (ndcError || !isValidNadacSearch(ndcDescription, searchNdc)) return;
+    if (ndcError || !isValidNadacSearch(ndcDescription, searchNdc, rules)) return;
     // The search on screen failed: applying the same terms changes nothing, so run it again.
     if (!changed) return void refetch();
-    renameAfterSearch(nadacTabTitle(ndcDescription, searchNdc), appliedTitle);
+    renameAfterSearch(nadacTabTitle(ndcDescription, searchNdc, rules), appliedTitle);
     search(terms);
   };
 
@@ -105,13 +109,15 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
       heading="Find a drug"
       description="Search NADAC prices by drug description or NDC."
       onSearch={handleSearch}
-      canSearch={!ndcError && isValidNadacSearch(ndcDescription, searchNdc) && (changed || isError)}
+      canSearch={!ndcError && isValidNadacSearch(ndcDescription, searchNdc, rules) && (changed || isError)}
       busy={isLoading || waiting}
       onClearSearch={handleClearSearch}
       canClearSearch={criteria.ndcDescription !== "" || criteria.ndc !== "" || ndcDescription !== "" || ndc !== ""}
       terms={[
         {
           id: "ndcDescription", label: "Description", value: ndcDescription, onChange: setNdcDescription, flex: 2,
+          // Why Search is disabled, once the description is long enough to search on.
+          validate: text => isBlockedNadacDescription(text, rules) ? blockedTermMessage(text) : undefined,
           // Changing Dates or OTC changes what's suggested at once, with no fetch.
           suggest: { source: "nadac", includeOtc: criteria.includeOtc, dates: suggestDates },
         },

@@ -1,3 +1,4 @@
+using DrugPricing.Constants;
 using DrugPricing.Data;
 using DrugPricing.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -68,6 +69,14 @@ public static class NadacPriceEndpoints
     var searchDescription = nadacService.ValidateNdcDescription(cleanDescriptionInput)
       ? cleanDescriptionInput
       : "";
+
+    // A description long enough to search must name a drug, even when a valid NDC is also sent:
+    // "tablet" isn't dropped, it's refused. The message never includes the term.
+    if (
+      searchDescription.Length > 0
+      && !await nadacService.IsSearchableDescriptionAsync(searchDescription, cancellationToken)
+    )
+      return TypedResults.BadRequest(new { message = SearchRules.BlockedTermMessage });
 
     // A given NDC that isn't valid is refused, not dropped. Searched in its stored form, so
     // 00003089321 finds 3089321.

@@ -5,9 +5,6 @@ export const DEFAULT_NADAC_SEARCH_MONTHS = 12;
  * change fills at most 40% of the chart height. Lower is stricter; 1 is about a $0 baseline.
  */
 export const MAX_AXIS_EXAGGERATION = 4;
-export const MIN_NDC_DESCRIPTION_LENGTH = 5;
-export const MIN_NDC_LENGTH = 5;
-export const MAX_NDC_LENGTH = 11;
 /**
  * The most distinct labeler codes one FDA search may send. Mirrors the server's
  * `SearchLimits.MaxLabelerCodes`; change both.

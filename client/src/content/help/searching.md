@@ -1,5 +1,9 @@
 - Enter at least five characters in a name or description field, or at least five digits
   in **NDC**. Choose **Search** or press Enter.
+- A name or description search needs a drug name, so a term made only of forms, routes, units,
+  or numbers, such as `tablet`, `oral solution`, or `10 mg`, isn't searched, while
+  `metformin tablet` is. A product named only by its form, such as Eye Drops, can be found by
+  its NDC, or by generic name in FDA search.
 - A search matches anywhere in the text, regardless of capitalization. For example,
   `loratadine` also matches `desloratadine`.
 - As you type in **Description**, **Brand name** or **Generic name**, the field suggests names
@@ -14,8 +18,8 @@
 - A search that matches more than 200,000 results shows a message above the results instead
   of a table, because that many are too many to show. In NADAC each price counts as a result.
   In FDA each package counts too, along with its prices, so an FDA search can reach the limit
-  with fewer than 200,000 prices. Use a more specific name or description, for example
-  `metformin` instead of `tablet`, or shorten the **Dates**. In FDA search you can also pick a
+  with fewer than 200,000 prices. Use a more specific name or description, for example by
+  adding a strength, or shorten the **Dates**. In FDA search you can also pick a
   **Labeler** to narrow the name to one company's products.
 - For a brand and its unbranded version in NADAC, search each name separately. For example,
   search `humira` and `adalimumab`.

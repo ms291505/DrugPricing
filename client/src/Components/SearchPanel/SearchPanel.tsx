@@ -30,7 +30,18 @@ export type TermField = {
   /** Its share of the row beside the other terms (default 1). */
   flex?: number,
 } & (
-  | { kind?: "text", value: string, onChange: (value: string) => void, error?: string, suggest?: SuggestSource }
+  | {
+    kind?: "text",
+    value: string,
+    onChange: (value: string) => void,
+    error?: string,
+    /**
+     * The field's message for some text, or undefined: checked against the value, and on a phone
+     * against the picker's draft too, so the message shows while the user types. Overrides `error`.
+     */
+    validate?: (text: string) => string | undefined,
+    suggest?: SuggestSource,
+  }
   | {
     kind: "labelers",
     value: LabelerChoice[],
@@ -194,6 +205,7 @@ export default function SearchPanel({
       value={term.value}
       onChange={term.onChange}
       error={term.error}
+      validate={term.validate}
       suggest={term.suggest}
       size={desktop ? "medium" : "small"}
       firstTerm={term === terms[0]}
@@ -210,8 +222,8 @@ export default function SearchPanel({
       name={inputName(term)}
       label={term.label}
       placeholder={term.placeholder}
-      error={!!term.error}
-      helperText={term.error}
+      error={!!(term.validate?.(term.value) ?? term.error)}
+      helperText={term.validate?.(term.value) ?? term.error}
       value={term.value}
       onChange={(e) => term.onChange(e.target.value)}
       sx={{ flex: stacked ? "none" : term.flex ?? 1, minWidth: 0 }}

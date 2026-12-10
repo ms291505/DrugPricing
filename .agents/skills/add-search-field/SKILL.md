@@ -40,6 +40,10 @@ is `Components/SearchPanel/`.
    `useRefinedFdaSearch` once and passes the result down: the refined rows, the dates shown, the
    from-results options, and the hidden counts. Chart provenance and colors read the loaded
    result, not the refined one.
+8. **Pass the rules to validity checks.** `isValidFdaSearch`, `isValidNadacSearch`, and the load
+   requests take `SearchRules | null` (from `useSearchRules` or `useLoadContext`; null when
+   app-init failed, so the server decides). A new text term can pass a `validate(text)` callback
+   to its field for the message it shows.
 
 ## Defaults that stay
 

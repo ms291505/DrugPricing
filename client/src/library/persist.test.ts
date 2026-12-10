@@ -312,12 +312,29 @@ describe("loading saved tab state", () => {
     }
   });
 
-  it("keeps exclusion lists only alongside a search", () => {
-    saveRaw("fda", { type: "fda", criteria: { ...createFdaCriteria(), proprietaryName: "eli", excludedRoutes: ["ORAL"] } });
+  it("keeps exclusion lists only alongside a term", () => {
+    saveRaw("fda", { type: "fda", criteria: { ...createFdaCriteria(), excludedRoutes: ["ORAL"] } });
     expect(loaded(persist.loadFdaTabState("fda")).criteria.excludedRoutes).toEqual([]);
 
     saveRaw("nadac", { type: "nadac", criteria: { ...createNadacCriteria(), excludedNdcDescriptions: ["X"], includeOtc: true } });
     expect(loaded(persist.loadNadacTabState("nadac")).criteria).toMatchObject({ excludedNdcDescriptions: [], includeOtc: true });
+
+    // A blank term isn't one.
+    saveRaw("fda-blank", { type: "fda", criteria: { ...createFdaCriteria(), proprietaryName: "  ", excludedRoutes: ["ORAL"] } });
+    expect(loaded(persist.loadFdaTabState("fda-blank")).criteria.excludedRoutes).toEqual([]);
+  });
+
+  // The read runs before app-init answers, so it can't know the minimums or the generic words.
+  it.each(["tablet", "eli"])("keeps exclusions for a term the rules would refuse (%s)", term => {
+    saveRaw("fda", { type: "fda", criteria: { ...createFdaCriteria(), proprietaryName: term, excludedRoutes: ["ORAL"] } });
+    expect(loaded(persist.loadFdaTabState("fda")).criteria).toMatchObject({ proprietaryName: term, excludedRoutes: ["ORAL"] });
+
+    saveRaw("nadac", { type: "nadac", criteria: { ...createNadacCriteria(), ndcDescription: term, excludedNdcDescriptions: ["X"] } });
+    expect(loaded(persist.loadNadacTabState("nadac")).criteria)
+      .toMatchObject({ ndcDescription: term, excludedNdcDescriptions: ["X"] });
+
+    saveRaw("nadac-ndc", { type: "nadac", criteria: { ...createNadacCriteria(), ndc: "123", excludedUnits: ["each"] } });
+    expect(loaded(persist.loadNadacTabState("nadac-ndc")).criteria).toMatchObject({ ndc: "123", excludedUnits: ["each"] });
   });
 
   it("reads tabs saved before search criteria into criteria, with OTC hidden", () => {
