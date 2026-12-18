@@ -101,7 +101,20 @@ results so stale-price indicators use the correct publication date.
   provider, so every hot update of it or of `library/settings.ts` re-creates the context and
   re-runs its importers (Vite logs `Could not Fast Refresh ("SettingsContext" export is
   incompatible)`). Move the context and its hook out of the provider's module, as
-  `Context/workspaceContexts.ts` does for the workspace, with a null default. Dev-only, small.
+  `Context/workspaceContexts.ts` does for the workspace, with a null default. In the same cleanup, consider naming the component files
+  `SettingsProvider.tsx`, `WorkspaceProvider.tsx`, and `GlobalModalProvider.tsx`. Keep the
+  context readers separate and update imports and client guidance together.
+- **Move the workspace registry if it survives [Workspace redo](#workspace-redo-2026-11-01).**
+  Put `library/tabTypeRegistry.ts` beside its only reader, `Components/Workspace/TabInstance.tsx`.
+  Import it directly, keep its cycle warning, and keep `library/tabType.ts` free of components.
+  Verify a hot update to a search page and check that switching tabs skips unrelated hidden tabs.
+- **Name shared controls and cards for their jobs.** As each feature changes, make the relevant
+  move in a separate mechanical commit. Update consumers, public exports, guides, and skill paths.
+  Paths start at `client/src/Components/`.
+  - Move `ExplorerGrid/ChartDatesControl` to `ui/DateRangeControl`. Keep the date rules in
+    `DatesField` and `PinnedChartDates`.
+  - Rename `ExplorerGrid/ExplorerGridItem` to `ExplorerGrid/ExplorerCard` for the card frame.
+  - Rename `Charts/ChartData` to `Charts/ChartDataActions` for **View data** and **Download CSV**.
 - **`fda-products/advanced-search` could take over the `/search` name.** The old
   `/api/fda-products/search` was deleted with the search result cap, so the name is free. Keep it
   a POST with a JSON body: search terms stay out of URLs (see Privacy in AGENTS.md).

@@ -1,8 +1,10 @@
 # Finding your way through the client
 
-Static review of `dev` at `9fcd423`, December 18, 2026. Paths below start at `client/src/` unless linked. The review covers how developers and agents find code, trace ownership, and predict where a change belongs. It excludes the working tree experiment and makes no assumptions about the outcome of [Workspace redo](../future-work.md#workspace-redo-2026-11-01).
+Static review of `dev` at `9fcd423`, December 18, 2026. Paths below start at `client/src/` unless linked. The review covers how developers and agents find code, trace ownership, and predict where a change belongs. A follow-up reading of `workspace-redo` at `00cf22c` informed the assessment of component reuse. The recommendations apply to the shared client on `dev` and leave open the outcome of [Workspace redo](../future-work.md#workspace-redo-2026-11-01).
 
-**Start with the two places where a developer has to reconstruct the component tree.** One is the route that keeps pages alive. The other is the choice of who owns pins. Keep the existing FDA and NADAC page structure. It already teaches a reader where to look on the other page.
+**Make required dependencies visible and make missing ones fail at the point of use.** I originally put route organization first. The reuse exercise exposed a more basic problem. A developer can find the right results component, supply every required prop, and still get an empty table because the rows and query status come from different searches. Moving the files would leave that problem intact.
+
+Keep the parallel FDA and NADAC page structure. Extend that consistency to how both pages obtain their data, report missing dependencies, and describe the state they own.
 
 ## What a reader can predict today
 
@@ -16,7 +18,39 @@ Static review of `dev` at `9fcd423`, December 18, 2026. Paths below start at `cl
 
 The [client guide](../../client/AGENTS.md) is useful once a reader knows which concept to look up. The convention worth extending is that a feature has a recognizable entry file, smaller components named for their job, and pure rules with adjacent tests. The biggest gaps occur where two features meet.
 
-## 1. Make the route map and page lifetimes readable together
+## 1. Make a search safe to compose
+
+### What the component signature leaves out
+
+[FdaResults](../../client/src/Components/FdaSearch/FdaResults.tsx) and [NadacResults](../../client/src/Components/NadacSearch/NadacResults.tsx) each require one prop, `view`. Its type guarantees a usable object. The reader still has to infer that three inputs must describe the same search.
+
+| Input | What the component takes from it | What a caller can see |
+| --- | --- | --- |
+| `view` prop | Refined rows, shown dates, and hidden counts | The shape is explicit. The search that produced it is unknown. |
+| Query hook | Loading, success, errors, and for FDA the response used by the handoff notice | The component reads the query for the nearest search provider. |
+| Search context | Criteria, load request, selection, and actions | This also decides whether the entire results section renders. |
+
+In the reuse exercise, the component computing the view read context from above itself. Its children read a provider it rendered beneath itself. With no provider above, the parent received default criteria and a null load request. That disabled its query, and the refinement hook supplied an empty collection. The children could still run a real query. Static inspection establishes that the two reads diverge. It cannot confirm whether a network request completed.
+
+This gives a maintainer two distinct places to look. If the entire section is absent, check the results component's `loaded === null` guard. If the section is present and the query succeeded, trace the rows back to the page that built `view`. Checking the response alone cannot explain what the table received.
+
+### Adopt a convention the client already uses
+
+[Workspace readers](../../client/src/Context/workspaceContexts.ts) and [pin readers](../../client/src/Context/pinnedItemsContexts.ts) already report missing required providers. [Global modal state](../../client/src/Context/globalModalContexts.ts) reserves `undefined` for a missing provider and uses `null` for a closed modal. That distinction is especially useful here.
+
+- **Required dependency.** Give [FDA](../../client/src/Context/FdaSearchContext.tsx) and [NADAC](../../client/src/Context/NadacSearchContext.tsx) the same checked reader convention. Reserve a distinct value for an absent provider. Have the reader name the hook and expected provider in its error. Keep real initial criteria and actions inside the provider. A no-op search action conceals an assembly mistake.
+- **Valid idle state.** A mounted search can have no applied terms, be waiting for startup data, or be held until its tab is shown. Keep those states valid. A successful search can also have zero matches or have every row filtered out.
+- **Optional feature.** Keep absence meaningful where the host chooses whether to offer something. The [standalone handoff](../../client/src/Context/searchNavigation.ts) is a good example. Document what omission means next to the declaration.
+
+### Give one owner responsibility for matching rows to status
+
+A checked reader catches a missing provider. It cannot detect two valid providers supplying different searches. I would keep the existing source page as the place that assembles the data. Have one page-level hook per source combine the query state, the refined view derived from that query, and the criteria and actions the results need. Pass the relevant parts together to the panel and results. Remove independent reads of the same status and rows from those children as they adopt that interface. Trace dependent chart hooks too, so moving a read one level down does not hide the same dependency.
+
+Keep React Query responsible for the response and compute the refined view once. Keep subscriptions narrow for hidden tabs. The goal is a single place to verify that the inputs agree. It requires neither copying query data into context nor combining every tab concern into one provider.
+
+Make each search folder's entry file the example of supported composition. In the [client map](../../client/AGENTS.md#map), point to the page, the provider it requires, and the two hosts that supply it. Mark which child components are internal. A developer or agent should be able to start from the folder and discover the minimum working tree without tracing back through App and the tab registry.
+
+## 2. Make the route map and page lifetimes readable together
 
 [main.tsx](../../client/src/main.tsx) is already a clear entry point. In [App.tsx](../../client/src/App.tsx), the outer provider tree also reads well. The hard part starts at `AppContent` and `AppShell`. Searching for `<Route` finds the redirects and secondary pages while missing both primary destinations. Reading only the JSX misses the significance of the first URL.
 
@@ -35,9 +69,9 @@ I would give each decision one visible owner. These are proposed names.
 - **app/AppShell.tsx** lays out the bar, modal, retained workspace, retained search, and ordinary route content. Put [KeptPage](../../client/src/Components/KeptPage.tsx) beside it because it owns route scroll and visibility. Leave tab visibility with TabInstance.
 - **Components/StandaloneSearch/StandaloneSearchHost.tsx** owns visited sources, the FDA-to-NADAC offer, the stable page elements, and the shared pins. Keep the host mounted when the source becomes null. Keep last-source resolution with the redirect in AppRoutes so the redirect works before the host has visited a source.
 
-The first extraction I would make is the search host. Its boundary is easy to describe and removes most of the feature-specific state from the shell. Preserve the stable navigation callback, page identities, grid positions, and visibility providers. Moving each retained page into an ordinary route element would lose the state that currently survives navigation.
+Within App.tsx, extract the search host first. Its boundary is easy to describe and removes most of the feature-specific state from the shell. Preserve the stable navigation callback, page identities, grid positions, and visibility providers. Moving each retained page into an ordinary route element would lose the state that currently survives navigation.
 
-## 2. Let the caller show who owns pins
+## 3. Let the caller show who owns pins
 
 Today the same page gets its pins in two different ways.
 
@@ -48,7 +82,7 @@ That makes omission meaningful. A third caller has to know it gets a pin section
 
 Move the registry next to its only reader, TabInstance. Keep `library/tabType.ts` independent of React components and keep the registry out of any index imported by pages or contexts. The registry comment documents a previous import cycle. Preserve the split between provider components and narrow context readers. Defer changes to the tab model and Collection until the workspace experiment settles.
 
-## 3. Give each kind of data a name and a home
+## 4. Give each kind of data a name and a home
 
 **Navigating away, reloading, and opening a pin exercise three different mechanisms.** A developer debugging a missing value should first identify which one they are following.
 
@@ -57,7 +91,8 @@ Move the registry next to its only reader, TabInstance. Keep `library/tabType.ts
 | Startup dates and rules | [useAppInit](../../client/src/hooks/useAppInit.ts) uses the in-memory query client with one hour of freshness. |
 | Drug names and labeler lists | [useDrugNames](../../client/src/hooks/useDrugNames.ts) and [useFdaLabelers](../../client/src/hooks/useFdaLabelers.ts) set freshness and garbage collection times to infinity for that client. Typed matches happen locally. |
 | Search responses | [useFdaSearch](../../client/src/hooks/useFdaSearch.ts) and [useNadacSearch](../../client/src/hooks/useNadacSearch.ts) key queries by source and load request. Freshness is ten minutes. This sets neither a deletion deadline nor a refresh timer. A reload creates a new query client. |
-| Drafts, selection, and the refined view | Mounted components and contexts retain transient state. The page computes the view from the loaded result and applied criteria. Reloading loses selection and unapplied edits. |
+| Unapplied text and added charts | The panel owns text drafts. The results component owns unpinned chart definitions through [useAddedCharts](../../client/src/hooks/useAddedCharts.ts). Unmounting either component drops its local state even if the query stays cached. |
+| Selection and the refined view | The search provider owns selection. The page derives the view from the query and applied criteria. Neither is saved on reload. |
 | Standalone Search | Session storage keeps applied criteria by source, FDA detail level, and a separate shared set of pins. Local storage remembers the last source. |
 | Workspace and settings | Local storage keeps layout and tab metadata, separate tab records with criteria, applicable detail level and pins, and separate settings. A restored search can request data again. |
 | Pinned data | [explorerItems.ts](../../client/src/library/explorerItems.ts) defines snapshots with price points. Charts can include additional loaded dates. Change lists keep shown histories. Pins follow their owner's storage lifetime and can render without a successful search. |
@@ -77,7 +112,7 @@ Move the registry next to its only reader, TabInstance. Keep `library/tabType.ts
 - Keep [persist.ts](../../client/src/library/persist.ts) as the single public entry point. If splitting it, extract pure criteria and pin readers first, including legacy defaults. Keep key selection, migration, pruning, conflict handling, and write ordering together. Add source-specific standalone load functions so providers can stop passing special tab IDs to workspace-shaped readers. Keep those IDs private to storage.
 - Preserve the existing privacy boundary. A general persisted query cache could write both search terms in keys and complete responses to disk. The current [storage guide](../../.agents/skills/persisted-state/SKILL.md) already maps the keys. Link to it from the client map and explain the in-memory cache there.
 
-## 4. Use names that predict where a change belongs
+## 5. Use names that predict where a change belongs
 
 | Current | Proposed | Reason |
 | --- | --- | --- |
@@ -93,8 +128,9 @@ Keep the current top-level folders for now. Put route composition in `app/`, fea
 
 ## Suggested order and checks
 
-1. Extract the standalone host and make the route map visible. Walk through direct Help, Welcome → Help, both sources → Workspace → Search, a legacy URL, Back, and the FDA handoff. Check scroll, drafts, and shared pins.
-2. Clarify request, response, and view names in both sources together. Check narrowing after a successful load and after a 422. Keep the storage format unchanged. Use `searchCriteria.test.ts`, `workspaceSearch.test.ts`, `explorerItems.test.ts`, and `persist.test.ts` for the pure rules. Verify query subscriptions and reloads in the browser.
-3. After the workspace direction is clear, make pin placement explicit and move the registry if it still exists. Check independent tab pins, hidden tabs, reload, and hot updates. Update the client map and affected skill paths in the same change as each move.
+1. Establish the required-provider convention and the page interface for both sources. Check that a missing provider names the dependency, a blank search stays quiet, and two mounted searches with different criteria keep their rows, status, and actions together. Include zero matches and all rows filtered out. These checks need a React render. The existing Node tests cover pure rules, so use a browser or a focused component test for composition.
+2. Extract the standalone host and make the route map visible. Walk through direct Help, Welcome → Help, both sources → Workspace → Search, a legacy URL, Back, and the FDA handoff. Check scroll, drafts, and shared pins.
+3. Clarify request, response, and view names in both sources together. Check narrowing after a successful load and after a 422. Keep the storage format unchanged. Use `searchCriteria.test.ts`, `workspaceSearch.test.ts`, `explorerItems.test.ts`, and `persist.test.ts` for the pure rules. Verify query subscriptions and reloads in the browser.
+4. After the workspace direction is clear, make pin placement explicit and move the registry if it still exists. Check independent tab pins, hidden tabs, reload, and hot updates. Update the client map and affected skill paths in the same change as each move.
 
-A useful test of the reorganization is to ask a new contributor to find where to change a route, where to change a saved field, and why a pin survives a failed search. Each answer should start at one obvious file and follow named imports to the owner.
+The first test of the reorganization is whether a new contributor can answer “What must wrap this component, where do its rows come from, and what happens if I leave something out?” The entry file, types, and an error at the offending call should supply those answers. Apply the same test to finding a route, changing a saved field, and explaining why a pin survives a failed search.
