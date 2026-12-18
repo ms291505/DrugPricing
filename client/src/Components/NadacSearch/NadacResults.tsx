@@ -5,7 +5,7 @@ import useNadacChartSource from "../../hooks/useNadacChartSource";
 import useNewSearchResult from "../../hooks/useNewSearchResult";
 import usePriceChangeScans from "../../hooks/usePriceChangeScans";
 import useAddedCharts from "../../hooks/useAddedCharts";
-import { useNadacSearchContext } from "../../Context/NadacSearchContext";
+import { useNadacSearchContext } from "../../Context/nadacSearchContexts";
 import { hiddenResultsHint, nadacResultsLabel, revealNadac } from "../../library/searchCriteria";
 import { foundMessage, type Noun } from "../../library/searchToasts";
 import { selectedChartPrices } from "../../library/chartSeries";

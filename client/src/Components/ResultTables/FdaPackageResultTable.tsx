@@ -2,7 +2,7 @@ import type { DateWindow } from "../../library/dates";
 import type { GridColDef } from "@mui/x-data-grid";
 import { useMemo } from "react";
 import { useAsOfReference } from "../../hooks/useAppInit";
-import { useFdaSearchContext } from "../../Context/FdaSearchContext";
+import { useFdaSearchContext } from "../../Context/fdaSearchContexts";
 import { isFdaProductOtc, type FdaProductDetail } from "../../library/types";
 import { fdaPackageRows, type FdaPackageRow } from "../../library/resultRows";
 import { formatStrength } from "../../library/strength";

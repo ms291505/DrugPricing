@@ -2,7 +2,7 @@ import type { DateWindow } from "../../library/dates";
 import type { GridColDef } from "@mui/x-data-grid";
 import { useMemo } from "react";
 import { useAsOfReference } from "../../hooks/useAppInit";
-import { useNadacSearchContext } from "../../Context/NadacSearchContext";
+import { useNadacSearchContext } from "../../Context/nadacSearchContexts";
 import type { NadacPrice } from "../../library/types";
 import { nadacRows, type NadacRow } from "../../library/resultRows";
 import { activityColumn } from "./activityColumn";

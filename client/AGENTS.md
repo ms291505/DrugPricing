@@ -23,6 +23,25 @@ UI. Each search page is its panel (`*SearchPanel`), its results (`*Results`, in 
 `ResultsSection`), and `PinnedSection`. A results page's charts read a `ChartSource` (its shown
 prices, loaded prices, origin, colors, and dates at one series level). NADAC has one; FDA has two,
 its detail level and packages, and price change lists always take the package one.
+
+**Search pages need a search provider and a pin provider above them,** under the app's global
+providers:
+
+| Host | FDA path | NADAC path |
+| --- | --- | --- |
+| Standalone, inside `StandalonePinsProvider` | `StandaloneFdaProvider` → `FdaSearch` | `StandaloneNadacProvider` → `NadacSearch` |
+| Workspace, inside `TabInstance` | `FdaTabProvider` → `FdaSearch` | `NadacTabProvider` → `NadacSearch` |
+
+- The tab providers supply the search and the tab's pins. The standalone ones supply only the
+  search, and inherit the shared pins.
+- Standalone passes `pinnedSection={null}` and places one shared section below the sources.
+  Workspace pages omit the prop and render their own. Pin actions need a pin provider even when the
+  section is hidden.
+- A hook reads the providers above the component that calls it, so set up providers in one
+  component and call the search hooks in a child. `useFdaSearchContext` and
+  `useNadacSearchContext` throw an error naming the missing provider. A blank tab has pins but no
+  search.
+
 `Collection/` is a proof of concept: a registered tab type the tab creator doesn't offer (see
 "Workspace redo" in [docs/future-work.md](../docs/future-work.md)).
 
@@ -37,7 +56,9 @@ tab's provider and page from `library/tabTypeRegistry.ts`. Hidden tabs stay moun
 - **Keep imports acyclic and provider modules component-only**, or dev hot updates break.
   `tabTypeRegistry.ts` imports every page, so `library/tabType.ts` imports no components. The
   workspace contexts and hooks are in `Context/workspaceContexts.ts`, and `WorkspaceContext.tsx`
-  exports only the provider.
+  exports only the provider. The search contexts are split the same way: `fdaSearchContexts.ts` and
+  `nadacSearchContexts.ts` hold the context, types, and checked reader, and `FdaSearchContext.tsx`
+  and `NadacSearchContext.tsx` only the provider.
 - **A tab switch must not re-render hidden tabs.** The context is split into narrow hooks:
   `useWorkspaceTabs`/`useWorkspaceTab(id)`, `useWorkspacePanes` (changes on every switch),
   `useMobileDrawer` (every tab tap on a phone), and `useWorkspaceActions` (stable). Code inside a
@@ -182,7 +203,7 @@ to `localStorage` or `sessionStorage`, use the
 npm run dev      # Vite; copy .env.example to .env.development (VITE_API_URL)
 npm run build    # tsc -b && vite build
 npm run lint
-npm test         # Vitest, src/library/*.test.ts
+npm test         # Vitest, src/**/*.test.ts and *.test.tsx
 npm run dev:phone  # HTTPS dev server for a real phone; see docs/phone-testing.md
 ```
 
@@ -190,5 +211,11 @@ The first phone check is Safari in the Xcode iOS Simulator on `http://localhost:
 WebKit (taps don't focus buttons, sticky hover, the on-screen keyboard), and `localhost` is a
 secure context, so `crypto.randomUUID()` works. It has no VoiceOver.
 
-Tests run in Node (no DOM, no component tests) with `TZ=America/Chicago`, so local-time date bugs
-fail.
+Tests run with `TZ=America/Chicago`, so local-time date bugs fail.
+
+- **Pure tests** (`*.test.ts`) run in Node, with no DOM.
+- **Component tests** (`*.test.tsx`, React Testing Library) start with
+  `// @vitest-environment jsdom`. `src/test/searchHarness.tsx` renders search components with the
+  real providers, hooks, and API code over a controlled `fetch`: the test answers app-init and each
+  search POST, and counts the POSTs by source. Use stand-ins for grids and charts. jsdom has no
+  layout, so check grid sizes, chart rendering, scrolling, and responsive layouts in the browser.

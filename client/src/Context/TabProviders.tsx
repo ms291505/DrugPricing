@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { FdaSearchContextProvider, useFdaSearchContext } from "./FdaSearchContext";
-import { NadacSearchContextProvider, useNadacSearchContext } from "./NadacSearchContext";
+import { FdaSearchContextProvider } from "./FdaSearchContext";
+import { useFdaSearchContext } from "./fdaSearchContexts";
+import { NadacSearchContextProvider } from "./NadacSearchContext";
+import { useNadacSearchContext } from "./nadacSearchContexts";
 import { PinnedItemsProvider } from "./PinnedItemsProvider";
 import { usePinnedItems } from "./pinnedItemsContexts";
 import { loadCollectionTabState, loadFdaTabState, loadNadacTabState, saveTabState } from "../library/persist";
@@ -49,11 +51,9 @@ export const CollectionTabProvider = ({ children, tabId }: TabProviderProps) => 
   )
 }
 
-/** A tab that hasn't chosen a search type yet: nothing to restore or save. */
+/** A tab that hasn't chosen a search type yet: no search to read, and nothing to restore or save. */
 export const BlankTabProvider = ({ children }: TabProviderProps) => (
-  <FdaSearchContextProvider>
-    <PinnedItemsProvider>{children}</PinnedItemsProvider>
-  </FdaSearchContextProvider>
+  <PinnedItemsProvider>{children}</PinnedItemsProvider>
 );
 
 function SaveFdaTab({ tabId }: { tabId: string }) {

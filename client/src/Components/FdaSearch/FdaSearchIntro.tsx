@@ -1,5 +1,5 @@
 import { Link, Typography } from "@mui/material";
-import { useFdaSearchContext } from "../../Context/FdaSearchContext";
+import { useFdaSearchContext } from "../../Context/fdaSearchContexts";
 import { useGlobalModalActions } from "../../Context/globalModalContexts";
 
 /**

@@ -1,6 +1,6 @@
 import { fdaSearchLabel } from "../library/searchCriteria";
 import { useMemo } from "react";
-import { useFdaSearchContext } from "../Context/FdaSearchContext";
+import { useFdaSearchContext } from "../Context/fdaSearchContexts";
 import { fdaProductsToNadacPrices } from "../library/fdaDataToNadacPrices";
 import type { FdaResultDetailLevel } from "../library/types";
 import type { ChartOrigin } from "../library/explorerItems";

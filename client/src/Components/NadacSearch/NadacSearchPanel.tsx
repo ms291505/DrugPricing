@@ -1,7 +1,7 @@
 import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLastAsOfDate, useSearchRules } from "../../hooks/useAppInit.ts";
 import { NadacOfferContext } from "../../Context/searchNavigation";
-import { useNadacSearchContext } from "../../Context/NadacSearchContext.tsx";
+import { useNadacSearchContext } from "../../Context/nadacSearchContexts";
 import { useNadacSearch, type NadacResultView } from "../../hooks/useNadacSearch.ts";
 import useRenameAfterSearch, { useRestoreTitleAfterClear, useRetitleSearch } from "../../hooks/useRenameAfterSearch.ts";
 import { toStoredNadacNdc } from "../../library/ndc.ts";

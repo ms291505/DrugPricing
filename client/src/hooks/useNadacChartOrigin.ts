@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useNadacSearchContext } from "../Context/NadacSearchContext";
+import { useNadacSearchContext } from "../Context/nadacSearchContexts";
 import type { ChartOrigin } from "../library/explorerItems";
 import { nadacSearchLabel } from "../library/searchCriteria";
 import { useNadacSearch } from "./useNadacSearch";

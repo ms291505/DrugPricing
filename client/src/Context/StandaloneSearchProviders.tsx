@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { FdaSearchContextProvider, useFdaSearchContext } from "./FdaSearchContext";
-import { NadacSearchContextProvider, useNadacSearchContext } from "./NadacSearchContext";
+import { FdaSearchContextProvider } from "./FdaSearchContext";
+import { useFdaSearchContext } from "./fdaSearchContexts";
+import { NadacSearchContextProvider } from "./NadacSearchContext";
+import { useNadacSearchContext } from "./nadacSearchContexts";
 import { PinnedItemsProvider } from "./PinnedItemsProvider";
 import { usePinnedItems } from "./pinnedItemsContexts";
 import {

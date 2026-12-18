@@ -5,7 +5,7 @@ import useFdaChartSource from "../../hooks/useFdaChartSource";
 import useNewSearchResult from "../../hooks/useNewSearchResult";
 import usePriceChangeScans from "../../hooks/usePriceChangeScans";
 import useAddedCharts from "../../hooks/useAddedCharts";
-import { useFdaSearchContext } from "../../Context/FdaSearchContext";
+import { useFdaSearchContext } from "../../Context/fdaSearchContexts";
 import { fdaResultsLabel, fdaRowCount, hiddenResultsHint, narrowToLabelers, revealFda } from "../../library/searchCriteria";
 import { foundMessage, type Noun } from "../../library/searchToasts";
 import { selectedChartPrices } from "../../library/chartSeries";
