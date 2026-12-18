@@ -1,31 +1,32 @@
 import { useMemo } from "react";
-import { getAdvancedFdaSearchReqults, } from "../api/fdaEndpoints";
+import { getFdaSearchResults } from "../api/fdaEndpoints";
 import { useFdaSearchContext } from "../Context/fdaSearchContexts";
 import { useQuery } from "@tanstack/react-query";
-import { SEARCH_QUERY_KEYS, STALE_TIME } from "../library/constants";
+import { SEARCH_STALE_TIME } from "../library/constants";
 import { FULL_WINDOW, toDateInput, type DateWindow } from "../library/dates";
 import {
   fdaFilterOptions, fdaHiddenCounts, fdaShownDates, narrowToLabelers, refineFda, widenToAsOfDates,
   type FdaListKey, type HiddenCounts,
 } from "../library/searchCriteria";
+import { searchQueryKey } from "../library/searchQueryKey";
 import { fdaProductsToNadacPrices } from "../library/fdaDataToNadacPrices";
 import type { FdaProductDetail, FdaResultDetailLevel, NadacPrice } from "../library/types";
 
-/** The tab's loaded FDA result: everything `loaded` asked for, before it's clipped or refined. */
-export default function useFdaSearch() {
-  const { loaded, searchEnabled } = useFdaSearchContext();
+/** The tab's loaded FDA result: everything `load` asked for, before it's clipped or refined. */
+export function useFdaSearchQuery() {
+  const { load, searchEnabled } = useFdaSearchContext();
 
   return useQuery({
-    queryKey: [SEARCH_QUERY_KEYS.fda, loaded],
+    queryKey: searchQueryKey("fda", load),
     // The signal aborts a search a new one replaces (React Query drops the old query).
     queryFn: ({ signal }) => {
       // The server keeps prices strictly inside the dates; widened, the result holds the as-of
       // dates the client snaps to (`refineFda`), as NADAC's server snaps them.
-      const dates = widenToAsOfDates(loaded!.dates);
-      return getAdvancedFdaSearchReqults({
-        proprietaryName: loaded!.proprietaryName,
-        nonProprietaryName: loaded!.nonProprietaryName,
-        labelerCodes: loaded!.labelerCodes,
+      const dates = widenToAsOfDates(load!.dates);
+      return getFdaSearchResults({
+        proprietaryName: load!.proprietaryName,
+        nonProprietaryName: load!.nonProprietaryName,
+        labelerCodes: load!.labelerCodes,
         // Sample packages and packages without prices always load: the page hides them by
         // default (`refineFda`), so ticking their Include boxes doesn't fetch.
         includeSamplePackages: true,
@@ -34,8 +35,8 @@ export default function useFdaSearch() {
         priceAsOfDateEnd: dates.end === null ? undefined : toDateInput(dates.end),
       }, signal);
     },
-    enabled: loaded !== null && searchEnabled,
-    staleTime: STALE_TIME.default,
+    enabled: load !== null && searchEnabled,
+    staleTime: SEARCH_STALE_TIME,
   });
 }
 
@@ -64,7 +65,7 @@ export type FdaResultView = {
  * loaded result (`useFdaChartOrigin`).
  */
 export function useRefinedFdaSearch(): FdaResultView {
-  const { data } = useFdaSearch();
+  const { data } = useFdaSearchQuery();
   const { criteria, requested, fdaResultDetailLevel } = useFdaSearchContext();
   const dates = requested?.dates ?? FULL_WINDOW;
   // Everything but the hidden counts is the same at both detail levels. Keeping it, `products`

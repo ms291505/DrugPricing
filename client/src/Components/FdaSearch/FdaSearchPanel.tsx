@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { useFdaSearchContext } from "../../Context/fdaSearchContexts";
 import { useSearchRules } from "../../hooks/useAppInit";
-import useFdaSearch, { type FdaResultView } from "../../hooks/useFdaSearch";
+import { useFdaSearchQuery, type FdaResultView } from "../../hooks/useFdaSearchQuery";
 import useRenameAfterSearch, { useRestoreTitleAfterClear } from "../../hooks/useRenameAfterSearch";
 import {
   clearFdaRefine, exclusionCount, FDA_INCLUDE_KEYS, FDA_LIST_KEYS, fdaActiveFilterCount, fdaTabTitle, isValidFdaSearch,
@@ -72,7 +72,7 @@ type Props = {
  */
 export default function FdaSearchPanel({ view, layout, navigation, standaloneAction }: Props) {
   const { criteria, setCriteria, search, clearSearch, waiting } = useFdaSearchContext();
-  const { isLoading, isError, refetch } = useFdaSearch();
+  const { isLoading, isError, refetch } = useFdaSearchQuery();
   const renameAfterSearch = useRenameAfterSearch();
   const restoreTitleAfterClear = useRestoreTitleAfterClear();
   // Null while app-init loads or after it failed: then the server decides.

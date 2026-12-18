@@ -125,19 +125,24 @@ export function createSearchHarness({ startup = "ready" }: { startup?: "ready" |
   };
 }
 
-const priceResponse = (ndc: string): NadacPriceResponse => ({
+/** One result row: an NDC, priced on this as-of date, or on the last one. */
+export type ResponseRow = string | { ndc: string, asOfDate: string };
+
+const toRow = (row: ResponseRow) => typeof row === "string" ? { ndc: row, asOfDate: "2026-12-16" } : row;
+
+const priceResponse = (ndc: string, asOfDate: string): NadacPriceResponse => ({
   id: 1, ndc, ndcDescription: `DRUG ${ndc}`, nadacPerUnit: 1, effectiveDate: "2026-12-16", pricingUnit: 0, isOtc: false,
-  explanationCode: [], classificationForRateSetting: 0, asOfDate: "2026-12-16", ndcDescriptionLower: `drug ${ndc}`,
+  explanationCode: [], classificationForRateSetting: 0, asOfDate, ndcDescriptionLower: `drug ${ndc}`,
   loadedAt: "2026-12-16", createdAt: "2026-12-16",
 });
 
 /** A successful NADAC response with one price for each NDC. */
-export const nadacResponse = (...ndcs: string[]): NadacSearchResponse =>
-  ({ predicates: [], notices: [], data: ndcs.map(priceResponse) });
+export const nadacResponse = (...rows: ResponseRow[]): NadacSearchResponse =>
+  ({ predicates: [], notices: [], data: rows.map(toRow).map(({ ndc, asOfDate }) => priceResponse(ndc, asOfDate)) });
 
 /** A successful FDA response with one product, with one priced package, for each product NDC. */
-export const fdaResponse = (...productNdcs: string[]): FdaProductSearchResponse => ({
-  data: productNdcs.map((productNdc, index) => ({
+export const fdaResponse = (...rows: ResponseRow[]): FdaProductSearchResponse => ({
+  data: rows.map(toRow).map(({ ndc: productNdc, asOfDate }, index) => ({
     id: index, productId: `${productNdc}_id`, productNdc, productTypeName: "HUMAN PRESCRIPTION DRUG",
     proprietaryName: `Brand ${productNdc}`, nonProprietaryName: ["generic"], dosageFormName: "TABLET", routeName: ["ORAL"],
     startMarketingDate: "2020-01-01", marketingCategoryName: "ANDA", labelerName: "Labeler", substanceName: [],
@@ -145,7 +150,7 @@ export const fdaResponse = (...productNdcs: string[]): FdaProductSearchResponse 
     fdaPackageDetails: [{
       id: index, ndcPackageCode: `${productNdc}-01`, packageDescription: "30 TABLET in 1 BOTTLE",
       startMarketingDate: "2020-01-01", samplePackage: false, ndcPackageCodeStripped: `${productNdc}01`.replaceAll("-", ""),
-      nadacPrices: [priceResponse(`${productNdc}01`.replaceAll("-", ""))],
+      nadacPrices: [priceResponse(`${productNdc}01`.replaceAll("-", ""), asOfDate)],
     }],
   })),
 });

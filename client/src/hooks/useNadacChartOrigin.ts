@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useNadacSearchContext } from "../Context/nadacSearchContexts";
 import type { ChartOrigin } from "../library/explorerItems";
 import { nadacSearchLabel } from "../library/searchCriteria";
-import { useNadacSearch } from "./useNadacSearch";
+import { useNadacSearchQuery } from "./useNadacSearchQuery";
 
 const EMPTY: never[] = [];
 
@@ -13,7 +13,7 @@ const EMPTY: never[] = [];
  */
 export default function useNadacChartOrigin(): ChartOrigin {
   const { criteria } = useNadacSearchContext();
-  const { data } = useNadacSearch();
+  const { data } = useNadacSearchQuery();
   const searchLabel = nadacSearchLabel(criteria);
   const resultPrices = data?.prices ?? EMPTY;
 

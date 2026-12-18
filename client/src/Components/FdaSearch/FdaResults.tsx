@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { FdaPackageResultTable, FdaProductResultTable } from "../ResultTables";
-import useFdaSearch, { type FdaResultView } from "../../hooks/useFdaSearch";
+import { useFdaSearchQuery, type FdaResultView } from "../../hooks/useFdaSearchQuery";
 import useFdaChartSource from "../../hooks/useFdaChartSource";
 import useNewSearchResult from "../../hooks/useNewSearchResult";
 import usePriceChangeScans from "../../hooks/usePriceChangeScans";
@@ -32,8 +32,8 @@ type Props = {
  * prop is memoized) so the search panel's keystrokes don't re-render it.
  */
 export default memo(function FdaResults({ view }: Props) {
-  const { isLoading, isSuccess, data, error } = useFdaSearch();
-  const { criteria, loaded, lastSearch, fdaResultDetailLevel, selectedRows, setCriteria } = useFdaSearchContext();
+  const { isLoading, isSuccess, data, error } = useFdaSearchQuery();
+  const { criteria, load, lastSearch, fdaResultDetailLevel, selectedRows, setCriteria } = useFdaSearchContext();
   const resultKey = useNewSearchResult(lastSearch, isSuccess);
   // The load as a fetch narrowed to the picks would hold it, whether or not it was filtered here.
   const narrowedData = useMemo(() => data && narrowToLabelers(data, criteria.labelers), [data, criteria.labelers]);
@@ -52,7 +52,7 @@ export default memo(function FdaResults({ view }: Props) {
     : <FdaPackageResultTable products={products} loading={isLoading} dateWindow={dateWindow} />,
   [fdaResultDetailLevel, products, isLoading, dateWindow]);
 
-  if (loaded === null) return null;
+  if (load === null) return null;
 
   const noun = ROW_NOUNS[fdaResultDetailLevel];
   const rowCount = fdaRowCount({ products }, fdaResultDetailLevel);
@@ -70,7 +70,7 @@ export default memo(function FdaResults({ view }: Props) {
         status={compact => <ResultsReport scans={scans} charts={charts} chartSource={levelSource} compact={compact} />}
         notice={
           <>
-            <NadacHandoffNotice result={isSuccess ? narrowedData : undefined} dateWindow={dateWindow} loaded={loaded}
+            <NadacHandoffNotice result={isSuccess ? narrowedData : undefined} dateWindow={dateWindow} load={load}
               labelersPicked={criteria.labelers.length > 0} />
             {isTooManyRows(error) && <TooManyRowsNotice message={error.message} />}
             {hint && <HiddenResultsNotice hint={hint} noun={noun} onShow={() => setCriteria(prev => revealFda(prev, hint))} />}

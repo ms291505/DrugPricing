@@ -15,7 +15,8 @@ is `Components/SearchPanel/`.
 1. **Decide whether it's a load field or a refine field.** A *load* field (text terms, FDA's
    Labeler picks, Dates) goes to the server unless what's loaded already holds it: `nextLoad` keeps
    the load when its `holds` says so (FDA's is `fdaLoadHolds`), and anything after a 422 refusal
-   fetches. A *refine* field narrows the loaded result in the client (`refineNadac`,
+   fetches. A new load field joins the type's `*Load`, which is also its query key
+   (`searchQueryKey`). A *refine* field narrows the loaded result in the client (`refineNadac`,
    `refineFda`) and never fetches. Prefer refine when the loaded rows carry the value.
 2. **Store exclusions, not selections.** A from-results list stores what the user unchecked, so a
    restored tab needs no reset when its data loads. A search for new terms clears the exclusions

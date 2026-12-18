@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import type { ChartSource } from "../library/explorerItems";
 import { fdaProductsToNadacPrices } from "../library/fdaDataToNadacPrices";
 import type { FdaResultDetailLevel } from "../library/types";
-import type { FdaResultView } from "./useFdaSearch";
+import type { FdaResultView } from "./useFdaSearchQuery";
 import useFdaChartOrigin from "./useFdaChartOrigin";
 import useSeriesColors from "./useSeriesColors";
 

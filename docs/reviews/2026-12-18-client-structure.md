@@ -90,7 +90,7 @@ Move the registry next to its only reader, TabInstance. Keep `library/tabType.ts
 | --- | --- |
 | Startup dates and rules | [useAppInit](../../client/src/hooks/useAppInit.ts) uses the in-memory query client with one hour of freshness. |
 | Drug names and labeler lists | [useDrugNames](../../client/src/hooks/useDrugNames.ts) and [useFdaLabelers](../../client/src/hooks/useFdaLabelers.ts) set freshness and garbage collection times to infinity for that client. Typed matches happen locally. |
-| Search responses | [useFdaSearch](../../client/src/hooks/useFdaSearch.ts) and [useNadacSearch](../../client/src/hooks/useNadacSearch.ts) key queries by source and load request. Freshness is ten minutes. This sets neither a deletion deadline nor a refresh timer. A reload creates a new query client. |
+| Search responses | [useFdaSearch](../../client/src/hooks/useFdaSearchQuery.ts) and [useNadacSearch](../../client/src/hooks/useNadacSearchQuery.ts) key queries by source and load request. Freshness is ten minutes. This sets neither a deletion deadline nor a refresh timer. A reload creates a new query client. |
 | Unapplied text and added charts | The panel owns text drafts. The results component owns unpinned chart definitions through [useAddedCharts](../../client/src/hooks/useAddedCharts.ts). Unmounting either component drops its local state even if the query stays cached. |
 | Selection and the refined view | The search provider owns selection. The page derives the view from the query and applied criteria. Neither is saved on reload. |
 | Standalone Search | Session storage keeps applied criteria by source, FDA detail level, and a separate shared set of pins. Local storage remembers the last source. |

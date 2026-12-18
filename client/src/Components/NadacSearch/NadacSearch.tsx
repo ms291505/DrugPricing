@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
-import { useNadacSearch, useRefinedNadacSearch } from "../../hooks/useNadacSearch.ts";
+import { useNadacSearchQuery, useRefinedNadacSearch } from "../../hooks/useNadacSearchQuery.ts";
 import { isTooManyRows } from "../../library/apiErrors";
 import QueryErrorToast from "../ui/QueryErrorToast.tsx";
 import PinnedSection from "../ExplorerGrid/PinnedSection";
@@ -19,7 +19,7 @@ type Props = {
 
 /** The NADAC search page: the panel (search and filters), its results, then the tab's pins. */
 export default function NadacSearch({ panelLayout, searchNavigation, standaloneAction, pinnedSection = <PinnedSection /> }: Props) {
-  const { error } = useNadacSearch();
+  const { error } = useNadacSearchQuery();
   // The result as the page shows it, computed once here and passed down.
   const view = useRefinedNadacSearch();
 
