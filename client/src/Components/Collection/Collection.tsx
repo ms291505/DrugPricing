@@ -4,6 +4,7 @@ import { useWorkspaceActions } from "../../Context/workspaceContexts";
 import { useTabInstanceContext } from "../../Context/TabInstanceContext";
 import { useEffect } from "react";
 import { usePinActions } from "../../Context/pinnedItemsContexts";
+import SearchViewer from "./SearchViewer";
 
 export default function Collection() {
   const { registerTab } = useWorkspaceActions();
@@ -18,6 +19,7 @@ export default function Collection() {
       <Box>
         This is a collection.
       </Box>
+      <SearchViewer />
       <PinnedSection />
     </Box>
   )

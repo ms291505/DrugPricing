@@ -44,6 +44,13 @@ export default function TabCreator() {
       header: "NADAC search",
       body: "Look up price histories back to 2022 by drug description or drug code (NDC), including packages the FDA no longer lists.",
       isMobile: isMobile,
+    },
+    {
+      tabType: "collection",
+      onClick: event => choose("collection", event),
+      header: "Collection",
+      body: "Some stuff here",
+      isMobile: isMobile,
     }
   ]
 
