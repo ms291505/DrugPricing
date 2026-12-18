@@ -1,5 +1,5 @@
 import useFdaSearch from "../../hooks/useFdaSearch";
-import { useFdaSearchContext } from "../../Context/FdaSearchContext";
+import { useFdaSearchContext } from "../../Context/fdaSearchContexts";
 import type { FdaResultDetailLevel } from "../../library/types";
 import { ChoiceField } from "../SearchPanel";
 

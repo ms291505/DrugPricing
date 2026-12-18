@@ -1,1 +1,17 @@
+/*
+ * The FDA search page. It reads its search and its pins from the providers above it, under the
+ * app's global ones (App.tsx). Each host supplies both:
+ *
+ * - Standalone: `StandalonePinsProvider` > `StandaloneFdaProvider` > `FdaSearch`. The host passes
+ *   `pinnedSection={null}` and shows one shared section below both sources.
+ * - Workspace: `TabInstance` > `FdaTabProvider` (search and pins) > `FdaSearch`. It omits
+ *   `pinnedSection`, so the page shows its own.
+ *
+ * The pin actions need a pin provider even where the section is hidden.
+ *
+ * A hook reads the providers above the component that calls it, never ones that component renders.
+ * So set the providers up in one component and call `useFdaSearchContext` (or a hook that reads
+ * it) in a child. Without a provider it throws an error naming the one that's missing.
+ * `TryNadacContext` is optional: without it, the page doesn't offer the NADAC search.
+ */
 export { default } from "./FdaSearch.tsx";

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { useFdaSearchContext } from "../../Context/FdaSearchContext";
+import { useFdaSearchContext } from "../../Context/fdaSearchContexts";
 import { useSearchRules } from "../../hooks/useAppInit";
 import useFdaSearch, { type FdaResultView } from "../../hooks/useFdaSearch";
 import useRenameAfterSearch, { useRestoreTitleAfterClear } from "../../hooks/useRenameAfterSearch";

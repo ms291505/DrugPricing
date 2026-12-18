@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useNadacSearchContext } from "../Context/NadacSearchContext";
+import { useNadacSearchContext } from "../Context/nadacSearchContexts";
 import { useQuery } from "@tanstack/react-query";
 import { getNadacSearchResults } from "../api/nadacEndpoints";
 import { STALE_TIME, SEARCH_QUERY_KEYS } from "../library/constants";
