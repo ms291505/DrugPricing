@@ -2,7 +2,9 @@
 
 The [updated review](../reviews/2026-12-18-client-structure.md#1-make-a-search-safe-to-compose) puts search composition first. A caller can supply every required prop today and still get rows from one search and status from another. A new caller should be able to find the required providers at the page entry point, get a useful error if one is missing, and follow a single path from the query to the displayed rows.
 
-Plan five PRs to `dev` (1, 2, 3a, 3b, and 4). Keep PR 5 deferred. Catch missing providers first. Settle the request names before building a public interface around them. Consolidate search dependencies in the existing layouts first. Then support custom layouts, extract the standalone host and routes, and leave the storage cleanup for later. Paths below start at `client/src/`.
+**Target `client-structure` for every implementation PR in this plan.** Branch from the latest `client-structure` for PRs 1, 2, 3a, 3b, and 4. Once all five have merged and the combined changes pass the completion checks, open one PR from `client-structure` into `dev`. Deferred PR 5 does not block that merge.
+
+Catch missing providers first. Settle the request names before building a public interface around them. Consolidate search dependencies in the existing layouts first. Then support custom layouts, extract the standalone host and routes, and leave the storage cleanup for later. Paths below start at `client/src/`.
 
 Preserve the UI, network requests, and saved data. Defer explicit pin placement until [Workspace redo](../future-work.md#workspace-redo-2026-11-01) determines whether search tabs remain. New tab wrappers would be short-lived if collections replace search tabs. Keep the registry in place and avoid importing workspace components through the workspace index from the registry.
 
