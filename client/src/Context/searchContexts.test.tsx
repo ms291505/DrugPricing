@@ -13,6 +13,7 @@ import { FdaSearchContextProvider } from "./FdaSearchContext";
 import { useFdaSearchContext } from "./fdaSearchContexts";
 import { NadacSearchContextProvider } from "./NadacSearchContext";
 import { useNadacSearchContext } from "./nadacSearchContexts";
+import { usePinnedItems } from "./pinnedItemsContexts";
 import { BlankTabProvider, FdaTabProvider, NadacTabProvider } from "./TabProviders";
 
 type ReaderViewProps = {
@@ -78,6 +79,8 @@ function NadacReader({ name = "reader" }: { name?: string }) {
 const SOURCES = [
   {
     source: "fda" as const,
+    /** Product NDCs, dashed as the FDA sends them. */
+    ndcs: ["11111-111", "22222-222"],
     Provider: ({ children }: { children: ReactNode }) => <FdaSearchContextProvider>{children}</FdaSearchContextProvider>,
     TabProvider: FdaTabProvider,
     Reader: FdaReader,
@@ -88,6 +91,8 @@ const SOURCES = [
   },
   {
     source: "nadac" as const,
+    /** Package NDCs in NADAC's stored form. */
+    ndcs: ["1111111101", "2222222201"],
     Provider: ({ children }: { children: ReactNode }) => <NadacSearchContextProvider>{children}</NadacSearchContextProvider>,
     TabProvider: NadacTabProvider,
     Reader: NadacReader,
@@ -106,12 +111,21 @@ afterEach(() => {
 const reader = (name = "reader") => within(screen.getByRole("region", { name }));
 const press = (button: string, name?: string) => fireEvent.click(reader(name).getByRole("button", { name: button }));
 
-describe.each(SOURCES)("the $source search context", ({ source, Provider, TabProvider, Reader, missing, saveTab }) => {
-  /** Answers a POST with this many rows. */
-  const answer = (harness: ReturnType<typeof createSearchHarness>, index: number, ...ids: string[]) =>
+function PinsReader() {
+  return <p>pins: {usePinnedItems().length}</p>;
+}
+
+it("gives a blank tab an empty pin list", () => {
+  createSearchHarness().render(<BlankTabProvider tabId="blank"><PinsReader /></BlankTabProvider>);
+  expect(screen.getByText("pins: 0")).toBeTruthy();
+});
+
+describe.each(SOURCES)("the $source search context", ({ source, ndcs, Provider, TabProvider, Reader, missing, saveTab }) => {
+  /** Answers a POST with this many rows, up to the source's `ndcs`. */
+  const answer = (harness: ReturnType<typeof createSearchHarness>, index: number, rows: number) =>
     source === "fda"
-      ? harness.posts.fda[index].resolve(fdaResponse(...ids))
-      : harness.posts.nadac[index].resolve(nadacResponse(...ids));
+      ? harness.posts.fda[index].resolve(fdaResponse(...ndcs.slice(0, rows)))
+      : harness.posts.nadac[index].resolve(nadacResponse(...ndcs.slice(0, rows)));
 
   it("names the missing provider", () => {
     vi.spyOn(console, "error").mockImplementation(() => { }); // React logs the error it rethrows.
@@ -142,7 +156,7 @@ describe.each(SOURCES)("the $source search context", ({ source, Provider, TabPro
     harness.startup.resolve();
     await reader().findByText("search: not waiting");
     await waitFor(() => expect(harness.posts[source]).toHaveLength(1));
-    answer(harness, 0, "11111-111", "22222-222");
+    answer(harness, 0, 2);
     await reader().findByText("rows: 2");
     expect(harness.posts[source]).toHaveLength(1);
   });
@@ -158,7 +172,7 @@ describe.each(SOURCES)("the $source search context", ({ source, Provider, TabPro
 
     rerender(tab(true));
     await waitFor(() => expect(harness.posts[source]).toHaveLength(1));
-    answer(harness, 0, "11111-111");
+    answer(harness, 0, 1);
     await reader().findByText("rows: 1");
     expect(harness.posts[source]).toHaveLength(1);
   });
@@ -191,7 +205,7 @@ describe.each(SOURCES)("the $source search context", ({ source, Provider, TabPro
     harness.posts[source][0].refuse();
     await reader("left").findByText("refused: yes");
     expect(reader("right").getByText("refused: no")).toBeTruthy();
-    answer(harness, 1, "11111-111");
+    answer(harness, 1, 1);
     await reader("right").findByText("rows: 1");
     expect(reader("left").getByText("rows: none")).toBeTruthy();
     expect(harness.posts[source]).toHaveLength(2);

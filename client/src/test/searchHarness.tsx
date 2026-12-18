@@ -97,7 +97,8 @@ export function createSearchHarness({ startup = "ready" }: { startup?: "ready" |
   };
 
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
-    if (url.endsWith("/app-init")) return appInit.promise;
+    // A body can be read only once, so each request gets its own copy.
+    if (url.endsWith("/app-init")) return appInit.promise.then(response => response.clone());
     if (init?.method === "POST" && url.endsWith(SEARCH_PATHS.fda)) return receive("fda", init);
     if (init?.method === "POST" && url.endsWith(SEARCH_PATHS.nadac)) return receive("nadac", init);
     return Promise.reject(new Error(`The search harness has no answer for ${init?.method ?? "GET"} ${url}`));
