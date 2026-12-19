@@ -1,8 +1,7 @@
-import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useLastAsOfDate, useSearchRules } from "../../hooks/useAppInit.ts";
 import { NadacOfferContext } from "../../Context/searchNavigation";
-import { useNadacSearchContext } from "../../Context/nadacSearchContexts";
-import { useNadacSearchQuery, type NadacResultView } from "../../hooks/useNadacSearchQuery.ts";
+import type { NadacPanelInputs } from "../../hooks/useNadacSearchPage.ts";
 import useRenameAfterSearch, { useRestoreTitleAfterClear, useRetitleSearch } from "../../hooks/useRenameAfterSearch.ts";
 import { toStoredNadacNdc } from "../../library/ndc.ts";
 import { isBlockedNadacDescription, isValidNadacNdc, isValidNadacSearch, nadacTabTitle, nadacTabTitles } from "../../library/nadacSearch.ts";
@@ -11,7 +10,7 @@ import {
   clearNadacRefine, exclusionCount, nadacActiveFilterCount, NADAC_EXCLUSION_KEYS, resolveSearchDates, type BrandGeneric,
 } from "../../library/searchCriteria.ts";
 import { includeLabel } from "../../library/searchToasts.ts";
-import SearchPanel, { ChoiceField, ExclusionSelect, type SearchPanelLayout } from "../SearchPanel";
+import SearchPanel, { ChoiceField, ExclusionSelect, type SearchPanelSlots } from "../SearchPanel";
 
 const BRAND_GENERIC_OPTIONS: { value: BrandGeneric, label: string }[] = [
   { value: "all", label: "All" },
@@ -20,12 +19,8 @@ const BRAND_GENERIC_OPTIONS: { value: BrandGeneric, label: string }[] = [
 ];
 
 type Props = {
-  /** The result as the page shows it: the lists' options and the hidden counts. */
-  view: NadacResultView,
-  /** Forces the panel's layout (default: by its width). */
-  layout?: SearchPanelLayout,
-  navigation?: ReactNode,
-  standaloneAction?: ReactNode,
+  /** The page's search (`useNadacSearchPage`) and what the host adds to the panel. */
+  panel: NadacPanelInputs & SearchPanelSlots,
 };
 
 /**
@@ -34,9 +29,8 @@ type Props = {
  * search on screen, so it lights up when there is something to run. The tab is named after its
  * search until the user names it (`useRenameAfterSearch`).
  */
-export default function NadacSearchPanel({ view, layout, navigation, standaloneAction }: Props) {
-  const { criteria, setCriteria, search, clearSearch, waiting } = useNadacSearchContext();
-  const { isLoading, isError, refetch } = useNadacSearchQuery();
+export default function NadacSearchPanel({ panel }: Props) {
+  const { criteria, setCriteria, search, clearSearch, waiting, isLoading, isError, retry, options, hidden } = panel;
   const renameAfterSearch = useRenameAfterSearch();
   const restoreTitleAfterClear = useRestoreTitleAfterClear();
   // Null while app-init loads or after it failed: then the server decides.
@@ -101,7 +95,7 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   const handleSearch = () => {
     if (ndcError || !isValidNadacSearch(ndcDescription, searchNdc, rules)) return;
     // The search on screen failed: applying the same terms changes nothing, so run it again.
-    if (!changed) return void refetch();
+    if (!changed) return retry();
     renameAfterSearch(nadacTabTitle(ndcDescription, searchNdc, rules), appliedTitles);
     search(terms);
   };
@@ -118,9 +112,9 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   return (
     <SearchPanel
       label="NADAC search"
-      layout={layout}
-      navigation={navigation}
-      standaloneAction={standaloneAction}
+      layout={panel.layout}
+      navigation={panel.navigation}
+      standaloneAction={panel.standaloneAction}
       heading="Find a drug"
       description="Search NADAC prices by drug description or NDC."
       onSearch={handleSearch}
@@ -145,7 +139,7 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
         label: includeLabel("includeOtc"),
         checked: criteria.includeOtc,
         onChange: includeOtc => setCriteria(prev => ({ ...prev, includeOtc })),
-        hiddenCount: view.hidden.byInclude.includeOtc ?? 0,
+        hiddenCount: hidden.byInclude.includeOtc ?? 0,
       }]}
       refine={
         <ChoiceField
@@ -164,7 +158,7 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
               key="drug"
               label="Drug"
               noun="drugs"
-              options={view.options.excludedNdcDescriptions}
+              options={options.excludedNdcDescriptions}
               excluded={criteria.excludedNdcDescriptions}
               onChange={excludedNdcDescriptions => setCriteria(prev => ({ ...prev, excludedNdcDescriptions }))}
             />,
@@ -177,7 +171,7 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
               key="unit"
               label="Pricing unit"
               noun="units"
-              options={view.options.excludedUnits}
+              options={options.excludedUnits}
               excluded={criteria.excludedUnits}
               onChange={excludedUnits => setCriteria(prev => ({ ...prev, excludedUnits }))}
             />,

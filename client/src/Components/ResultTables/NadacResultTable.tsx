@@ -1,8 +1,7 @@
 import type { DateWindow } from "../../library/dates";
-import type { GridColDef } from "@mui/x-data-grid";
+import type { GridColDef, GridRowSelectionModel } from "@mui/x-data-grid";
 import { useMemo } from "react";
 import { useAsOfReference } from "../../hooks/useAppInit";
-import { useNadacSearchContext } from "../../Context/nadacSearchContexts";
 import type { NadacPrice } from "../../library/types";
 import { nadacRows, type NadacRow } from "../../library/resultRows";
 import { activityColumn } from "./activityColumn";
@@ -33,12 +32,13 @@ type Props = {
   nadacPrices: NadacPrice[],
   loading: boolean,
   dateWindow: DateWindow,
+  /** The rows picked for Line and Bar, from the search the rows are from. */
+  selection: GridRowSelectionModel,
+  onSelectionChange: (selection: GridRowSelectionModel) => void,
 }
 
 /** The NADAC search's results: one row per NDC. */
-export default function NadacResultTable({ nadacPrices, loading, dateWindow }: Props) {
-  const { selectedRows, setSelectedRows } = useNadacSearchContext();
-
+export default function NadacResultTable({ nadacPrices, loading, dateWindow, selection, onSelectionChange }: Props) {
   const reference = useAsOfReference(dateWindow);
   const rows = useMemo(() => nadacRows(nadacPrices, reference), [nadacPrices, reference]);
 
@@ -51,8 +51,8 @@ export default function NadacResultTable({ nadacPrices, loading, dateWindow }: P
       getRowId={getRowId}
       rowNoun="NDC"
       loading={loading}
-      selection={selectedRows}
-      onSelectionChange={setSelectedRows}
+      selection={selection}
+      onSelectionChange={onSelectionChange}
     />
   );
 }

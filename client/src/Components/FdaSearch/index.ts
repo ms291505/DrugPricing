@@ -12,6 +12,7 @@
  * A hook reads the providers above the component that calls it, never ones that component renders.
  * So set the providers up in one component and call `useFdaSearchContext` (or a hook that reads
  * it) in a child. Without a provider it throws an error naming the one that's missing.
+ * The page itself reads the search once (`useFdaSearchPage`) and passes it down.
  * `TryNadacContext` is optional: without it, the page doesn't offer the NADAC search.
  */
 export { default } from "./FdaSearch.tsx";

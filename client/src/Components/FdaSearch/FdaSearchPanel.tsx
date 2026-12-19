@@ -1,8 +1,6 @@
-import type { ReactNode } from "react";
 import { useState } from "react";
-import { useFdaSearchContext } from "../../Context/fdaSearchContexts";
 import { useSearchRules } from "../../hooks/useAppInit";
-import { useFdaSearchQuery, type FdaResultView } from "../../hooks/useFdaSearchQuery";
+import type { FdaPanelInputs } from "../../hooks/useFdaSearchPage";
 import useRenameAfterSearch, { useRestoreTitleAfterClear } from "../../hooks/useRenameAfterSearch";
 import {
   clearFdaRefine, exclusionCount, FDA_INCLUDE_KEYS, FDA_LIST_KEYS, fdaActiveFilterCount, fdaTabTitle, isValidFdaSearch,
@@ -12,7 +10,7 @@ import type { LabelerChoice } from "../../library/labelers";
 import { activityCategoryLabel, isActivityCategory } from "../../library/priceActivity";
 import { blockedTermMessage, isSearchableTerm, type SearchRules } from "../../library/searchRules";
 import { includeLabel } from "../../library/searchToasts";
-import SearchPanel, { ExclusionSelect, type SearchPanelLayout } from "../SearchPanel";
+import SearchPanel, { ExclusionSelect, type SearchPanelSlots } from "../SearchPanel";
 
 type ListField = { key: FdaListKey, label: string, noun: string, optionLabel?: (value: string) => string };
 
@@ -56,12 +54,8 @@ const withExcluded = (criteria: FdaCriteria, key: FdaListKey, excluded: string[]
     : { ...criteria, [key]: excluded };
 
 type Props = {
-  /** The result as the page shows it: the lists' options and the hidden counts. */
-  view: FdaResultView,
-  /** Forces the panel's layout (default: by its width). */
-  layout?: SearchPanelLayout,
-  navigation?: ReactNode,
-  standaloneAction?: ReactNode,
+  /** The page's search (`useFdaSearchPage`) and what the host adds to the panel. */
+  panel: FdaPanelInputs & SearchPanelSlots,
 };
 
 /**
@@ -70,9 +64,8 @@ type Props = {
  * on screen, so it lights up when there is something to run. The tab is named after its search
  * until the user names it (`useRenameAfterSearch`).
  */
-export default function FdaSearchPanel({ view, layout, navigation, standaloneAction }: Props) {
-  const { criteria, setCriteria, search, clearSearch, waiting } = useFdaSearchContext();
-  const { isLoading, isError, refetch } = useFdaSearchQuery();
+export default function FdaSearchPanel({ panel }: Props) {
+  const { criteria, setCriteria, search, clearSearch, waiting, isLoading, isError, retry, options, hidden } = panel;
   const renameAfterSearch = useRenameAfterSearch();
   const restoreTitleAfterClear = useRestoreTitleAfterClear();
   // Null while app-init loads or after it failed: then the server decides.
@@ -92,7 +85,7 @@ export default function FdaSearchPanel({ view, layout, navigation, standaloneAct
   const handleSearch = () => {
     if (!isValidFdaSearch(proprietaryName, nonProprietaryName, rules)) return;
     // The search on screen failed: applying the same name changes nothing, so run it again.
-    if (!changed) return void refetch();
+    if (!changed) return retry();
     renameAfterSearch(fdaTabTitle({ ...terms, labelers: criteria.labelers }), appliedTitle);
     search(terms);
   };
@@ -113,9 +106,9 @@ export default function FdaSearchPanel({ view, layout, navigation, standaloneAct
   return (
     <SearchPanel
       label="FDA search"
-      layout={layout}
-      navigation={navigation}
-      standaloneAction={standaloneAction}
+      layout={panel.layout}
+      navigation={panel.navigation}
+      standaloneAction={panel.standaloneAction}
       heading="Find a drug"
       description="Search the FDA directory by brand or generic name, then narrow results by dosage form, strength, route, or labeler and see NADAC prices by package or grouped into products."
       onSearch={handleSearch}
@@ -148,7 +141,7 @@ export default function FdaSearchPanel({ view, layout, navigation, standaloneAct
         label: includeLabel(key),
         checked: criteria[key],
         onChange: checked => setCriteria(prev => ({ ...prev, [key]: checked })),
-        hiddenCount: view.hidden.byInclude[key] ?? 0,
+        hiddenCount: hidden.byInclude[key] ?? 0,
       }))}
       moreFilters={LIST_GROUPS.map(group => ({
         label: group.label,
@@ -157,7 +150,7 @@ export default function FdaSearchPanel({ view, layout, navigation, standaloneAct
             key={key}
             label={label}
             noun={noun}
-            options={view.options[key]}
+            options={options[key]}
             optionLabel={optionLabel}
             excluded={criteria[key]}
             onChange={excluded => setCriteria(prev => withExcluded(prev, key, excluded))}

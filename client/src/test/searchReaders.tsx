@@ -1,13 +1,11 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { FdaSearchContextProvider } from "../Context/FdaSearchContext";
-import { useFdaSearchContext } from "../Context/fdaSearchContexts";
 import { NadacSearchContextProvider } from "../Context/NadacSearchContext";
-import { useNadacSearchContext } from "../Context/nadacSearchContexts";
 import { FdaTabProvider, NadacTabProvider } from "../Context/TabProviders";
 import useAppInit from "../hooks/useAppInit";
-import { useFdaSearchQuery, useRefinedFdaSearch } from "../hooks/useFdaSearchQuery";
-import { useNadacSearchQuery, useRefinedNadacSearch } from "../hooks/useNadacSearchQuery";
+import useFdaSearchPage from "../hooks/useFdaSearchPage";
+import useNadacSearchPage from "../hooks/useNadacSearchPage";
 import { isTooManyRows } from "../library/apiErrors";
 import { toDateInput, type ChartDates, type DateWindow } from "../library/dates";
 import { saveTabState } from "../library/persist";
@@ -70,9 +68,8 @@ function ReaderView({
 }
 
 function FdaReader({ name = "reader", drug = `${name} drug` }: ReaderProps) {
-  const { criteria, setCriteria, search, selectedRows, setSelectedRows, waiting } = useFdaSearchContext();
-  const { data, error } = useFdaSearchQuery();
-  const { products, dateWindow } = useRefinedFdaSearch();
+  const { panel: { search, waiting }, results } = useFdaSearchPage();
+  const { criteria, setCriteria, selectedRows, setSelectedRows, data, error, view: { products, dateWindow } } = results;
   return (
     <ReaderView
       name={name} drug={drug} term={criteria.proprietaryName} includeOtc={criteria.includeOtc} selectedIds={selectedRows.ids}
@@ -87,9 +84,8 @@ function FdaReader({ name = "reader", drug = `${name} drug` }: ReaderProps) {
 }
 
 function NadacReader({ name = "reader", drug = `${name} drug` }: ReaderProps) {
-  const { criteria, setCriteria, search, selectedRows, setSelectedRows, waiting } = useNadacSearchContext();
-  const { data, error } = useNadacSearchQuery();
-  const { prices, dateWindow } = useRefinedNadacSearch();
+  const { panel: { search, waiting }, results } = useNadacSearchPage();
+  const { criteria, setCriteria, selectedRows, setSelectedRows, data, error, view: { prices, dateWindow } } = results;
   return (
     <ReaderView
       name={name} drug={drug} term={criteria.ndcDescription} includeOtc={criteria.includeOtc} selectedIds={selectedRows.ids}

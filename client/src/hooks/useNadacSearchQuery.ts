@@ -1,14 +1,15 @@
 import { useMemo } from "react";
-import { useNadacSearchContext } from "../Context/nadacSearchContexts";
+import type { NadacSearchContextType } from "../Context/nadacSearchContexts";
 import { useQuery } from "@tanstack/react-query";
 import { getNadacSearchResults } from "../api/nadacEndpoints";
 import { SEARCH_STALE_TIME } from "../library/constants";
 import { FULL_WINDOW, type DateWindow } from "../library/dates";
 import {
   nadacFilterOptions, nadacHiddenCounts, refineNadac, snapToAsOfDates,
-  type HiddenCounts, type NadacExclusionKey,
+  type HiddenCounts, type NadacCriteria, type NadacExclusionKey,
 } from "../library/searchCriteria";
 import { searchQueryKey } from "../library/searchQueryKey";
+import type { NadacSearchResult } from "../api/types";
 import type { NadacPrice } from "../library/types";
 
 const EMPTY: NadacPrice[] = [];
@@ -33,9 +34,11 @@ export type NadacResultView = {
   loadedPrices: () => NadacPrice[],
 };
 
-/** The tab's loaded NADAC result: everything `load` asked for, before it's clipped or refined. */
-export function useNadacSearchQuery() {
-  const { load, searchEnabled } = useNadacSearchContext();
+/**
+ * One search's loaded NADAC result: everything `load` asked for, before it's clipped or refined.
+ * A page reads it through `useNadacSearchPage`, which keeps it with its search.
+ */
+export function useNadacSearchQuery({ load, searchEnabled }: Pick<NadacSearchContextType, "load" | "searchEnabled">) {
   return useQuery({
     queryKey: searchQueryKey("nadac", load),
     // The signal aborts a search a new one replaces (React Query drops the old query).
@@ -47,12 +50,15 @@ export function useNadacSearchQuery() {
 
 /**
  * The loaded NADAC result as the page shows it (`refineNadac`: clipped to the search's dates,
- * then filtered), with its dates, filter options and hidden counts. Call it once per page and
- * pass it down. Chart provenance and colors read the loaded result (`useNadacChartOrigin`).
+ * then filtered), with its dates, filter options and hidden counts. `useNadacSearchPage` calls it
+ * once per page, with the response and the search it answers, and passes it down. Chart provenance
+ * and colors read the loaded result (`useNadacChartOrigin`).
  */
-export function useRefinedNadacSearch(): NadacResultView {
-  const { data } = useNadacSearchQuery();
-  const { criteria, requested } = useNadacSearchContext();
+export function useRefinedNadacSearch({ data, criteria, requested }: {
+  data: NadacSearchResult | undefined,
+  criteria: NadacCriteria,
+  requested: NadacSearchContextType["requested"],
+}): NadacResultView {
   const dates = requested?.dates ?? FULL_WINDOW;
   const prices = data?.prices ?? EMPTY;
   return useMemo(() => {
