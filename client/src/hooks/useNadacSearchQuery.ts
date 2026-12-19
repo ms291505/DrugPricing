@@ -2,12 +2,13 @@ import { useMemo } from "react";
 import { useNadacSearchContext } from "../Context/nadacSearchContexts";
 import { useQuery } from "@tanstack/react-query";
 import { getNadacSearchResults } from "../api/nadacEndpoints";
-import { STALE_TIME, SEARCH_QUERY_KEYS } from "../library/constants";
+import { SEARCH_STALE_TIME } from "../library/constants";
 import { FULL_WINDOW, type DateWindow } from "../library/dates";
 import {
   nadacFilterOptions, nadacHiddenCounts, refineNadac, snapToAsOfDates,
   type HiddenCounts, type NadacExclusionKey,
 } from "../library/searchCriteria";
+import { searchQueryKey } from "../library/searchQueryKey";
 import type { NadacPrice } from "../library/types";
 
 const EMPTY: NadacPrice[] = [];
@@ -32,15 +33,15 @@ export type NadacResultView = {
   loadedPrices: () => NadacPrice[],
 };
 
-/** The tab's loaded NADAC result: everything `loaded` asked for, before it's clipped or refined. */
-export function useNadacSearch() {
-  const { loaded, searchEnabled } = useNadacSearchContext();
+/** The tab's loaded NADAC result: everything `load` asked for, before it's clipped or refined. */
+export function useNadacSearchQuery() {
+  const { load, searchEnabled } = useNadacSearchContext();
   return useQuery({
-    queryKey: [SEARCH_QUERY_KEYS.nadac, loaded],
+    queryKey: searchQueryKey("nadac", load),
     // The signal aborts a search a new one replaces (React Query drops the old query).
-    queryFn: async ({ signal }) => getNadacSearchResults(loaded!, signal),
-    enabled: loaded !== null && searchEnabled,
-    staleTime: STALE_TIME.default,
+    queryFn: async ({ signal }) => getNadacSearchResults(load!, signal),
+    enabled: load !== null && searchEnabled,
+    staleTime: SEARCH_STALE_TIME,
   });
 }
 
@@ -50,7 +51,7 @@ export function useNadacSearch() {
  * pass it down. Chart provenance and colors read the loaded result (`useNadacChartOrigin`).
  */
 export function useRefinedNadacSearch(): NadacResultView {
-  const { data } = useNadacSearch();
+  const { data } = useNadacSearchQuery();
   const { criteria, requested } = useNadacSearchContext();
   const dates = requested?.dates ?? FULL_WINDOW;
   const prices = data?.prices ?? EMPTY;

@@ -4,7 +4,7 @@ import { useFdaSearchContext } from "../Context/fdaSearchContexts";
 import { fdaProductsToNadacPrices } from "../library/fdaDataToNadacPrices";
 import type { FdaResultDetailLevel } from "../library/types";
 import type { ChartOrigin } from "../library/explorerItems";
-import useFdaSearch from "./useFdaSearch";
+import { useFdaSearchQuery } from "./useFdaSearchQuery";
 
 const EMPTY: never[] = [];
 
@@ -15,7 +15,7 @@ const EMPTY: never[] = [];
  */
 export default function useFdaChartOrigin(level?: FdaResultDetailLevel): ChartOrigin {
   const { criteria, fdaResultDetailLevel } = useFdaSearchContext();
-  const { data } = useFdaSearch();
+  const { data } = useFdaSearchQuery();
   const seriesLevel = level ?? fdaResultDetailLevel;
 
   const resultPrices = useMemo(

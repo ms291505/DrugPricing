@@ -16,8 +16,8 @@ export type FdaSearchContextType = {
   clearSearch: () => void;
   /** What the criteria ask for; its dates clip the result. See `useSearchLoad`. */
   requested: FdaLoad | null;
-  /** What the query fetches: `requested`, or a wider load that holds it. */
-  loaded: FdaLoad | null;
+  /** The load the query fetches: `requested`, or a wider one that holds it. Set before any response. */
+  load: FdaLoad | null;
   /** What the user's last Search asked for; the result toasts' key. */
   lastSearch: FdaLoad | null;
   /** True while a Search waits for app-init. */
@@ -27,7 +27,7 @@ export type FdaSearchContextType = {
   setFdaResultDetailLevel: (level: FdaResultDetailLevel) => void;
   selectedRows: GridRowSelectionModel;
   setSelectedRows: Dispatch<SetStateAction<GridRowSelectionModel>>;
-  /** False while the tab hasn't been shown yet; `useFdaSearch` waits for it. */
+  /** False while the tab hasn't been shown yet; `useFdaSearchQuery` waits for it. */
   searchEnabled: boolean;
 }
 
@@ -42,7 +42,7 @@ FdaSearchContext.displayName = "FdaSearch";
 
 /**
  * The nearest search above the calling component. Throws without a provider. A provider's own
- * null values aren't errors: `requested` and `loaded` are null without a search and until app-init
+ * null values aren't errors: `requested` and `load` are null without a search and until app-init
  * settles.
  */
 export const useFdaSearchContext = (): FdaSearchContextType => {

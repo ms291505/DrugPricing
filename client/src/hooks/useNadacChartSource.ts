@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ChartSource } from "../library/explorerItems";
-import type { NadacResultView } from "./useNadacSearch";
+import type { NadacResultView } from "./useNadacSearchQuery";
 import useNadacChartOrigin from "./useNadacChartOrigin";
 import useSeriesColors from "./useSeriesColors";
 

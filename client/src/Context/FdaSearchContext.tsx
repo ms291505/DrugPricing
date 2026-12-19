@@ -3,7 +3,6 @@ import { DEFAULT_FDA_DETAIL_LEVEL, type FdaResultDetailLevel } from "../library/
 import type { GridRowSelectionModel } from "@mui/x-data-grid";
 import { applyFdaSearch, createFdaCriteria, fdaLoadHolds, fdaLoadRequest, type FdaTerms } from "../library/searchCriteria";
 import useSearchLoad from "../hooks/useSearchLoad";
-import { SEARCH_QUERY_KEYS } from "../library/constants";
 import { FdaSearchContext, type FdaSearchInitialState } from "./fdaSearchContexts";
 
 type ProviderProps = {
@@ -14,8 +13,8 @@ type ProviderProps = {
 };
 
 export const FdaSearchContextProvider = ({ children, initial, searchEnabled = true }: ProviderProps) => {
-  const { criteria, setCriteria, search: load, clear, requested, loaded, lastSearch, waiting } = useSearchLoad(
-    initial?.criteria ?? createFdaCriteria(), fdaLoadRequest, applyFdaSearch, SEARCH_QUERY_KEYS.fda, fdaLoadHolds);
+  const { criteria, setCriteria, search: runSearch, clear, requested, load, lastSearch, waiting } = useSearchLoad(
+    initial?.criteria ?? createFdaCriteria(), fdaLoadRequest, applyFdaSearch, "fda", fdaLoadHolds);
   const [fdaResultDetailLevel, setDetailLevelState] = useState<FdaResultDetailLevel>(initial?.detailLevel ?? DEFAULT_FDA_DETAIL_LEVEL);
 
   const [selectedRows, setSelectedRows] = useState<GridRowSelectionModel>({ type: "include", ids: new Set() });
@@ -31,9 +30,9 @@ export const FdaSearchContextProvider = ({ children, initial, searchEnabled = tr
   // A new search clears the selection, as Clear search does: its rows are another search's. A
   // restored tab's first load and a change of dates don't come through here.
   const search = useCallback((fields: FdaTerms) => {
-    load(fields);
+    runSearch(fields);
     setSelectedRows({ type: "include", ids: new Set() });
-  }, [load]);
+  }, [runSearch]);
 
   const clearSearch = useCallback(() => {
     clear(createFdaCriteria());
@@ -47,7 +46,7 @@ export const FdaSearchContextProvider = ({ children, initial, searchEnabled = tr
       search,
       clearSearch,
       requested,
-      loaded,
+      load,
       lastSearch,
       waiting,
       fdaResultDetailLevel,

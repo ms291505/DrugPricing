@@ -5,7 +5,7 @@ import type { FdaName } from "../library/drugNames";
 import type { FdaProductSearchResult } from "../library/types";
 import type { LabelerGroup } from "../library/labelers";
 
-export const getAdvancedFdaSearchReqults = async (
+export const getFdaSearchResults = async (
   request: AdvancedFdaSearchRequest,
   signal?: AbortSignal,
 ): Promise<FdaProductSearchResult> => {

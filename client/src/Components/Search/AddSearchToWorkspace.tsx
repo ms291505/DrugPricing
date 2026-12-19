@@ -7,8 +7,8 @@ import { useWorkspaceActions, useWorkspaceReadOnly } from "../../Context/workspa
 import { useFdaSearchContext } from "../../Context/fdaSearchContexts";
 import { useNadacSearchContext } from "../../Context/nadacSearchContexts";
 import { usePinnedItems } from "../../Context/pinnedItemsContexts";
-import useFdaSearch from "../../hooks/useFdaSearch";
-import { useNadacSearch } from "../../hooks/useNadacSearch";
+import { useFdaSearchQuery } from "../../hooks/useFdaSearchQuery";
+import { useNadacSearchQuery } from "../../hooks/useNadacSearchQuery";
 import { fdaTabTitle, nadacSearchLabel } from "../../library/searchCriteria";
 import { copySearchToWorkspace } from "../../library/workspaceSearch";
 import type { DateWindow } from "../../library/dates";
@@ -55,21 +55,21 @@ function AddSearchToWorkspace({ state, dates, title, status }: {
 }
 
 export function AddFdaSearchToWorkspace() {
-  const { criteria, requested, loaded, fdaResultDetailLevel } = useFdaSearchContext();
-  const { isSuccess } = useFdaSearch();
+  const { criteria, requested, load, fdaResultDetailLevel } = useFdaSearchContext();
+  const { isSuccess } = useFdaSearchQuery();
   const pinnedItems = usePinnedItems();
   return (
     <AddSearchToWorkspace state={{ type: "fda", criteria, detailLevel: fdaResultDetailLevel, pinnedItems }}
-      dates={requested?.dates} title={fdaTabTitle(criteria)} status={loaded === null ? "idle" : isSuccess ? "ready" : "pending"} />
+      dates={requested?.dates} title={fdaTabTitle(criteria)} status={load === null ? "idle" : isSuccess ? "ready" : "pending"} />
   );
 }
 
 export function AddNadacSearchToWorkspace() {
-  const { criteria, requested, loaded } = useNadacSearchContext();
-  const { isSuccess } = useNadacSearch();
+  const { criteria, requested, load } = useNadacSearchContext();
+  const { isSuccess } = useNadacSearchQuery();
   const pinnedItems = usePinnedItems();
   return (
     <AddSearchToWorkspace state={{ type: "nadac", criteria, pinnedItems }}
-      dates={requested?.dates} title={nadacSearchLabel(criteria).toUpperCase()} status={loaded === null ? "idle" : isSuccess ? "ready" : "pending"} />
+      dates={requested?.dates} title={nadacSearchLabel(criteria).toUpperCase()} status={load === null ? "idle" : isSuccess ? "ready" : "pending"} />
   );
 }

@@ -133,6 +133,31 @@ contract the user sees.
   dates (`useNewSearchResult`). App-wide toasts are failed storage writes, another window's
   changes, and Pin.
 
+### What stays in memory
+
+Saved state and its keys are in the
+[`persisted-state`](../.agents/skills/persisted-state/SKILL.md#where-each-kind-of-state-lives)
+skill. Everything else lives only as long as its owner:
+
+| Owner | What stays in memory |
+| --- | --- |
+| Panel | Unapplied text, until the panel unmounts or the draft is reset |
+| Results | Unpinned chart definitions (`useAddedCharts`), until they reset or the results unmount |
+| Search provider | The selection. A Search, Clear search, or a change of FDA detail level clears it |
+| Page | The refined view, derived from the response and the applied criteria (`useRefined…Search`) |
+| Query client | Responses, which can outlive the components that asked for them. A reload starts a new client |
+
+- **`requested`, `load`, and the response are three things.** `requested` is what the criteria ask
+  for, and its dates clip the result. `load` is the request the query fetches: `requested`, or a
+  wider one that holds it, set before any response arrives. `data` and `result` name responses.
+- **`useFdaSearchQuery` and `useNadacSearchQuery` read the response for `load`.** Every call under
+  one provider shares one request, so more calls don't mean more POSTs. Build a search's query key
+  only with `searchQueryKey`: `useSearchLoad` looks up a refused load (422) by the same key.
+- **A response is fresh for ten minutes** after it arrives (`SEARCH_STALE_TIME`). Once nothing
+  reads it, React Query's default `gcTime` removes it after five, so switching searches and coming
+  back six minutes later can fetch again. A hidden page that's still mounted keeps reading its own.
+- Query keys hold search terms. Keep keys and responses in memory, and terms out of URLs and logs.
+
 ## Charts and results
 
 - **Never put two pricing units on one axis** (`UnitSplit`) **or in one figure.** A few products
@@ -217,5 +242,7 @@ Tests run with `TZ=America/Chicago`, so local-time date bugs fail.
 - **Component tests** (`*.test.tsx`, React Testing Library) start with
   `// @vitest-environment jsdom`. `src/test/searchHarness.tsx` renders search components with the
   real providers, hooks, and API code over a controlled `fetch`: the test answers app-init and each
-  search POST, and counts the POSTs by source. Use stand-ins for grids and charts. jsdom has no
+  search POST, and counts the POSTs by source. `src/test/searchReaders.tsx` has small readers of
+  each search's state, for tests that run on both sources without the pages. Use stand-ins for
+  grids and charts. jsdom has no
   layout, so check grid sizes, chart rendering, scrolling, and responsive layouts in the browser.

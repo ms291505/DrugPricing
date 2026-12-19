@@ -15,15 +15,15 @@ export type NadacSearchContextType = {
   clearSearch: () => void;
   /** What the criteria ask for; its dates clip the result. See `useSearchLoad`. */
   requested: NadacLoad | null;
-  /** What the query fetches: `requested`, or a wider load that holds it. */
-  loaded: NadacLoad | null;
+  /** The load the query fetches: `requested`, or a wider one that holds it. Set before any response. */
+  load: NadacLoad | null;
   /** What the user's last Search asked for; the result toasts' key. */
   lastSearch: NadacLoad | null;
   /** True while a Search waits for app-init. */
   waiting: boolean;
   selectedRows: GridRowSelectionModel;
   setSelectedRows: Dispatch<SetStateAction<GridRowSelectionModel>>;
-  /** False while the tab hasn't been shown yet; `useNadacSearch` waits for it. */
+  /** False while the tab hasn't been shown yet; `useNadacSearchQuery` waits for it. */
   searchEnabled: boolean;
 }
 
@@ -37,7 +37,7 @@ NadacSearchContext.displayName = "NadacSearch";
 
 /**
  * The nearest search above the calling component. Throws without a provider. A provider's own
- * null values aren't errors: `requested` and `loaded` are null without a search and until app-init
+ * null values aren't errors: `requested` and `load` are null without a search and until app-init
  * settles.
  */
 export const useNadacSearchContext = (): NadacSearchContextType => {

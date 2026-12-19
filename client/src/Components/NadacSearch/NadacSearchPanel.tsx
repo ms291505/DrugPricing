@@ -2,7 +2,7 @@ import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type 
 import { useLastAsOfDate, useSearchRules } from "../../hooks/useAppInit.ts";
 import { NadacOfferContext } from "../../Context/searchNavigation";
 import { useNadacSearchContext } from "../../Context/nadacSearchContexts";
-import { useNadacSearch, type NadacResultView } from "../../hooks/useNadacSearch.ts";
+import { useNadacSearchQuery, type NadacResultView } from "../../hooks/useNadacSearchQuery.ts";
 import useRenameAfterSearch, { useRestoreTitleAfterClear, useRetitleSearch } from "../../hooks/useRenameAfterSearch.ts";
 import { toStoredNadacNdc } from "../../library/ndc.ts";
 import { isBlockedNadacDescription, isValidNadacNdc, isValidNadacSearch, nadacTabTitle, nadacTabTitles } from "../../library/nadacSearch.ts";
@@ -36,7 +36,7 @@ type Props = {
  */
 export default function NadacSearchPanel({ view, layout, navigation, standaloneAction }: Props) {
   const { criteria, setCriteria, search, clearSearch, waiting } = useNadacSearchContext();
-  const { isLoading, isError, refetch } = useNadacSearch();
+  const { isLoading, isError, refetch } = useNadacSearchQuery();
   const renameAfterSearch = useRenameAfterSearch();
   const restoreTitleAfterClear = useRestoreTitleAfterClear();
   // Null while app-init loads or after it failed: then the server decides.

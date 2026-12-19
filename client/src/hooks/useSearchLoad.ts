@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { isTooManyRows } from "../library/apiErrors";
 import type { DateWindow } from "../library/dates";
 import { nextLoad, type LoadContext } from "../library/searchCriteria";
+import { searchQueryKey } from "../library/searchQueryKey";
+import type { SearchSource } from "../library/types";
 import { useLoadContext } from "./useAppInit";
 
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -13,7 +15,7 @@ const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringi
  * @param initial - the criteria restored from storage, or a new tab's defaults
  * @param loadRequest - the type's `*LoadRequest`; module-level, so it's stable
  * @param applySearch - the type's `apply*Search`; module-level, so it's stable
- * @param queryKey - the first element of the search's query key (`SEARCH_QUERY_KEYS`)
+ * @param source - whose query fetches the load (`searchQueryKey`)
  * @param holds - whether a load holds a request (`nextLoad`); module-level, so it's stable
  * @returns
  * - `criteria`, the applied criteria. Every field but the text terms is written with
@@ -22,9 +24,9 @@ const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringi
  *   to. Null without a search, and until app-init settles (its date presets count back from the
  *   last as-of date, and its rules decide whether the terms are a search: a tab restored with
  *   "tablet" doesn't search once they arrive).
- * - `loaded`, what the query fetches: `requested`, or a wider load that already holds it
+ * - `load`, the request the query fetches: `requested`, or a wider load that already holds it
  *   (`nextLoad`), so narrowing the dates doesn't fetch, unless the server refused that load as
- *   too large.
+ *   too large. It is set before any response arrives.
  * - `lastSearch`, what the user's last Search asked for: the key for the result toasts
  *   (`useNewSearchResult`). Null until then, so a restored tab's re-run doesn't count as a new
  *   result, and neither does a change of dates.
@@ -36,8 +38,8 @@ export default function useSearchLoad<C, F, L extends { dates: DateWindow }>(
   initial: C,
   loadRequest: (criteria: C, context: LoadContext) => L | null,
   applySearch: (applied: C, fields: F) => C,
-  queryKey: string,
-  holds?: (loaded: L, requested: L) => boolean,
+  source: SearchSource,
+  holds?: (load: L, requested: L) => boolean,
 ) {
   const loadContext = useLoadContext();
   const [criteria, setCriteria] = useState(initial);
@@ -58,10 +60,10 @@ export default function useSearchLoad<C, F, L extends { dates: DateWindow }>(
   const queryCache = useQueryClient().getQueryCache();
   const heldRefused = useSyncExternalStore(
     useCallback(onChange => queryCache.subscribe(onChange), [queryCache]),
-    () => held !== null && isTooManyRows(queryCache.find({ queryKey: [queryKey, held], exact: true })?.state.error),
+    () => held !== null && isTooManyRows(queryCache.find({ queryKey: searchQueryKey(source, held), exact: true })?.state.error),
   );
-  const loaded = nextLoad(held, requested, heldRefused, holds);
-  if (loaded !== held) setHeld(loaded);
+  const load = nextLoad(held, requested, heldRefused, holds);
+  if (load !== held) setHeld(load);
 
   if (waiting && loadContext !== null) {
     setWaiting(false);
@@ -86,5 +88,5 @@ export default function useSearchLoad<C, F, L extends { dates: DateWindow }>(
     setWaiting(false);
   }, []);
 
-  return { criteria, setCriteria, search, clear, requested, loaded, lastSearch, waiting };
+  return { criteria, setCriteria, search, clear, requested, load, lastSearch, waiting };
 }

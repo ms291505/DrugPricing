@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { NadacResultTable } from "../ResultTables";
-import { useNadacSearch, type NadacResultView } from "../../hooks/useNadacSearch";
+import { useNadacSearchQuery, type NadacResultView } from "../../hooks/useNadacSearchQuery";
 import useNadacChartSource from "../../hooks/useNadacChartSource";
 import useNewSearchResult from "../../hooks/useNewSearchResult";
 import usePriceChangeScans from "../../hooks/usePriceChangeScans";
@@ -27,8 +27,8 @@ type Props = {
  * search, don't re-render every NADAC tab's results.
  */
 export default memo(function NadacResults({ view }: Props) {
-  const { isLoading, isSuccess, error } = useNadacSearch();
-  const { criteria, loaded, lastSearch, selectedRows, setCriteria } = useNadacSearchContext();
+  const { isLoading, isSuccess, error } = useNadacSearchQuery();
+  const { criteria, load, lastSearch, selectedRows, setCriteria } = useNadacSearchContext();
   const resultKey = useNewSearchResult(lastSearch, isSuccess);
   const { prices, dateWindow, hidden } = view;
   // Every chart and price change list draws packages, so the page has one source.
@@ -44,7 +44,7 @@ export default memo(function NadacResults({ view }: Props) {
     [prices, isLoading, dateWindow],
   );
 
-  if (loaded === null) return null;
+  if (load === null) return null;
 
   const hint = isSuccess && packageCount === 0 ? hiddenResultsHint(hidden) : null;
 
