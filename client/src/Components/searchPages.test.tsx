@@ -14,7 +14,7 @@ import useNadacSearchPage, { type NadacStandaloneActionProps } from "../hooks/us
 import { toDateInput } from "../library/dates";
 import { formatItemSource } from "../library/explorerItems";
 import { saveWorkspace } from "../library/persist";
-import type { FdaProductDetail, NadacPrice, SearchSource } from "../library/types";
+import type { NadacPrice, SearchSource } from "../library/types";
 import { createSearchHarness } from "../test/searchHarness";
 import { answer, reader, SOURCES } from "../test/searchReaders";
 import { darkTheme } from "../theme";
@@ -31,32 +31,27 @@ import Workspace from "./Workspace";
  */
 
 type TableProps = {
+  rows: object[],
+  getRowId: (row: object) => string,
   loading: boolean,
   selection: { ids: ReadonlySet<unknown> },
   onSelectionChange: (selection: { type: "include", ids: Set<string> }) => void,
 };
 
-vi.mock("./ResultTables", () => {
-  const Table = ({ ids, loading, selection, onSelectionChange }: TableProps & { ids: string[] }) => (
-    <div>
-      <p>rows: {ids.join(", ") || "none"}</p>
-      <p>table: {loading ? "loading" : "settled"}</p>
-      <p>selected: {[...selection.ids].join(", ") || "none"}</p>
-      <button onClick={() => onSelectionChange({ type: "include", ids: new Set(ids.slice(0, 1)) })}>Select first row</button>
-    </div>
-  );
-  return {
-    FdaPackageResultTable: ({ products, ...props }: TableProps & { products: FdaProductDetail[] }) => (
-      <Table ids={products.flatMap(product => product.fdaPackageDetails.map(pack => pack.ndcPackageCode))} {...props} />
-    ),
-    FdaProductResultTable: ({ products, ...props }: TableProps & { products: FdaProductDetail[] }) => (
-      <Table ids={products.map(product => product.productNdc)} {...props} />
-    ),
-    NadacResultTable: ({ nadacPrices, ...props }: TableProps & { nadacPrices: NadacPrice[] }) => (
-      <Table ids={[...new Set(nadacPrices.map(price => price.ndc))]} {...props} />
-    ),
-  };
-});
+// Only the grid's own component, so each source's real table builds the rows and wires the selection.
+vi.mock("./ResultTables/ResultTable", () => ({
+  default: ({ rows, getRowId, loading, selection, onSelectionChange }: TableProps) => {
+    const ids = rows.map(getRowId);
+    return (
+      <div>
+        <p>rows: {ids.join(", ") || "none"}</p>
+        <p>table: {loading ? "loading" : "settled"}</p>
+        <p>selected: {[...selection.ids].join(", ") || "none"}</p>
+        <button onClick={() => onSelectionChange({ type: "include", ids: new Set(ids.slice(0, 1)) })}>Select first row</button>
+      </div>
+    );
+  },
+}));
 
 vi.mock("./Charts/LineViz", () => ({
   default: ({ nadacPrices, colors }: { nadacPrices: NadacPrice[], colors: Map<string, string> }) => (
@@ -185,8 +180,9 @@ describe.each(SOURCES)("the $source search page", sourceCase => {
     expect(page("page").getByText("table: loading")).toBeTruthy();
     expect(page("page").getByRole("heading", { name: "Results: “outer drug”" })).toBeTruthy();
 
-    answer(harness, source, 1 - inner, [first]);
-    await page("page").findByText(`rows: ${rowId(first)}`);
+    // Two series to the nearer search's one, so the pin's count says whose result it compares with.
+    answer(harness, source, 1 - inner, [first, second]);
+    await page("page").findByText(`rows: ${rowId(first)}, ${rowId(second)}`);
     expect(page("page").getByText("table: settled")).toBeTruthy();
 
     click("page", "Select first row");
@@ -196,12 +192,15 @@ describe.each(SOURCES)("the $source search page", sourceCase => {
     click("page", "Line chart of 1 selected");
     await page("page").findByText(`line of: ${rowId(first)}`);
     click("page", "Pin the added line chart");
-    expect(page("page").getByText(/^pin: .*· 1 · from “outer drug”$/)).toBeTruthy();
+    expect(page("page").getByText(/^pin: .*· 1 of 2 · from “outer drug”$/)).toBeTruthy();
 
     if (source === "fda") {
       click("page", "Products");
-      expect(page("page").getByText(`rows: ${first}`)).toBeTruthy();
+      expect(page("page").getByText(`rows: ${first}, ${second}`)).toBeTruthy();
       expect(page("page").getByText("selected: none")).toBeTruthy();
+      click("page", "Select first row");
+      expect(page("page").getByText(`selected: ${first}`)).toBeTruthy();
+      expect(reader("inner").getByText("selected: none")).toBeTruthy();
     }
   });
 
