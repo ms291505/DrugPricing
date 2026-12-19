@@ -8,17 +8,19 @@ rules are in [CHARTS.md](CHARTS.md), and result tables and price activity are in
 
 ## Map
 
-`src/App.tsx` (router, theme, React Query) · `src/api/` (calls; `types.ts` maps wire types to
-domain types, including date strings to `Date`) · `src/library/` (domain types and pure logic,
-unit tested) · `src/hooks/` · `src/Context/` (global and per-tab state; per-tab provider stacks in
-`TabProviders.tsx`) · `src/theme.ts` (every color) · `src/library/constants.ts`.
+`src/App.tsx` (router, theme, React Query, global providers) · `src/shell/` (every destination in
+`AppRoutes.tsx`; the bar, grid, and pages that stay mounted in `AppShell.tsx`) · `src/api/`
+(calls; `types.ts` maps wire types to domain types, including date strings to `Date`) ·
+`src/library/` (domain types and pure logic, unit tested) · `src/hooks/` · `src/Context/` (global
+and per-tab state; per-tab provider stacks in `TabProviders.tsx`) · `src/theme.ts` (every color) ·
+`src/library/constants.ts`.
 
 Every context lives in `src/Context/`, even one with a single provider and reader such as
 `pageVisibility.ts`, so others can find and reuse it.
 
 Feature folders in `src/Components/`: `Workspace/` (the primary UI), `NadacSearch/`, `FdaSearch/`,
-`SearchPanel/` and `ResultsSection/` (the frames and fields both search pages are built from),
-`Charts/`, `ExplorerGrid/` (the card system both pages share), `ResultTables/`, plus supporting
+`StandaloneSearch/` (the host of the two `/search` pages), `SearchPanel/` and `ResultsSection/`
+(the frames and fields both search pages are built from), `Charts/`, `ExplorerGrid/` (the card system both pages share), `ResultTables/`, plus supporting
 UI. Each search page is its panel (`*SearchPanel`), its results (`*Results`, in a
 `ResultsSection`), and `PinnedSection`. A results page's charts read a `ChartSource` (its shown
 prices, loaded prices, origin, colors, and dates at one series level). NADAC has one; FDA has two,
@@ -81,6 +83,18 @@ When results are missing:
 `Collection/` is a proof of concept: a registered tab type the tab creator doesn't offer (see
 "Workspace redo" in [docs/future-work.md](../docs/future-work.md)).
 
+## Routes and the shell
+
+- **Every destination is in the route list in `shell/AppRoutes.tsx`,** redirects and the pages
+  that stay mounted included. The entries for those pages (`/workspace`, `/search/:source`) draw
+  nothing: `AppShell` keeps the pages mounted and shows the one on screen, each in a `KeptPage`
+  that holds its visibility and scroll position.
+- **A new ordinary page goes inside the `OrdinaryPage` route,** which gives it row one of the
+  shell's grid. Don't put that box around the whole list: empty, it would cover a kept page. A page
+  that opens at its top also goes in `AppShell`'s scroll reset.
+- **Opening Help directly mounts no workspace,** so it restores and prunes nothing. The first visit
+  to any other page mounts the shell, which then stays on every route, Help included.
+
 ## Workspace
 
 `WorkspaceContext` owns the tabs, `layoutMode`, and `paneAssignment`; `TabInstance` renders a
@@ -113,10 +127,10 @@ tab's provider and page from `library/tabTypeRegistry.ts`. Hidden tabs stay moun
 
 ## Standalone Search
 
-- `/search/fda` and `/search/nadac` mount each source on its first visit, then keep it mounted
-  across all routes (`KeptPage`). `/search` returns to the last source (FDA at first). Bare and
-  unknown addresses always show Welcome, and the legacy `/fda-search` and `/nadac-search`
-  addresses redirect.
+- `StandaloneSearchHost` mounts `/search/fda` and `/search/nadac` each on its first visit, then
+  keeps it mounted across all routes. It owns the visits, the handoff to NADAC, and the shared
+  pins. `/search` returns to the last source (FDA at first). Bare and unknown addresses always
+  show Welcome, and the legacy `/fda-search` and `/nadac-search` addresses redirect.
 - Source tabs and Add search to workspace are in the standalone search panels only; workspace
   tabs omit them.
 - Empty FDA results offer a one-click handoff to standalone NADAC

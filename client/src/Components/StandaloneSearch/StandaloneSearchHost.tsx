@@ -7,7 +7,7 @@ import { StandalonePinsProvider } from "../../Context/StandaloneSearchProviders"
 import { hiddenPaneSx } from "../../library/paneVisibility";
 import type { SearchSource } from "../../library/types";
 import PinnedSection from "../ExplorerGrid/PinnedSection";
-import KeptPage from "../KeptPage";
+import KeptPage from "../../shell/KeptPage";
 import StandaloneSearch from "./StandaloneSearch";
 
 /**
