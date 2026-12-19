@@ -1,5 +1,6 @@
 import { createContext, useContext, type Dispatch, type SetStateAction } from "react";
 import type { GridRowSelectionModel } from "@mui/x-data-grid";
+import type { SearchAction } from "../library/searchAction";
 import type { NadacCriteria, NadacLoad, NadacTerms } from "../library/searchCriteria";
 
 // The provider is `NadacSearchContextProvider` (`NadacSearchContext.tsx`); this module holds no
@@ -9,16 +10,18 @@ export type NadacSearchContextType = {
   /** The applied criteria. Every field applies at once but the text terms, which change through `search`. */
   criteria: NadacCriteria;
   setCriteria: Dispatch<SetStateAction<NadacCriteria>>;
-  /** The Search button: applies the form's text terms. */
-  search: (fields: NadacTerms) => void;
+  /** Runs a search for these text terms, as the Search button does. Returns its action's id (`lastAction`). */
+  search: (fields: NadacTerms) => number;
   /** Clear search: every field back to a new tab's, so nothing loads. Pins and the tab stay. */
   clearSearch: () => void;
   /** What the criteria ask for; its dates clip the result. See `useSearchLoad`. */
   requested: NadacLoad | null;
   /** The load the query fetches: `requested`, or a wider one that holds it. Set before any response. */
   load: NadacLoad | null;
-  /** What the user's last Search asked for; the result toasts' key. */
+  /** What the user's last Search asked for; the added charts reset with it. */
   lastSearch: NadacLoad | null;
+  /** The user's last Search or Clear search, which the result toast announces or takes down. */
+  lastAction: SearchAction | null;
   /** True while a Search waits for app-init. */
   waiting: boolean;
   selectedRows: GridRowSelectionModel;

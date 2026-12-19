@@ -1,13 +1,13 @@
-import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useLastAsOfDate, useSearchRules } from "../../hooks/useAppInit.ts";
-import { NadacOfferContext } from "../../Context/searchNavigation";
 import type { NadacPanelInputs } from "../../hooks/useNadacSearchPage.ts";
-import useRenameAfterSearch, { useRestoreTitleAfterClear, useRetitleSearch } from "../../hooks/useRenameAfterSearch.ts";
+import useRenameAfterSearch, { useRestoreTitleAfterClear } from "../../hooks/useRenameAfterSearch.ts";
 import { toStoredNadacNdc } from "../../library/ndc.ts";
 import { isBlockedNadacDescription, isValidNadacNdc, isValidNadacSearch, nadacTabTitle, nadacTabTitles } from "../../library/nadacSearch.ts";
 import { blockedTermMessage } from "../../library/searchRules.ts";
 import {
   clearNadacRefine, exclusionCount, nadacActiveFilterCount, NADAC_EXCLUSION_KEYS, resolveSearchDates, type BrandGeneric,
+  type NadacTerms,
 } from "../../library/searchCriteria.ts";
 import { includeLabel } from "../../library/searchToasts.ts";
 import SearchPanel, { ChoiceField, ExclusionSelect, type SearchPanelSlots } from "../SearchPanel";
@@ -30,7 +30,7 @@ type Props = {
  * search until the user names it (`useRenameAfterSearch`).
  */
 export default function NadacSearchPanel({ panel }: Props) {
-  const { criteria, setCriteria, search, clearSearch, waiting, isLoading, isError, retry, options, hidden } = panel;
+  const { criteria, setCriteria, search, clearSearch, waiting, isLoading, isError, retry, options, hidden, draftUpdate, onDraftUpdated } = panel;
   const renameAfterSearch = useRenameAfterSearch();
   const restoreTitleAfterClear = useRestoreTitleAfterClear();
   // Null while app-init loads or after it failed: then the server decides.
@@ -40,23 +40,19 @@ export default function NadacSearchPanel({ panel }: Props) {
   const { forDisplay: lastAsOfDate } = useLastAsOfDate();
   const suggestDates = useMemo(() => resolveSearchDates(criteria.dates, lastAsOfDate), [criteria.dates, lastAsOfDate]);
 
-  const offer = useContext(NadacOfferContext);
   // A restored tab shows the search it re-ran. Its NDC is the stored (converted) form.
   const [draft, setDraft] = useState(() => ({
     ndcDescription: criteria.ndcDescription,
     ndc: criteria.ndc,
   }));
-  const appliedOffer = useRef<typeof offer>(null);
-  const applyHandoff = useEffectEvent((description: string) => {
-    setDraft({ ndcDescription: description, ndc: "" });
-    if (isValidNadacSearch(description, "", rules)) search({ ndcDescription: description, ndc: "" });
+  // Only an explicit handoff replaces the draft. The page has already run its search.
+  const takeDraftUpdate = useEffectEvent((terms: NadacTerms) => {
+    setDraft(terms);
+    onDraftUpdated();
   });
-  // Only an explicit handoff replaces the draft and runs a search.
   useEffect(() => {
-    if (!offer || appliedOffer.current === offer) return;
-    appliedOffer.current = offer;
-    applyHandoff(offer.description);
-  }, [offer]);
+    if (draftUpdate) takeDraftUpdate(draftUpdate);
+  }, [draftUpdate]);
   const { ndcDescription, ndc } = draft;
   const setNdcDescription = (ndcDescription: string) => setDraft(prev => ({ ...prev, ndcDescription }));
   const setNdc = (ndc: string) => setDraft(prev => ({ ...prev, ndc }));
@@ -74,23 +70,9 @@ export default function NadacSearchPanel({ panel }: Props) {
   const changed = terms.ndcDescription !== criteria.ndcDescription || terms.ndc !== criteria.ndc;
 
   // The title the search on screen gave the tab, which the next search or a clear may replace.
-  // It leaves out the generic-word rule, so a restored "tablet" tab still knows its title.
-  const appliedTitle = nadacTabTitle(criteria.ndcDescription, criteria.ndc, rules);
-  // Before the rules arrive, either title it could have given ("TAB" or "NDC 3089321").
+  // It leaves out the generic-word rule, so a restored "tablet" tab still knows its title. Before
+  // the rules arrive, either title it could have given ("TAB" or "NDC 3089321").
   const appliedTitles = nadacTabTitles(criteria.ndcDescription, criteria.ndc, rules);
-
-  // A search made before app-init answered was titled without the rules, which can change its
-  // title: "tab" with an NDC is "TAB" without them, but they drop a description that short and
-  // search the NDC alone. Retitle the tab once they arrive, unless the user has renamed it.
-  const retitleSearch = useRetitleSearch();
-  const hadRules = useRef(rules !== null);
-  const onRulesArrive = useEffectEvent(() =>
-    retitleSearch(nadacTabTitle(criteria.ndcDescription, criteria.ndc, null), appliedTitle));
-  useEffect(() => {
-    if (rules === null || hadRules.current) return;
-    hadRules.current = true;
-    onRulesArrive();
-  }, [rules]);
 
   const handleSearch = () => {
     if (ndcError || !isValidNadacSearch(ndcDescription, searchNdc, rules)) return;

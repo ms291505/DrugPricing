@@ -2,17 +2,12 @@ import { memo, useMemo } from "react";
 import { NadacResultTable } from "../ResultTables";
 import type { NadacResultsInputs } from "../../hooks/useNadacSearchPage";
 import useNadacChartSource from "../../hooks/useNadacChartSource";
-import useNewSearchResult from "../../hooks/useNewSearchResult";
 import usePriceChangeScans from "../../hooks/usePriceChangeScans";
 import useAddedCharts from "../../hooks/useAddedCharts";
 import { hiddenResultsHint, nadacResultsLabel, revealNadac } from "../../library/searchCriteria";
-import { foundMessage, type Noun } from "../../library/searchToasts";
+import { NADAC_ROW_NOUN } from "../../library/searchToasts";
 import { selectedChartPrices } from "../../library/chartSeries";
-import SearchResultToast from "../ui/SearchResultToast";
 import ResultsSection, { HiddenResultsNotice, ResultCards, ResultsReport, ResultsToolbar, TooManyRowsNotice } from "../ResultsSection";
-import { isTooManyRows } from "../../library/apiErrors";
-
-const PACKAGES: Noun = ["package", "packages"];
 
 type Props = {
   /** One search's result, status and actions (`useNadacSearchPage`). */
@@ -27,12 +22,10 @@ type Props = {
  * search, don't re-render every NADAC tab's results.
  */
 export default memo(function NadacResults({ results }: Props) {
-  const { view, load, isLoading, isSuccess, error, criteria, setCriteria, selectedRows, setSelectedRows, lastSearch } = results;
-  const resultKey = useNewSearchResult(lastSearch, isSuccess);
+  const { view, load, isLoading, isSuccess, refusal, rowCount, criteria, setCriteria, selectedRows, setSelectedRows, lastSearch } = results;
   const { prices, dateWindow, hidden } = view;
   // Every chart and price change list draws packages, so the page has one source.
   const source = useNadacChartSource(results);
-  const packageCount = useMemo(() => new Set(prices.map(price => price.ndc)).size, [prices]);
   const scans = usePriceChangeScans(prices);
   const chartPrices = useMemo(() => selectedChartPrices(source.prices, selectedRows.ids), [source.prices, selectedRows]);
   // A new search or Clear search makes the rows another result's.
@@ -44,25 +37,25 @@ export default memo(function NadacResults({ results }: Props) {
 
   if (load === null) return null;
 
-  const hint = isSuccess && packageCount === 0 ? hiddenResultsHint(hidden) : null;
+  const hint = isSuccess && rowCount === 0 ? hiddenResultsHint(hidden) : null;
 
   return (
-    <>
-      <SearchResultToast resultKey={resultKey} message={foundMessage(packageCount, hidden.total, PACKAGES)} />
-      <ResultsSection
-        searchLabel={nadacResultsLabel(criteria)}
-        toolbar={compact => (
-          <ResultsToolbar source={source} chartPrices={chartPrices} selectedCount={selectedRows.ids.size} charts={charts} scans={scans}
-            compact={compact} />
-        )}
-        status={compact => <ResultsReport scans={scans} charts={charts} chartSource={source} compact={compact} />}
-        notice={isTooManyRows(error)
-          ? <TooManyRowsNotice message={error.message} />
-          : hint && <HiddenResultsNotice hint={hint} noun={PACKAGES} onShow={() => setCriteria(prev => revealNadac(prev, hint))} />}
-        table={table}
-      >
-        <ResultCards chartSource={source} charts={charts} packageSource={source} scans={scans} />
-      </ResultsSection>
-    </>
+    <ResultsSection
+      searchLabel={nadacResultsLabel(criteria)}
+      toolbar={compact => (
+        <ResultsToolbar source={source} chartPrices={chartPrices} selectedCount={selectedRows.ids.size} charts={charts} scans={scans}
+          compact={compact} />
+      )}
+      status={compact => <ResultsReport scans={scans} charts={charts} chartSource={source} compact={compact} />}
+      notice={
+        <>
+          {refusal !== undefined && <TooManyRowsNotice message={refusal} />}
+          {hint && <HiddenResultsNotice hint={hint} noun={NADAC_ROW_NOUN} onShow={() => setCriteria(prev => revealNadac(prev, hint))} />}
+        </>
+      }
+      table={table}
+    >
+      <ResultCards chartSource={source} charts={charts} packageSource={source} scans={scans} />
+    </ResultsSection>
   );
 });

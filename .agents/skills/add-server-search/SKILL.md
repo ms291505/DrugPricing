@@ -56,7 +56,8 @@ also in the root [AGENTS.md](../../../AGENTS.md#privacy), because other edits ca
    cache but leaves writing it to `CacheWarmingService` (in the backlog); don't copy that.
 10. **Show the refusal in the client** as `TooManyRowsNotice` above the results, not a toast:
     the client's API call throws an `ApiError`, `isTooManyRows` (`library/apiErrors.ts`) picks it
-    out, and the search page renders the server's `message`. Add the request and response wire
+    out, and the search page renders the server's `message` (in the results, or above a custom
+    layout). Add the request and response wire
     types to `client/src/api/types.ts`, converting date strings to `Date`.
 
 Layering: the endpoint parses and validates through the service, the service holds the logic, and
