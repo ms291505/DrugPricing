@@ -1,14 +1,40 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
-import { act, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ThemeProvider } from "@mui/material/styles";
+import { act, screen, waitFor } from "@testing-library/react";
+import TabInstance from "../Components/Workspace/TabInstance";
+import { usePageVisible } from "../Context/pageVisibility";
+import type { WorkspaceTab } from "../library/tabType";
 import type { SearchSource } from "../library/types";
 import { createSearchHarness, type ResponseRow } from "../test/searchHarness";
 import { answer, press, reader, SOURCES } from "../test/searchReaders";
+import { darkTheme } from "../theme";
 
 /*
  * Which loads each search sends and which it answers from the query cache. The rule itself
  * (`nextLoad`) is tested in `searchCriteria.test.ts`; here it runs against the real cache.
  */
+
+// `TabInstance` gets the real tab providers with a reader in place of each page and its grids.
+vi.mock("../library/tabTypeRegistry", async () => {
+  // The mock runs before this file's imports, so it loads the readers itself.
+  const readers = await import("../test/searchReaders");
+  return {
+    tabTypeRegistry: Object.fromEntries(readers.SOURCES.map(({ source, TabProvider, Reader }) => [source, {
+      Provider: TabProvider,
+      Content: () => (
+        <>
+          <PageState />
+          <Reader />
+        </>
+      ),
+    }])),
+  };
+});
+
+function PageState() {
+  return <p>page: {usePageVisible() ? "shown" : "hidden"}</p>;
+}
 
 /** The first and last dates one POST asked for. FDA's are widened after the key is built. */
 const sentDates = ({ posts }: ReturnType<typeof createSearchHarness>, source: SearchSource, index: number) => {
@@ -95,7 +121,7 @@ describe.each(SOURCES)("$source search requests", ({ source, ndcs, Provider, Tab
     expect(harness.posts[source]).toHaveLength(1);
   });
 
-  it("runs a restored tab's search when the tab is first shown, and not again while it's fresh", async () => {
+  it("holds a restored search until it's enabled, and doesn't fetch a fresh one again when re-enabled", async () => {
     saveTab("restored", "atorvastatin");
     const harness = createSearchHarness();
     const tab = (active: boolean) => <TabProvider tabId="restored" active={active}><Reader /></TabProvider>;
@@ -114,6 +140,37 @@ describe.each(SOURCES)("$source search requests", ({ source, ndcs, Provider, Tab
     await settle();
     rerender(tab(true));
     await settle();
+    expect(reader().getByText("rows: 2")).toBeTruthy();
+    expect(harness.posts[source]).toHaveLength(1);
+  });
+
+  it("runs a restored tab's search when the tab is first shown, and not again after hiding and showing it", async () => {
+    saveTab("restored", "atorvastatin");
+    const harness = createSearchHarness();
+    const workspaceTab: WorkspaceTab = { id: "restored", type: source, title: "Restored" };
+    const tab = (shown: boolean) => (
+      <ThemeProvider theme={darkTheme}>
+        <TabInstance workspaceTab={workspaceTab} visible={shown} onScreen={shown} />
+      </ThemeProvider>
+    );
+    const { rerender } = harness.render(tab(false));
+    await reader().findByText("startup: success");
+    await settle();
+    expect(screen.getByText("page: hidden")).toBeTruthy();
+    expect(harness.posts[source]).toHaveLength(0);
+
+    rerender(tab(true));
+    expect(screen.getByText("page: shown")).toBeTruthy();
+    await waitFor(() => expect(harness.posts[source]).toHaveLength(1));
+    answer(harness, source, 0, rows);
+    await reader().findByText("rows: 2");
+
+    rerender(tab(false));
+    await settle();
+    expect(screen.getByText("page: hidden")).toBeTruthy();
+    rerender(tab(true));
+    await settle();
+    expect(screen.getByText("page: shown")).toBeTruthy();
     expect(reader().getByText("rows: 2")).toBeTruthy();
     expect(harness.posts[source]).toHaveLength(1);
   });
