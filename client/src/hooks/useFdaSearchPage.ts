@@ -29,8 +29,11 @@ export type FdaResultsInputs =
     data: FdaProductSearchResult | undefined,
     isLoading: boolean,
     isSuccess: boolean,
-    /** Why the server refused the search as too large, where the results say it: null in a custom layout. */
-    refusal: string | null,
+    /**
+     * Why the server refused the search as too large, or null. Undefined in a custom layout, whose
+     * page says it, so the results don't mount a notice of their own.
+     */
+    refusal: string | null | undefined,
     /** Rows in the table. */
     rowCount: number,
     detailLevel: FdaResultDetailLevel,
@@ -65,7 +68,7 @@ export default function useFdaSearchPage({ refusalInResults = true }: { refusalI
   const view = useRefinedFdaSearch({ data, criteria, requested, detailLevel });
   const rowCount = useMemo(() => fdaRowCount({ products: view.products }, detailLevel), [view.products, detailLevel]);
   const errors = splitSearchError(error);
-  const shownRefusal = refusalInResults ? errors.refusal : null;
+  const shownRefusal = refusalInResults ? errors.refusal : undefined;
 
   const panel: FdaPanelInputs = {
     criteria, setCriteria, search, clearSearch, waiting,
@@ -79,7 +82,7 @@ export default function useFdaSearchPage({ refusalInResults = true }: { refusalI
   const action: FdaStandaloneActionProps = { criteria, dates: requested?.dates, detailLevel, status: searchStatus(load, isSuccess) };
 
   const feedback: SearchFeedback = {
-    ...errors, lastAction, found: isSuccess ? foundMessage(rowCount, view.hidden.total, FDA_ROW_NOUNS[detailLevel]) : null,
+    ...errors, lastAction, load, found: isSuccess ? foundMessage(rowCount, view.hidden.total, FDA_ROW_NOUNS[detailLevel]) : null,
   };
 
   return { panel, results, action, feedback };

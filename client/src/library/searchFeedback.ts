@@ -9,7 +9,9 @@ export type SearchFeedback = {
   refusal: string | null,
   /** The search or clear that `found` belongs to, for `SearchResultToast`. */
   lastAction: SearchAction | null,
-  /** What the search found ("12 packages found"), once it succeeds. */
+  /** The request on screen, for `SearchResultToast`: compared by identity, never read. */
+  load: object | null,
+  /** What the search found ("12 packages found"), once it succeeds. Null once a handoff is about to replace it. */
   found: string | null,
 };
 

@@ -62,7 +62,7 @@ export default memo(function FdaResults({ results }: Props) {
         <>
           <NadacHandoffNotice result={isSuccess ? narrowedData : undefined} dateWindow={dateWindow} load={load}
             labelersPicked={criteria.labelers.length > 0} />
-          <TooManyRowsNotice message={refusal} />
+          {refusal !== undefined && <TooManyRowsNotice message={refusal} />}
           {hint && <HiddenResultsNotice hint={hint} noun={FDA_ROW_NOUNS[detailLevel]} onShow={() => setCriteria(prev => revealFda(prev, hint))} />}
         </>
       }

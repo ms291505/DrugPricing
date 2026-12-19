@@ -261,6 +261,38 @@ describe.each(SOURCES)("the mounted $source page", sourceCase => {
     answer(harness, source, 1, [ndcs[0]]);
     await page().findByText("table: 1 rows");
     expect(page().queryByText("Failed with 422")).toBeNull();
+    await settle();
+    expect(announced).toEqual([]);
+
+    run("other drug");
+    await sent(harness, 3);
+    answer(harness, source, 2, ndcs);
+    await waitFor(() => expect(announced).toEqual([found(2)]));
+  });
+
+  it("announces a failed search that succeeds when run again, but not once its dates change", async () => {
+    const harness = createSearchHarness();
+    harness.render(app(<TabProvider tabId="blank"><Page /></TabProvider>));
+    await settle();
+    run("some drug");
+    await sent(harness, 1);
+    harness.posts[source][0].reject(400);
+    await waitFor(() => expect(searchButton().disabled).toBe(false));
+    fireEvent.click(searchButton());
+    await sent(harness, 2);
+    answer(harness, source, 1, [ndcs[0]]);
+    await waitFor(() => expect(announced).toEqual([found(1)]));
+
+    run("other drug");
+    await sent(harness, 3);
+    harness.posts[source][2].reject(400);
+    await waitFor(() => expect(searchButton().disabled).toBe(false));
+    pickDates("All");
+    await sent(harness, 4);
+    answer(harness, source, 3, ndcs);
+    await page().findByText("table: 2 rows");
+    await settle();
+    expect(announced).toHaveLength(1);
   });
 
   it("keeps the search and its result while a custom layout switches, and reports errors in both", async () => {
@@ -329,6 +361,8 @@ describe.each(SOURCES)("the mounted $source page", sourceCase => {
     switchView();
     expect(page().getByText(/^table:/)).toBeTruthy();
     expect(page().getByText("Failed with 422")).toBe(notice);
+    // The results add no empty notice of their own (their other status regions are spans).
+    expect(page().getAllByRole("status").filter(region => region.tagName === "DIV")).toEqual([notice.closest("[role=status]")]);
     switchView();
     expect(page().getByText("Failed with 422")).toBe(notice);
     expect(shownToasts()).toEqual([]);
@@ -336,11 +370,12 @@ describe.each(SOURCES)("the mounted $source page", sourceCase => {
     pickDates("3 months");
     await sent(harness, 2);
     answer(harness, source, 1, [ndcs[0]]);
-    await waitFor(() => expect(announced).toEqual([found(1)]));
+    await settle();
     expect(page().queryByText("Failed with 422")).toBeNull();
     switchView();
     expect(page().getByText("table: 1 rows")).toBeTruthy();
     expect(page().queryByText("Failed with 422")).toBeNull();
+    expect(announced).toEqual([]);
   });
 
   it("clears a refusal with Clear search", async () => {
@@ -387,6 +422,71 @@ describe("the mounted NADAC page", () => {
     await settle();
     expect(announced).toHaveLength(2);
     expect(harness.posts.nadac).toHaveLength(1);
+  });
+
+  it("drops a waiting announcement when the page is shown with a handoff that replaces it", async () => {
+    const harness = createSearchHarness();
+    const view = (visible: boolean, offer: NadacOffer | null) =>
+      app(<TabProvider tabId="blank"><NadacSearch /></TabProvider>, { visible, offer });
+    const { rerender } = harness.render(view(true, null));
+    await settle();
+    type("Description", "first drug");
+    fireEvent.click(searchButton());
+    await waitFor(() => expect(harness.posts.nadac).toHaveLength(1));
+    rerender(view(false, null));
+    answer(harness, "nadac", 0, [ndcs[0]]);
+    await page().findByText("table: 1 rows");
+
+    rerender(view(true, { description: "eliquis" }));
+    await waitFor(() => expect(harness.posts.nadac).toHaveLength(2));
+    await settle();
+    expect(announced).toEqual([]);
+    answer(harness, "nadac", 1, ndcs);
+    await waitFor(() => expect(announced).toEqual([expect.stringMatching(/^2 packages found/)]));
+    await settle();
+    expect(announced).toHaveLength(1);
+  });
+
+  it("still announces a waiting result when the handoff isn't a search", async () => {
+    const harness = createSearchHarness();
+    const view = (visible: boolean, offer: NadacOffer | null) =>
+      app(<TabProvider tabId="blank"><NadacSearch /></TabProvider>, { visible, offer });
+    const { rerender } = harness.render(view(true, null));
+    await settle();
+    type("Description", "first drug");
+    fireEvent.click(searchButton());
+    await waitFor(() => expect(harness.posts.nadac).toHaveLength(1));
+    rerender(view(false, null));
+    answer(harness, "nadac", 0, [ndcs[0]]);
+    await page().findByText("table: 1 rows");
+    rerender(view(true, { description: "tab" }));
+    expect(announced).toHaveLength(1);
+  });
+
+  it.each([
+    ["failed", (post: { reject: (status: number) => void }) => post.reject(400), "Failed with 400"],
+    ["was refused", (post: { refuse: () => void }) => post.refuse(), "Failed with 422"],
+  ] as const)("runs a repeated handoff again when its search %s", async (_, fail, message) => {
+    const harness = createSearchHarness();
+    const view = (offer: NadacOffer | null) => app(<TabProvider tabId="blank"><NadacSearch /></TabProvider>, { offer });
+    const { rerender } = harness.render(view(null));
+    await settle();
+    const offer = { description: "eliquis" };
+    rerender(view(offer));
+    await waitFor(() => expect(harness.posts.nadac).toHaveLength(1));
+    fail(harness.posts.nadac[0]);
+    await screen.findByText(message);
+    rerender(view(offer));
+    await settle();
+    expect(harness.posts.nadac).toHaveLength(1);
+
+    rerender(view({ description: "eliquis" }));
+    await waitFor(() => expect(harness.posts.nadac).toHaveLength(2));
+    expect(screen.queryByText(message)).toBeNull();
+    answer(harness, "nadac", 1, [ndcs[0]]);
+    await waitFor(() => expect(announced).toHaveLength(1));
+    await settle();
+    expect(harness.posts.nadac).toHaveLength(2);
   });
 
   it("puts a handoff that isn't a search in the draft without running it", async () => {

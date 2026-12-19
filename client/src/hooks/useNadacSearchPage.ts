@@ -34,8 +34,11 @@ export type NadacResultsInputs =
     data: NadacSearchResult | undefined,
     isLoading: boolean,
     isSuccess: boolean,
-    /** Why the server refused the search as too large, where the results say it: null in a custom layout. */
-    refusal: string | null,
+    /**
+     * Why the server refused the search as too large, or null. Undefined in a custom layout, whose
+     * page says it, so the results don't mount a notice of their own.
+     */
+    refusal: string | null | undefined,
     /** Rows in the table. */
     rowCount: number,
   };
@@ -66,8 +69,8 @@ export default function useNadacSearchPage({ refusalInResults = true }: { refusa
   const view = useRefinedNadacSearch({ data, criteria, requested });
   const rowCount = useMemo(() => new Set(view.prices.map(price => price.ndc)).size, [view.prices]);
   const errors = splitSearchError(error);
-  const shownRefusal = refusalInResults ? errors.refusal : null;
-  const { draftUpdate, onDraftUpdated } = useNadacOffer(search, lastAction);
+  const shownRefusal = refusalInResults ? errors.refusal : undefined;
+  const { draftUpdate, onDraftUpdated, incoming } = useNadacOffer({ search, lastAction, isError, refetch });
 
   const panel: NadacPanelInputs = {
     criteria, setCriteria, search, clearSearch, waiting,
@@ -82,7 +85,9 @@ export default function useNadacSearchPage({ refusalInResults = true }: { refusa
   const action: NadacStandaloneActionProps = { criteria, dates: requested?.dates, status: searchStatus(load, isSuccess) };
 
   const feedback: SearchFeedback = {
-    ...errors, lastAction, found: isSuccess ? foundMessage(rowCount, view.hidden.total, NADAC_ROW_NOUN) : null,
+    ...errors, lastAction, load,
+    // A handoff about to run replaces this search, so its result is no longer news.
+    found: isSuccess && !incoming ? foundMessage(rowCount, view.hidden.total, NADAC_ROW_NOUN) : null,
   };
 
   return { panel, results, action, feedback };

@@ -49,7 +49,8 @@ export default function FdaSearch({
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, minHeight: 0, width: "100%" }}>
       {/* Always mounted, so what they do doesn't depend on the panel or the results. */}
       <QueryErrorToast error={feedback.error} />
-      <SearchResultToast action={feedback.lastAction} message={feedback.found} />
+      <SearchResultToast action={feedback.lastAction} load={feedback.load} failed={feedback.error !== null || feedback.refusal !== null}
+        message={feedback.found} />
       {renderLayout ? (
         <>
           <TooManyRowsNotice message={feedback.refusal} />

@@ -49,7 +49,7 @@ export default memo(function NadacResults({ results }: Props) {
       status={compact => <ResultsReport scans={scans} charts={charts} chartSource={source} compact={compact} />}
       notice={
         <>
-          <TooManyRowsNotice message={refusal} />
+          {refusal !== undefined && <TooManyRowsNotice message={refusal} />}
           {hint && <HiddenResultsNotice hint={hint} noun={NADAC_ROW_NOUN} onShow={() => setCriteria(prev => revealNadac(prev, hint))} />}
         </>
       }

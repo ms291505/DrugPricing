@@ -67,7 +67,8 @@ folder's `index.ts`.
   state (see [What stays in memory](#what-stays-in-memory)); a host that needs the panel's draft or
   the results' charts mounts both and hides one.
 - The page shows its toasts outside the callback, and pins stay in `pinnedSection`. A refusal shows
-  once: in the results when stacked, or above the callback's output (`results.refusal` is then null).
+  once: in the results when stacked, or above the callback's output (`results.refusal` is then
+  undefined, and the results mount no notice).
 
 When results are missing:
 
@@ -163,13 +164,15 @@ contract the user sees.
   width, like the dialogs).
 - React Query doesn't refetch on focus or reconnect: every mounted tab would refetch at once.
 - **A search's toasts show only while its page is on screen** (`PageVisibleContext`): a workspace
-  tab while shown on the workspace route, a standalone page while mounted. Errors come back each
+  tab while shown on the workspace route, a standalone page while visible. Errors come back each
   time the page is shown. A result toast ("N products found") shows once per Search, waiting if it
   arrived while hidden, and never for the search a restored tab re-runs on load, for a change of
-  dates, or for a failed search run again after its result was announced. It goes by the search's
-  `lastAction` (`library/searchAction.ts`): each Search and handoff is a new action, even for the
-  same terms. Clear search takes the toast down and cancels one still waiting. App-wide toasts are
-  failed storage writes, another window's changes, and Pin.
+  dates (even one that recovers a failed or refused search), or for a failed search run again after
+  its result was announced. It goes by the search's `lastAction` (`library/searchAction.ts`): each
+  Search and handoff is a new action, even for the same terms, and a repeated handoff whose search
+  failed runs it again. Clear search takes the toast down and cancels one still waiting, and a
+  handoff replaces one still waiting. App-wide toasts are failed storage writes, another window's
+  changes, and Pin.
 - **A search refused as too large (422) has a notice, not a toast** (`TooManyRowsNotice`). Keep it
   mounted with a null message before the refusal: its status region is what announces it.
 
