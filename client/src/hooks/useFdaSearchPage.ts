@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { useFdaSearchContext, type FdaSearchContextType } from "../Context/fdaSearchContexts";
 import type { DateWindow } from "../library/dates";
+import { splitSearchError, type SearchFeedback } from "../library/searchFeedback";
+import { FDA_ROW_NOUNS, foundMessage } from "../library/searchToasts";
 import { searchStatus, type SearchStatus } from "../library/searchStatus";
-import type { FdaCriteria } from "../library/searchCriteria";
+import { fdaRowCount, type FdaCriteria } from "../library/searchCriteria";
 import type { FdaProductSearchResult, FdaResultDetailLevel } from "../library/types";
 import { useFdaSearchQuery, useRefinedFdaSearch, type FdaResultView } from "./useFdaSearchQuery";
 
@@ -27,7 +29,10 @@ export type FdaResultsInputs =
     data: FdaProductSearchResult | undefined,
     isLoading: boolean,
     isSuccess: boolean,
-    error: Error | null,
+    /** Why the server refused the search as too large, where the results say it: null in a custom layout. */
+    refusal: string | null,
+    /** Rows in the table. */
+    rowCount: number,
     detailLevel: FdaResultDetailLevel,
     setDetailLevel: (level: FdaResultDetailLevel) => void,
   };
@@ -47,14 +52,20 @@ export type FdaStandaloneActionProps = {
  * actions can't come from two searches. Call it once per page, under the search provider.
  *
  * `results` keeps its identity until something in it changes, for the memoized `FdaResults`.
+ *
+ * @param refusalInResults - whether the results say the search was refused as too large. False for
+ *   a custom layout, whose page says it, so it shows without the results and never twice.
  */
-export default function useFdaSearchPage() {
+export default function useFdaSearchPage({ refusalInResults = true }: { refusalInResults?: boolean } = {}) {
   const {
-    criteria, setCriteria, search, clearSearch, requested, load, lastSearch, waiting,
+    criteria, setCriteria, search, clearSearch, requested, load, lastSearch, lastAction, waiting,
     fdaResultDetailLevel: detailLevel, setFdaResultDetailLevel: setDetailLevel, selectedRows, setSelectedRows, searchEnabled,
   } = useFdaSearchContext();
   const { data, isLoading, isSuccess, isError, error, refetch } = useFdaSearchQuery({ load, searchEnabled });
   const view = useRefinedFdaSearch({ data, criteria, requested, detailLevel });
+  const rowCount = useMemo(() => fdaRowCount({ products: view.products }, detailLevel), [view.products, detailLevel]);
+  const errors = splitSearchError(error);
+  const shownRefusal = refusalInResults ? errors.refusal : null;
 
   const panel: FdaPanelInputs = {
     criteria, setCriteria, search, clearSearch, waiting,
@@ -62,10 +73,14 @@ export default function useFdaSearchPage() {
     isLoading, isError, retry: () => void refetch(),
   };
   const results = useMemo((): FdaResultsInputs => ({
-    view, data, load, isLoading, isSuccess, error,
+    view, data, load, isLoading, isSuccess, refusal: shownRefusal, rowCount,
     criteria, setCriteria, selectedRows, setSelectedRows, detailLevel, setDetailLevel, lastSearch,
-  }), [view, data, load, isLoading, isSuccess, error, criteria, setCriteria, selectedRows, setSelectedRows, detailLevel, setDetailLevel, lastSearch]);
+  }), [view, data, load, isLoading, isSuccess, shownRefusal, rowCount, criteria, setCriteria, selectedRows, setSelectedRows, detailLevel, setDetailLevel, lastSearch]);
   const action: FdaStandaloneActionProps = { criteria, dates: requested?.dates, detailLevel, status: searchStatus(load, isSuccess) };
 
-  return { panel, results, action };
+  const feedback: SearchFeedback = {
+    ...errors, lastAction, found: isSuccess ? foundMessage(rowCount, view.hidden.total, FDA_ROW_NOUNS[detailLevel]) : null,
+  };
+
+  return { panel, results, action, feedback };
 }

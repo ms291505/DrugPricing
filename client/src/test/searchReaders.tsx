@@ -6,7 +6,6 @@ import { FdaTabProvider, NadacTabProvider } from "../Context/TabProviders";
 import useAppInit from "../hooks/useAppInit";
 import useFdaSearchPage from "../hooks/useFdaSearchPage";
 import useNadacSearchPage from "../hooks/useNadacSearchPage";
-import { isTooManyRows } from "../library/apiErrors";
 import { toDateInput, type ChartDates, type DateWindow } from "../library/dates";
 import { saveTabState } from "../library/persist";
 import { createFdaCriteria, createNadacCriteria } from "../library/searchCriteria";
@@ -35,7 +34,7 @@ type ReaderViewProps = Required<ReaderProps> & {
   /** The rows and dates the page would show: the refined view. */
   shownRows: number,
   shownDates: DateWindow,
-  error: unknown,
+  refused: boolean,
   onSearch: (term: string) => void,
   onIncludeOtc: () => void,
   onNarrowDates: (dates: ChartDates) => void,
@@ -44,7 +43,7 @@ type ReaderViewProps = Required<ReaderProps> & {
 
 /** One provider's state as text, and its actions as buttons. */
 function ReaderView({
-  name, drug, term, includeOtc, selectedIds, waiting, rows, shownRows, shownDates, error,
+  name, drug, term, includeOtc, selectedIds, waiting, rows, shownRows, shownDates, refused,
   onSearch, onIncludeOtc, onNarrowDates, onSelect,
 }: ReaderViewProps) {
   const startup = useAppInit().status;
@@ -58,7 +57,7 @@ function ReaderView({
       <p>rows: {rows ?? "none"}</p>
       <p>shown rows: {shownRows}</p>
       <p>shown dates: {dateText(shownDates.start)} to {dateText(shownDates.end)}</p>
-      <p>refused: {isTooManyRows(error) ? "yes" : "no"}</p>
+      <p>refused: {refused ? "yes" : "no"}</p>
       <button onClick={() => onSearch(drug)}>Search</button>
       <button onClick={onIncludeOtc}>Include OTC</button>
       <button onClick={() => onNarrowDates({ kind: "recent", months: 3 })}>Last 3 months</button>
@@ -68,13 +67,13 @@ function ReaderView({
 }
 
 function FdaReader({ name = "reader", drug = `${name} drug` }: ReaderProps) {
-  const { panel: { search, waiting }, results } = useFdaSearchPage();
-  const { criteria, setCriteria, selectedRows, setSelectedRows, data, error, view: { products, dateWindow } } = results;
+  const { panel: { search, waiting }, results, feedback } = useFdaSearchPage();
+  const { criteria, setCriteria, selectedRows, setSelectedRows, data, view: { products, dateWindow } } = results;
   return (
     <ReaderView
       name={name} drug={drug} term={criteria.proprietaryName} includeOtc={criteria.includeOtc} selectedIds={selectedRows.ids}
       waiting={waiting} rows={data?.products.length}
-      shownRows={products.length} shownDates={dateWindow} error={error}
+      shownRows={products.length} shownDates={dateWindow} refused={feedback.refusal !== null}
       onSearch={term => search({ proprietaryName: term, nonProprietaryName: "" })}
       onIncludeOtc={() => setCriteria(current => ({ ...current, includeOtc: true }))}
       onNarrowDates={dates => setCriteria(current => ({ ...current, dates }))}
@@ -84,13 +83,13 @@ function FdaReader({ name = "reader", drug = `${name} drug` }: ReaderProps) {
 }
 
 function NadacReader({ name = "reader", drug = `${name} drug` }: ReaderProps) {
-  const { panel: { search, waiting }, results } = useNadacSearchPage();
-  const { criteria, setCriteria, selectedRows, setSelectedRows, data, error, view: { prices, dateWindow } } = results;
+  const { panel: { search, waiting }, results, feedback } = useNadacSearchPage();
+  const { criteria, setCriteria, selectedRows, setSelectedRows, data, view: { prices, dateWindow } } = results;
   return (
     <ReaderView
       name={name} drug={drug} term={criteria.ndcDescription} includeOtc={criteria.includeOtc} selectedIds={selectedRows.ids}
       waiting={waiting} rows={data?.prices.length}
-      shownRows={prices.length} shownDates={dateWindow} error={error}
+      shownRows={prices.length} shownDates={dateWindow} refused={feedback.refusal !== null}
       onSearch={term => search({ ndcDescription: term, ndc: "" })}
       onIncludeOtc={() => setCriteria(current => ({ ...current, includeOtc: true }))}
       onNarrowDates={dates => setCriteria(current => ({ ...current, dates }))}

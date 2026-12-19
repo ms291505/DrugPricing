@@ -1,31 +1,40 @@
 import { useEffect, useId, useRef } from "react";
 import toast from "react-hot-toast";
 import { usePageVisible } from "../../Context/pageVisibility";
+import type { SearchAction } from "../../library/searchAction";
 
 type Props = {
-  /** From `useNewSearchResult`: each new key toasts once; null toasts nothing. */
-  resultKey: string | null,
-  /** Null when there is no result to announce. */
+  /** The user's last Search or Clear search. Null, as after a restore, announces nothing. */
+  action: SearchAction | null,
+  /** What the search on screen found; null until it succeeds, and while it's loading again. */
   message: string | null,
 }
 
 /**
- * Announces a search result while its page is on screen. A result that comes back while the page
- * is hidden waits until it's shown. Hiding the page takes the toast down for good: unlike an
- * error (`QueryErrorToast`), a result is news only once.
+ * Announces each search the user runs once, when it succeeds, even from the cache. A change of
+ * dates or filters isn't a new action, so it's never announced, whether or not it fetches.
+ *
+ * The toast shows only while the page is on screen: a result that comes back while it's hidden
+ * waits until it's shown. Hiding the page takes the toast down for good: unlike an error
+ * (`QueryErrorToast`), a result is news only once. So does Clear search, and a result still
+ * waiting is never announced. The page keeps this mounted, or a remount would announce it again.
  */
-export default function SearchResultToast({ resultKey, message }: Props) {
+export default function SearchResultToast({ action, message }: Props) {
   const visible = usePageVisible();
   const id = useId();
-  const shownKey = useRef<string | null>(null);
+  const announcedId = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!visible || !resultKey || !message || shownKey.current === resultKey) return;
-    shownKey.current = resultKey;
-    toast.success(message, { id });
-  }, [visible, resultKey, message, id]);
+    if (action?.kind === "clear") toast.dismiss(id);
+  }, [action, id]);
 
-  // Down when the page is hidden, or unmounts (leaving a standalone search page).
+  useEffect(() => {
+    if (!visible || action?.kind !== "search" || !message || announcedId.current === action.id) return;
+    announcedId.current = action.id;
+    toast.success(message, { id });
+  }, [visible, action, message, id]);
+
+  // Down when the page is hidden, or unmounts.
   useEffect(() => visible ? () => toast.dismiss(id) : undefined, [visible, id]);
 
   return null;

@@ -1,23 +1,18 @@
 // @vitest-environment jsdom
 import { Profiler, type ReactNode } from "react";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { ThemeProvider } from "@mui/material/styles";
-import { MemoryRouter } from "react-router";
+import { fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePinnedItems } from "../Context/pinnedItemsContexts";
 import { TryNadacContext } from "../Context/searchNavigation";
 import { useTabInstanceContext } from "../Context/TabInstanceContext";
-import { GlobalModalContextProvider } from "../Context/GlobalModalContext";
-import { WorkspaceContextProvider } from "../Context/WorkspaceContext";
 import useFdaSearchPage, { type FdaStandaloneActionProps } from "../hooks/useFdaSearchPage";
 import useNadacSearchPage, { type NadacStandaloneActionProps } from "../hooks/useNadacSearchPage";
 import { toDateInput } from "../library/dates";
 import { formatItemSource } from "../library/explorerItems";
-import { saveWorkspace } from "../library/persist";
 import type { NadacPrice, SearchSource } from "../library/types";
 import { createSearchHarness } from "../test/searchHarness";
+import { click, inApp, page, saveTabs, searchButton, settle } from "../test/searchPageApp";
 import { answer, reader, SOURCES } from "../test/searchReaders";
-import { darkTheme } from "../theme";
 import FdaSearch from "./FdaSearch";
 import FdaResults from "./FdaSearch/FdaResults";
 import NadacSearch from "./NadacSearch";
@@ -81,10 +76,6 @@ vi.mock("../library/tabTypeRegistry", async importActual => {
   return { tabTypeRegistry: { ...tabTypeRegistry, fda: recorded("fda"), nadac: recorded("nadac") } };
 });
 
-const page = (name: string) => within(screen.getByRole("region", { name }));
-const click = (name: string, button: string | RegExp) => fireEvent.click(page(name).getByRole("button", { name: button }));
-const searchButton = (name: string) => page(name).getByRole<HTMLButtonElement>("button", { name: "Search" });
-
 function Pins() {
   return usePinnedItems().map(item => <p key={item.id}>pin: {formatItemSource(item.source)}</p>);
 }
@@ -127,28 +118,6 @@ function ActionStatus({ status, dates }: FdaStandaloneActionProps | NadacStandal
   const text = (time: number | null | undefined) => typeof time === "number" ? toDateInput(time) : "none";
   return <p>action: {status}, {text(dates?.start)} to {text(dates?.end)}</p>;
 }
-
-const inApp = (children: ReactNode) => (
-  <MemoryRouter>
-    <ThemeProvider theme={darkTheme}>
-      <GlobalModalContextProvider>
-        <WorkspaceContextProvider>{children}</WorkspaceContextProvider>
-      </GlobalModalContextProvider>
-    </ThemeProvider>
-  </MemoryRouter>
-);
-
-/**
- * Saves a workspace of this source's tabs, each with a search for "<id> drug" and the first one
- * shown. A tab saved outside the workspace would be pruned when it loads.
- */
-function saveTabs({ source, saveTab }: typeof SOURCES[number], ...ids: string[]) {
-  for (const id of ids) saveTab(id, `${id} drug`);
-  saveWorkspace({ tabs: ids.map(id => ({ id, type: source, title: `Tab ${id}` })), layoutMode: "single", paneAssignment: ids.slice(0, 1) });
-}
-
-/** Lets a request or render that shouldn't happen show up before it's checked. */
-const settle = () => act(() => new Promise<void>(resolve => setTimeout(resolve)));
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() { } unobserve() { } disconnect() { } });

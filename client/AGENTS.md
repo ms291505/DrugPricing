@@ -43,12 +43,16 @@ providers:
   search.
 
 **Each page reads its search once,** in `useFdaSearchPage` or `useNadacSearchPage`, and passes it
-down as three groups: `panel`, `results`, and the standalone action's props.
+down as groups: `panel`, `results`, the standalone action's props, and `feedback`, what the page
+itself says about the search.
 
 - **Nothing below the page reads the search context or its query.** The results, tables, detail
   level, intro, and chart source and origin hooks take that data as props, so rows can't be paired
   with another search's status, selection, or labels. A new child takes what it needs from its
   group; add the field there if it's missing. The panel still reads the tab list, for its title.
+- **What has to happen whichever part is on screen belongs to the page or the provider.** The page
+  keeps the error and result toasts mounted, takes FDA's handoff (`useNadacOffer`), and corrects a
+  NADAC tab's title when the rules arrive (`NadacTitleCorrection`).
 - `results` keeps its identity until something in it changes, so typing a draft or renaming a tab
   doesn't re-render the memoized results. Add only what the results use.
 - `StandaloneAction` is a component, not an element: the page renders it with the criteria, the
@@ -90,9 +94,10 @@ tab's provider and page from `library/tabTypeRegistry.ts`. Hidden tabs stay moun
 - **A search tab's title follows its search until the user names the tab.** It's renamed after
   each search while it has the default title or the one the previous search gave it, and Clear
   search gives it back its default title. A name the user chose is never replaced. Reading the tab
-  list re-renders a page on every tab change, so only the search panels read it
-  (`useRenameAfterSearch`, `useRestoreTitleAfterClear`), and `NadacResults` and `FdaResults` are
-  `memo`'d.
+  list re-renders a page on every tab change, so only the search panels
+  (`useRenameAfterSearch`, `useRestoreTitleAfterClear`) and `NadacTitleCorrection`
+  (`useRetitleSearch`), which renders nothing, read it. The pages themselves never do, and
+  `NadacResults` and `FdaResults` are `memo`'d.
 
 ## Standalone Search
 
@@ -149,8 +154,12 @@ contract the user sees.
 - **A search's toasts show only while its page is on screen** (`PageVisibleContext`): a workspace
   tab while shown on the workspace route, a standalone page while mounted. Errors come back each
   time the page is shown. A result toast ("N products found") shows once per Search, waiting if it
-  arrived while hidden, and never for the search a restored tab re-runs on load or for a change of
-  dates (`useNewSearchResult`). App-wide toasts are failed storage writes, another window's
+  arrived while hidden, and never for the search a restored tab re-runs on load, for a change of
+  dates, or for a failed search run again after its result was announced. It goes by the search's
+  `lastAction` (`library/searchAction.ts`): each Search and handoff is a new action, even for the
+  same terms. Clear search takes the toast down and cancels one still waiting.
+- **A search refused as too large (422) has a notice, not a toast** (`TooManyRowsNotice`). Keep it
+  mounted with a null message before the refusal: its status region is what announces it. App-wide toasts are failed storage writes, another window's
   changes, and Pin.
 
 ### What stays in memory
@@ -163,8 +172,8 @@ skill. Everything else lives only as long as its owner:
 | --- | --- |
 | Panel | Unapplied text, until the panel unmounts or the draft is reset |
 | Results | Unpinned chart definitions (`useAddedCharts`), until they reset or the results unmount |
-| Search provider | The selection. A Search, Clear search, or a change of FDA detail level clears it |
-| Page | The refined view, derived from the response and the applied criteria (`use…SearchPage`) |
+| Search provider | The selection, which a Search, Clear search, or a change of FDA detail level clears, and the last action |
+| Page | The refined view, derived from the response and the applied criteria (`use…SearchPage`); which action was announced; a handoff's terms, until the panel takes them or a later Search or Clear search drops them |
 | Query client | Responses, which can outlive the components that asked for them. A reload starts a new client |
 
 - **`requested`, `load`, and the response are three things.** `requested` is what the criteria ask

@@ -13,7 +13,7 @@ type ProviderProps = {
 };
 
 export const FdaSearchContextProvider = ({ children, initial, searchEnabled = true }: ProviderProps) => {
-  const { criteria, setCriteria, search: runSearch, clear, requested, load, lastSearch, waiting } = useSearchLoad(
+  const { criteria, setCriteria, search: runSearch, clear, requested, load, lastSearch, lastAction, waiting } = useSearchLoad(
     initial?.criteria ?? createFdaCriteria(), fdaLoadRequest, applyFdaSearch, "fda", fdaLoadHolds);
   const [fdaResultDetailLevel, setDetailLevelState] = useState<FdaResultDetailLevel>(initial?.detailLevel ?? DEFAULT_FDA_DETAIL_LEVEL);
 
@@ -30,8 +30,9 @@ export const FdaSearchContextProvider = ({ children, initial, searchEnabled = tr
   // A new search clears the selection, as Clear search does: its rows are another search's. A
   // restored tab's first load and a change of dates don't come through here.
   const search = useCallback((fields: FdaTerms) => {
-    runSearch(fields);
+    const actionId = runSearch(fields);
     setSelectedRows({ type: "include", ids: new Set() });
+    return actionId;
   }, [runSearch]);
 
   const clearSearch = useCallback(() => {
@@ -48,6 +49,7 @@ export const FdaSearchContextProvider = ({ children, initial, searchEnabled = tr
       requested,
       load,
       lastSearch,
+      lastAction,
       waiting,
       fdaResultDetailLevel,
       setFdaResultDetailLevel,
