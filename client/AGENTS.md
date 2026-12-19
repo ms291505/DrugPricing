@@ -58,6 +58,17 @@ itself says about the search.
 - `StandaloneAction` is a component, not an element: the page renders it with the criteria, the
   dates asked for, FDA's detail level, and whether the search loaded.
 
+**A host can arrange the panel and results itself** with the page's `renderLayout`, which gets
+`panel` and `results` for the components each folder also exports (`FdaSearchPanel`, `FdaResults`,
+`NadacSearchPanel`, `NadacResults`). Without it the page stacks them. The examples are in each
+folder's `index.ts`.
+
+- Keep the provider and page mounted while switching parts. A part that unmounts loses its own
+  state (see [What stays in memory](#what-stays-in-memory)); a host that needs the panel's draft or
+  the results' charts mounts both and hides one.
+- The page shows its toasts outside the callback, and pins stay in `pinnedSection`. A refusal shows
+  once: in the results when stacked, or above the callback's output (`results.refusal` is then null).
+
 When results are missing:
 
 - **No results section:** the results render nothing while `load` is null. There is no valid
@@ -157,10 +168,10 @@ contract the user sees.
   arrived while hidden, and never for the search a restored tab re-runs on load, for a change of
   dates, or for a failed search run again after its result was announced. It goes by the search's
   `lastAction` (`library/searchAction.ts`): each Search and handoff is a new action, even for the
-  same terms. Clear search takes the toast down and cancels one still waiting.
+  same terms. Clear search takes the toast down and cancels one still waiting. App-wide toasts are
+  failed storage writes, another window's changes, and Pin.
 - **A search refused as too large (422) has a notice, not a toast** (`TooManyRowsNotice`). Keep it
-  mounted with a null message before the refusal: its status region is what announces it. App-wide toasts are failed storage writes, another window's
-  changes, and Pin.
+  mounted with a null message before the refusal: its status region is what announces it.
 
 ### What stays in memory
 
@@ -170,7 +181,7 @@ skill. Everything else lives only as long as its owner:
 
 | Owner | What stays in memory |
 | --- | --- |
-| Panel | Unapplied text, until the panel unmounts or the draft is reset |
+| Panel | Unapplied text, until the panel unmounts (a custom layout can do that on a switch) or the draft is reset |
 | Results | Unpinned chart definitions (`useAddedCharts`), until they reset or the results unmount |
 | Search provider | The selection, which a Search, Clear search, or a change of FDA detail level clears, and the last action |
 | Page | The refined view, derived from the response and the applied criteria (`use…SearchPage`); which action was announced; a handoff's terms, until the panel takes them or a later Search or Clear search drops them |

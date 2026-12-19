@@ -1,18 +1,19 @@
 // @vitest-environment jsdom
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import toast, { useToasterStore } from "react-hot-toast";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PageVisibleContext } from "../Context/pageVisibility";
 import { NadacOfferContext, type NadacOffer } from "../Context/searchNavigation";
+import { useNadacSearchContext } from "../Context/nadacSearchContexts";
 import { TabInstanceContextProvider } from "../Context/TabInstanceContext";
 import { useWorkspaceActions, useWorkspaceTab } from "../Context/workspaceContexts";
 import { saveWorkspace } from "../library/persist";
 import { createSearchHarness } from "../test/searchHarness";
 import { click, inApp, page, saveTabs, searchButton, settle, type } from "../test/searchPageApp";
 import { answer, SOURCES } from "../test/searchReaders";
-import FdaSearch from "./FdaSearch";
-import NadacSearch from "./NadacSearch";
+import FdaSearch, { FdaResults, FdaSearchPanel } from "./FdaSearch";
+import NadacSearch, { NadacResults, NadacSearchPanel } from "./NadacSearch";
 
 /*
  * What a search page does for as long as it's mounted, whichever of its parts are on screen:
@@ -35,10 +36,46 @@ function Toasts() {
 }
 const shownToasts = () => page("toasts").queryAllByText(/./).map(element => element.textContent);
 
+/** A host that shows the panel or the results, as each folder's `index.ts` documents. */
+function SwitchingFda() {
+  const [showResults, setShowResults] = useState(false);
+  return (
+    <>
+      <button onClick={() => setShowResults(shown => !shown)}>Switch</button>
+      <FdaSearch
+        pinnedSection={null}
+        renderLayout={({ panel, results }) => (
+          showResults
+            ? <FdaResults results={results} />
+            : <FdaSearchPanel panel={panel} />
+        )}
+      />
+    </>
+  );
+}
+
+function SwitchingNadac() {
+  const [showResults, setShowResults] = useState(false);
+  return (
+    <>
+      <button onClick={() => setShowResults(shown => !shown)}>Switch</button>
+      <NadacSearch
+        pinnedSection={null}
+        renderLayout={({ panel, results }) => (
+          showResults
+            ? <NadacResults results={results} />
+            : <NadacSearchPanel panel={panel} />
+        )}
+      />
+    </>
+  );
+}
+
 const PAGES = {
-  fda: { Page: FdaSearch, field: "Brand name" },
-  nadac: { Page: NadacSearch, field: "Description" },
+  fda: { Page: FdaSearch, SwitchingPage: SwitchingFda, field: "Brand name" },
+  nadac: { Page: NadacSearch, SwitchingPage: SwitchingNadac, field: "Description" },
 };
+const switchView = () => click("page", "Switch");
 
 /** A page with the toasts beside it. `visible` is whether its tab is on screen. */
 const app = (children: ReactNode, { visible = true, offer = null }: { visible?: boolean, offer?: NadacOffer | null } = {}) => inApp(
@@ -75,7 +112,7 @@ afterEach(() => {
 
 describe.each(SOURCES)("the mounted $source page", sourceCase => {
   const { source, ndcs, TabProvider } = sourceCase;
-  const { Page, field } = PAGES[source];
+  const { Page, SwitchingPage, field } = PAGES[source];
   const found = (count: number) => expect.stringMatching(new RegExp(`^${count === 0 ? "No" : count} packages? found`)) as string;
   const run = (term: string) => {
     type(field, term);
@@ -225,6 +262,98 @@ describe.each(SOURCES)("the mounted $source page", sourceCase => {
     await page().findByText("table: 1 rows");
     expect(page().queryByText("Failed with 422")).toBeNull();
   });
+
+  it("keeps the search and its result while a custom layout switches, and reports errors in both", async () => {
+    const harness = createSearchHarness();
+    harness.render(app(<TabProvider tabId="blank"><SwitchingPage /></TabProvider>));
+    await settle();
+    run("some drug");
+    await sent(harness, 1);
+    answer(harness, source, 0, ndcs);
+    await waitFor(() => expect(announced).toEqual([found(2)]));
+    expect(page().queryByText(/^table:/)).toBeNull();
+
+    switchView();
+    expect(page().getByText("table: 2 rows")).toBeTruthy();
+    expect(page().queryByRole("button", { name: "Search" })).toBeNull();
+    switchView();
+    expect(page().getByLabelText<HTMLInputElement>(field, { selector: "input" }).value).toBe("some drug");
+    expect(searchButton().disabled).toBe(true);
+    switchView();
+    switchView();
+    await settle();
+    expect(announced).toHaveLength(1);
+    expect(harness.posts[source]).toHaveLength(1);
+
+    run("failing drug");
+    await sent(harness, 2);
+    harness.posts[source][1].reject(400);
+    await waitFor(() => expect(shownToasts()).toContain("Failed with 400"));
+    run("other drug");
+    await sent(harness, 3);
+    switchView();
+    expect(shownToasts()).not.toContain("Failed with 400");
+    harness.posts[source][2].reject(404);
+    await waitFor(() => expect(shownToasts()).toContain("Failed with 404"));
+  });
+
+  it("announces a custom layout's search once, when it switches while pending or is hidden", async () => {
+    const harness = createSearchHarness();
+    const view = (visible: boolean) => app(<TabProvider tabId="blank"><SwitchingPage /></TabProvider>, { visible });
+    const { rerender } = harness.render(view(true));
+    await settle();
+    run("some drug");
+    await sent(harness, 1);
+    switchView();
+    rerender(view(false));
+    answer(harness, source, 0, [ndcs[0]]);
+    await page().findByText("table: 1 rows");
+    expect(announced).toEqual([]);
+    rerender(view(true));
+    expect(announced).toEqual([found(1)]);
+    switchView();
+    switchView();
+    await settle();
+    expect(announced).toHaveLength(1);
+  });
+
+  it("keeps one refusal notice mounted while a custom layout switches, until the search recovers", async () => {
+    const harness = createSearchHarness();
+    harness.render(app(<TabProvider tabId="blank"><SwitchingPage /></TabProvider>));
+    await settle();
+    run("some drug");
+    await sent(harness, 1);
+    harness.posts[source][0].refuse();
+    const notice = await page().findByText("Failed with 422");
+    expect(notice.closest("[role=status]")).toBeTruthy();
+    switchView();
+    expect(page().getByText(/^table:/)).toBeTruthy();
+    expect(page().getByText("Failed with 422")).toBe(notice);
+    switchView();
+    expect(page().getByText("Failed with 422")).toBe(notice);
+    expect(shownToasts()).toEqual([]);
+
+    pickDates("3 months");
+    await sent(harness, 2);
+    answer(harness, source, 1, [ndcs[0]]);
+    await waitFor(() => expect(announced).toEqual([found(1)]));
+    expect(page().queryByText("Failed with 422")).toBeNull();
+    switchView();
+    expect(page().getByText("table: 1 rows")).toBeTruthy();
+    expect(page().queryByText("Failed with 422")).toBeNull();
+  });
+
+  it("clears a refusal with Clear search", async () => {
+    const harness = createSearchHarness();
+    harness.render(app(<TabProvider tabId="blank"><SwitchingPage /></TabProvider>));
+    await settle();
+    run("some drug");
+    await sent(harness, 1);
+    harness.posts[source][0].refuse();
+    await page().findByText("Failed with 422");
+    click("page", "Clear search");
+    expect(page().queryByText("Failed with 422")).toBeNull();
+  });
 });
 
 describe("the mounted NADAC page", () => {
@@ -269,6 +398,74 @@ describe("the mounted NADAC page", () => {
     expect(description()).toBe("tab");
     await settle();
     expect(harness.posts.nadac).toHaveLength(0);
+  });
+
+  it("runs a handoff without the panel, and doesn't replay it when the panel returns", async () => {
+    const harness = createSearchHarness();
+    const view = (offer: NadacOffer | null) => app(<TabProvider tabId="blank"><SwitchingNadac /></TabProvider>, { offer });
+    const { rerender } = harness.render(view(null));
+    await settle();
+    switchView();
+    const offer = { description: "eliquis" };
+    rerender(view(offer));
+    await waitFor(() => expect(harness.posts.nadac).toHaveLength(1));
+    answer(harness, "nadac", 0, [ndcs[0]]);
+    await page().findByText("table: 1 rows");
+    expect(announced).toHaveLength(1);
+
+    switchView();
+    expect(description()).toBe("eliquis");
+    type("Description", "another drug");
+    fireEvent.click(searchButton());
+    await waitFor(() => expect(harness.posts.nadac).toHaveLength(2));
+    answer(harness, "nadac", 1, ndcs);
+    await waitFor(() => expect(announced).toHaveLength(2));
+    switchView();
+    switchView();
+    rerender(view(offer));
+    await settle();
+    expect(description()).toBe("another drug");
+    expect(announced).toHaveLength(2);
+
+    // The original text in a new offer, answered from the cache.
+    rerender(view({ description: "eliquis" }));
+    await waitFor(() => expect(announced).toHaveLength(3));
+    expect(description()).toBe("eliquis");
+    await settle();
+    expect(announced).toHaveLength(3);
+    expect(harness.posts.nadac).toHaveLength(2);
+  });
+
+  it("holds a short handoff for the next panel, unless a later search or clear supersedes it", async () => {
+    function HostActions() {
+      const { search, clearSearch } = useNadacSearchContext();
+      return (
+        <>
+          <button onClick={() => search({ ndcDescription: "host drug", ndc: "" })}>Host search</button>
+          <button onClick={clearSearch}>Host clear</button>
+        </>
+      );
+    }
+    const harness = createSearchHarness();
+    const view = (offer: NadacOffer | null) =>
+      app(<TabProvider tabId="blank"><HostActions /><SwitchingNadac /></TabProvider>, { offer });
+    const { rerender } = harness.render(view(null));
+    await settle();
+    // With the panel gone, offers this and returns what the next panel shows.
+    const offerThen = (act?: string) => {
+      switchView();
+      rerender(view({ description: "tab" }));
+      if (act) click("page", act);
+      switchView();
+      return description();
+    };
+    expect(offerThen()).toBe("tab");
+    // Taken once: the next panel starts from the applied search, which is none.
+    switchView();
+    switchView();
+    expect(description()).toBe("");
+    expect(offerThen("Host clear")).toBe("");
+    expect(offerThen("Host search")).toBe("host drug");
   });
 });
 
@@ -318,13 +515,31 @@ describe("a NADAC tab searched before the rules arrive", () => {
     expect(page().getByText("title: ELIQUIS")).toBeTruthy();
   });
 
+  it("takes that title while a custom layout shows the results", async () => {
+    saveBlankTab();
+    const harness = createSearchHarness({ startup: "pending" });
+    harness.render(titledTab(<SwitchingNadac />));
+    searchShort();
+    switchView();
+    harness.startup.resolve();
+    await page().findByText("title: NDC 3089321");
+    await waitFor(() => expect(harness.posts.nadac).toHaveLength(1));
+    answer(harness, "nadac", 0, []);
+    await page().findByText("table: 0 rows");
+    switchView();
+    type("Description", "eliquis");
+    fireEvent.click(searchButton());
+    expect(page().getByText("title: ELIQUIS")).toBeTruthy();
+  });
+
   it.each([["renamed", "Rename", "title: My drugs"], ["cleared", "Clear search", null]])(
     "keeps a %s tab's title", async (_, button, title) => {
       saveBlankTab();
       const harness = createSearchHarness({ startup: "pending" });
-      harness.render(titledTab(<NadacSearch />));
+      harness.render(titledTab(<SwitchingNadac />));
       searchShort();
       click("page", button);
+      switchView();
       const shown = title ?? page().getByText(/^title: /).textContent;
       expect(shown).not.toBe("title: TAB");
       harness.startup.resolve();
