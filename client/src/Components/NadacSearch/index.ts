@@ -12,6 +12,7 @@
  * A hook reads the providers above the component that calls it, never ones that component renders.
  * So set the providers up in one component and call `useNadacSearchContext` (or a hook that reads
  * it) in a child. Without a provider it throws an error naming the one that's missing.
+ * The page itself reads the search once (`useNadacSearchPage`) and passes it down.
  * `NadacOfferContext` is optional: without an offer, the page leaves its draft alone.
  */
 export { default } from "./NadacSearch.tsx";

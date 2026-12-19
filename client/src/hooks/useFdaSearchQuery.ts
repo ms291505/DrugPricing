@@ -1,21 +1,22 @@
 import { useMemo } from "react";
 import { getFdaSearchResults } from "../api/fdaEndpoints";
-import { useFdaSearchContext } from "../Context/fdaSearchContexts";
+import type { FdaSearchContextType } from "../Context/fdaSearchContexts";
 import { useQuery } from "@tanstack/react-query";
 import { SEARCH_STALE_TIME } from "../library/constants";
 import { FULL_WINDOW, toDateInput, type DateWindow } from "../library/dates";
 import {
   fdaFilterOptions, fdaHiddenCounts, fdaShownDates, narrowToLabelers, refineFda, widenToAsOfDates,
-  type FdaListKey, type HiddenCounts,
+  type FdaCriteria, type FdaListKey, type HiddenCounts,
 } from "../library/searchCriteria";
 import { searchQueryKey } from "../library/searchQueryKey";
 import { fdaProductsToNadacPrices } from "../library/fdaDataToNadacPrices";
-import type { FdaProductDetail, FdaResultDetailLevel, NadacPrice } from "../library/types";
+import type { FdaProductDetail, FdaProductSearchResult, FdaResultDetailLevel, NadacPrice } from "../library/types";
 
-/** The tab's loaded FDA result: everything `load` asked for, before it's clipped or refined. */
-export function useFdaSearchQuery() {
-  const { load, searchEnabled } = useFdaSearchContext();
-
+/**
+ * One search's loaded FDA result: everything `load` asked for, before it's clipped or refined.
+ * A page reads it through `useFdaSearchPage`, which keeps it with its search.
+ */
+export function useFdaSearchQuery({ load, searchEnabled }: Pick<FdaSearchContextType, "load" | "searchEnabled">) {
   return useQuery({
     queryKey: searchQueryKey("fda", load),
     // The signal aborts a search a new one replaces (React Query drops the old query).
@@ -61,12 +62,16 @@ export type FdaResultView = {
 
 /**
  * The loaded FDA result as the page shows it (`refineFda`), with its dates, filter options and
- * hidden counts. Call it once per page and pass it down. Chart provenance and colors read the
- * loaded result (`useFdaChartOrigin`).
+ * hidden counts. `useFdaSearchPage` calls it once per page, with the response and the search it
+ * answers, and passes it down. Chart provenance and colors read the loaded result
+ * (`useFdaChartOrigin`).
  */
-export function useRefinedFdaSearch(): FdaResultView {
-  const { data } = useFdaSearchQuery();
-  const { criteria, requested, fdaResultDetailLevel } = useFdaSearchContext();
+export function useRefinedFdaSearch({ data, criteria, requested, detailLevel }: {
+  data: FdaProductSearchResult | undefined,
+  criteria: FdaCriteria,
+  requested: FdaSearchContextType["requested"],
+  detailLevel: FdaResultDetailLevel,
+}): FdaResultView {
   const dates = requested?.dates ?? FULL_WINDOW;
   // Everything but the hidden counts is the same at both detail levels. Keeping it, `products`
   // included, across a level switch keeps what reads its identity (price change scans and charts).
@@ -86,6 +91,6 @@ export function useRefinedFdaSearch(): FdaResultView {
   }, [data, criteria, dates]);
   return useMemo(() => {
     const { result, refined, ...shown } = view;
-    return { ...shown, hidden: fdaHiddenCounts(result, refined, criteria, dates, fdaResultDetailLevel) };
-  }, [view, criteria, dates, fdaResultDetailLevel]);
+    return { ...shown, hidden: fdaHiddenCounts(result, refined, criteria, dates, detailLevel) };
+  }, [view, criteria, dates, detailLevel]);
 }

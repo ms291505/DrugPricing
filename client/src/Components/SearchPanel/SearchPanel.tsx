@@ -77,18 +77,24 @@ const GROUP_PADDING = 2;
 /** A filter group: a rule on its left, which the row hides for the first group of each line. */
 const groupSx = { minWidth: 0, pl: GROUP_PADDING, borderLeft: 1, borderColor: "divider" } as const;
 
-type Props = {
-  /** The form's accessible name, e.g. "NADAC search". */
-  label: string,
+/** What a search page's host puts in or asks of the panel, whichever source it is. */
+export type SearchPanelSlots = {
   /**
    * Forces a layout. Left out, the panel picks by its own width: `desktop` from the `md`
    * breakpoint up, `compact` below. Workspace tabs force `compact`.
    */
   layout?: SearchPanelLayout,
-  /** Shown by the `desktop` layout only. */
-  heading?: string,
   /** Source navigation above the fields, replacing the heading in both layouts. */
   navigation?: ReactNode,
+  /** Standalone-only action beside the filter controls. Workspace tabs omit it. */
+  standaloneAction?: ReactNode,
+};
+
+type Props = SearchPanelSlots & {
+  /** The form's accessible name, e.g. "NADAC search". */
+  label: string,
+  /** Shown by the `desktop` layout only. */
+  heading?: string,
   description?: string,
   /** The Search button: applies the text terms. */
   onSearch: () => void,
@@ -122,8 +128,6 @@ type Props = {
   /** Some refine field is away from its default, so "Clear filters" has something to do. */
   canClear: boolean,
   onClear: () => void,
-  /** Standalone-only action beside the filter controls. Workspace tabs omit it. */
-  standaloneAction?: ReactNode,
 };
 
 /**

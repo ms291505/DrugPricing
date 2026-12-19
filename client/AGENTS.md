@@ -42,6 +42,26 @@ providers:
   `useNadacSearchContext` throw an error naming the missing provider. A blank tab has pins but no
   search.
 
+**Each page reads its search once,** in `useFdaSearchPage` or `useNadacSearchPage`, and passes it
+down as three groups: `panel`, `results`, and the standalone action's props.
+
+- **Nothing below the page reads the search context or its query.** The results, tables, detail
+  level, intro, and chart source and origin hooks take that data as props, so rows can't be paired
+  with another search's status, selection, or labels. A new child takes what it needs from its
+  group; add the field there if it's missing. The panel still reads the tab list, for its title.
+- `results` keeps its identity until something in it changes, so typing a draft or renaming a tab
+  doesn't re-render the memoized results. Add only what the results use.
+- `StandaloneAction` is a component, not an element: the page renders it with the criteria, the
+  dates asked for, FDA's detail level, and whether the search loaded.
+
+When results are missing:
+
+- **No results section:** the results render nothing while `load` is null. There is no valid
+  search, or app-init hasn't settled (`waiting` is true after a Search pressed before then).
+- **An empty table after a successful search:** follow the page's `data` through the refined view
+  (`useRefined…Search`) to the rows. `view.hidden` counts what the filters took out; if it's zero,
+  compare the dates (`requested`) with the response.
+
 `Collection/` is a proof of concept: a registered tab type the tab creator doesn't offer (see
 "Workspace redo" in [docs/future-work.md](../docs/future-work.md)).
 
@@ -144,14 +164,14 @@ skill. Everything else lives only as long as its owner:
 | Panel | Unapplied text, until the panel unmounts or the draft is reset |
 | Results | Unpinned chart definitions (`useAddedCharts`), until they reset or the results unmount |
 | Search provider | The selection. A Search, Clear search, or a change of FDA detail level clears it |
-| Page | The refined view, derived from the response and the applied criteria (`useRefined…Search`) |
+| Page | The refined view, derived from the response and the applied criteria (`use…SearchPage`) |
 | Query client | Responses, which can outlive the components that asked for them. A reload starts a new client |
 
 - **`requested`, `load`, and the response are three things.** `requested` is what the criteria ask
   for, and its dates clip the result. `load` is the request the query fetches: `requested`, or a
   wider one that holds it, set before any response arrives. `data` and `result` name responses.
-- **`useFdaSearchQuery` and `useNadacSearchQuery` read the response for `load`.** Every call under
-  one provider shares one request, so more calls don't mean more POSTs. Build a search's query key
+- **`useFdaSearchQuery` and `useNadacSearchQuery` read the response for `load`.** Only the page
+  hooks call them. Two pages with the same load share one request. Build a search's query key
   only with `searchQueryKey`: `useSearchLoad` looks up a refused load (422) by the same key.
 - **A response is fresh for ten minutes** after it arrives (`SEARCH_STALE_TIME`). Once nothing
   reads it, React Query's default `gcTime` removes it after five, so switching searches and coming
