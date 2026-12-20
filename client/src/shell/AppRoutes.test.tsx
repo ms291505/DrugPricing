@@ -5,7 +5,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GlobalModalContextProvider } from "../Context/GlobalModalContext";
-import { loadFdaTabState, saveLastSearchSource } from "../library/persist";
+import { loadFdaTabState, loadLastSearchSource, saveLastSearchSource } from "../library/persist";
 import { createSearchHarness } from "../test/searchHarness";
 import { settle } from "../test/searchPageApp";
 import { answer, SOURCES } from "../test/searchReaders";
@@ -54,7 +54,8 @@ const goBack = () => act(async () => { await navigate(-1); });
 const form = (source: "FDA" | "NADAC") => screen.queryByRole("form", { name: `${source} search` });
 const field = (source: "FDA" | "NADAC", label: string) =>
   within(form(source)!).getByLabelText<HTMLInputElement>(label, { selector: "input" });
-const workspaceMounted = () => screen.queryByRole("button", { name: "Clear workspace" }) !== null;
+/** A button of the workspace, which is there only while the workspace is mounted. */
+const workspaceButton = () => screen.queryByRole("button", { name: "Clear workspace" });
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() { } unobserve() { } disconnect() { } });
@@ -93,10 +94,10 @@ describe("addresses", () => {
   });
 
   it("sends /search to the source visited last", async () => {
-    openApp("/search/nadac");
-    await goTo("/search/fda");
+    openApp("/search/fda");
     await goTo("/search/nadac");
     await goTo("/welcome");
+    expect(loadLastSearchSource()).toBe("nadac");
     await goTo("/search");
     expect(address()).toBe("/search/nadac");
   });
@@ -108,15 +109,16 @@ describe("pages that stay mounted", () => {
     SOURCES[0].saveTab("unlisted", "some drug");
     openApp("/help");
     await settle();
-    expect(workspaceMounted()).toBe(false);
+    expect(workspaceButton()).toBeNull();
     expect(loadFdaTabState("unlisted")).not.toBeNull();
 
     await goTo("/welcome");
-    expect(workspaceMounted()).toBe(true);
+    const button = workspaceButton();
+    expect(button).not.toBeNull();
     expect(loadFdaTabState("unlisted")).toBeNull();
 
     await goTo("/help");
-    expect(workspaceMounted()).toBe(true);
+    expect(workspaceButton()).toBe(button);
   });
 
   it("keeps each source and its draft across other pages, and mounts neither before its visit", async () => {
