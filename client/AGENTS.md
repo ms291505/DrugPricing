@@ -177,6 +177,10 @@ contract the user sees.
   buttons (`ChartDatesControl`'s `fill`), as do a pinned chart's on a phone (below `sm`, by window
   width, like the dialogs).
 - React Query doesn't refetch on focus or reconnect: every mounted tab would refetch at once.
+- **A failed `app-init` isn't asked for again until a reload** (`retryOnMount: false` in
+  `useAppInit`), so searches run with dates counted back from today and the server's rules alone.
+  A search loads only once app-init settles, so a query that went back to pending each time a
+  component mounted would take the results away and abort their request, without end.
 - **A search's toasts show only while its page is on screen** (`PageVisibleContext`): a workspace
   tab while shown on the workspace route, a standalone page while visible. Errors come back each
   time the page is shown. A result toast ("N products found") shows once per Search, waiting if it

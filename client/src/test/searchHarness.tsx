@@ -28,6 +28,8 @@ export type SearchPost<S extends SearchSource> = {
   reject: (status: number, code?: string) => void,
   /** The server's refusal of a search that matches too many rows. */
   refuse: () => void,
+  /** Whether the client gave up on the request. */
+  aborted: () => boolean,
 };
 
 const SEARCH_PATHS: Record<SearchSource, string> = {
@@ -81,6 +83,7 @@ afterEach(() => {
  */
 export function createSearchHarness({ startup = "ready" }: { startup?: "ready" | "pending" } = {}) {
   const appInit = pendingResponse();
+  let appInitRequests = 0;
   const posts: { [S in SearchSource]: SearchPost<S>[] } = { fda: [], nadac: [] };
 
   const receive = <S extends SearchSource>(source: S, init?: RequestInit) => {
@@ -92,13 +95,17 @@ export function createSearchHarness({ startup = "ready" }: { startup?: "ready" |
       resolve: response => resolve(json(response)),
       reject,
       refuse: () => reject(422, TOO_MANY_ROWS),
+      aborted: () => init?.signal?.aborted ?? false,
     });
     return promise;
   };
 
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     // A body can be read only once, so each request gets its own copy.
-    if (url.endsWith("/app-init")) return appInit.promise.then(response => response.clone());
+    if (url.endsWith("/app-init")) {
+      appInitRequests++;
+      return appInit.promise.then(response => response.clone());
+    }
     if (init?.method === "POST" && url.endsWith(SEARCH_PATHS.fda)) return receive("fda", init);
     if (init?.method === "POST" && url.endsWith(SEARCH_PATHS.nadac)) return receive("nadac", init);
     return Promise.reject(new Error(`The search harness has no answer for ${init?.method ?? "GET"} ${url}`));
@@ -113,6 +120,8 @@ export function createSearchHarness({ startup = "ready" }: { startup?: "ready" |
   const controls = {
     resolve: () => appInit.resolve(json(APP_INIT)),
     reject: (status: number) => appInit.resolve(json({}, status)),
+    /** How many times app-init was asked for. */
+    requests: () => appInitRequests,
   };
   if (startup === "ready") controls.resolve();
 
