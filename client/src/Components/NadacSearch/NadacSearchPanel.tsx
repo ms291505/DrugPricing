@@ -1,17 +1,16 @@
-import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useLastAsOfDate, useSearchRules } from "../../hooks/useAppInit.ts";
-import { NadacOfferContext } from "../../Context/searchNavigation";
-import { useNadacSearchContext } from "../../Context/NadacSearchContext.tsx";
-import { useNadacSearch, type NadacResultView } from "../../hooks/useNadacSearch.ts";
-import useRenameAfterSearch, { useRestoreTitleAfterClear, useRetitleSearch } from "../../hooks/useRenameAfterSearch.ts";
+import type { NadacPanelInputs } from "../../hooks/useNadacSearchPage.ts";
+import useRenameAfterSearch, { useRestoreTitleAfterClear } from "../../hooks/useRenameAfterSearch.ts";
 import { toStoredNadacNdc } from "../../library/ndc.ts";
 import { isBlockedNadacDescription, isValidNadacNdc, isValidNadacSearch, nadacTabTitle, nadacTabTitles } from "../../library/nadacSearch.ts";
 import { blockedTermMessage } from "../../library/searchRules.ts";
 import {
   clearNadacRefine, exclusionCount, nadacActiveFilterCount, NADAC_EXCLUSION_KEYS, resolveSearchDates, type BrandGeneric,
+  type NadacTerms,
 } from "../../library/searchCriteria.ts";
 import { includeLabel } from "../../library/searchToasts.ts";
-import SearchPanel, { ChoiceField, ExclusionSelect, type SearchPanelLayout } from "../SearchPanel";
+import SearchPanel, { ChoiceField, ExclusionSelect, type SearchPanelSlots } from "../SearchPanel";
 
 const BRAND_GENERIC_OPTIONS: { value: BrandGeneric, label: string }[] = [
   { value: "all", label: "All" },
@@ -20,12 +19,8 @@ const BRAND_GENERIC_OPTIONS: { value: BrandGeneric, label: string }[] = [
 ];
 
 type Props = {
-  /** The result as the page shows it: the lists' options and the hidden counts. */
-  view: NadacResultView,
-  /** Forces the panel's layout (default: by its width). */
-  layout?: SearchPanelLayout,
-  navigation?: ReactNode,
-  standaloneAction?: ReactNode,
+  /** The page's search (`useNadacSearchPage`) and what the host adds to the panel. */
+  panel: NadacPanelInputs & SearchPanelSlots,
 };
 
 /**
@@ -34,9 +29,8 @@ type Props = {
  * search on screen, so it lights up when there is something to run. The tab is named after its
  * search until the user names it (`useRenameAfterSearch`).
  */
-export default function NadacSearchPanel({ view, layout, navigation, standaloneAction }: Props) {
-  const { criteria, setCriteria, search, clearSearch, waiting } = useNadacSearchContext();
-  const { isLoading, isError, refetch } = useNadacSearch();
+export default function NadacSearchPanel({ panel }: Props) {
+  const { criteria, setCriteria, search, clearSearch, waiting, isLoading, isError, retry, options, hidden, draftUpdate, onDraftUpdated } = panel;
   const renameAfterSearch = useRenameAfterSearch();
   const restoreTitleAfterClear = useRestoreTitleAfterClear();
   // Null while app-init loads or after it failed: then the server decides.
@@ -46,23 +40,19 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   const { forDisplay: lastAsOfDate } = useLastAsOfDate();
   const suggestDates = useMemo(() => resolveSearchDates(criteria.dates, lastAsOfDate), [criteria.dates, lastAsOfDate]);
 
-  const offer = useContext(NadacOfferContext);
   // A restored tab shows the search it re-ran. Its NDC is the stored (converted) form.
   const [draft, setDraft] = useState(() => ({
     ndcDescription: criteria.ndcDescription,
     ndc: criteria.ndc,
   }));
-  const appliedOffer = useRef<typeof offer>(null);
-  const applyHandoff = useEffectEvent((description: string) => {
-    setDraft({ ndcDescription: description, ndc: "" });
-    if (isValidNadacSearch(description, "", rules)) search({ ndcDescription: description, ndc: "" });
+  // Only an explicit handoff replaces the draft. The page has already run its search.
+  const takeDraftUpdate = useEffectEvent((terms: NadacTerms) => {
+    setDraft(terms);
+    onDraftUpdated();
   });
-  // Only an explicit handoff replaces the draft and runs a search.
   useEffect(() => {
-    if (!offer || appliedOffer.current === offer) return;
-    appliedOffer.current = offer;
-    applyHandoff(offer.description);
-  }, [offer]);
+    if (draftUpdate) takeDraftUpdate(draftUpdate);
+  }, [draftUpdate]);
   const { ndcDescription, ndc } = draft;
   const setNdcDescription = (ndcDescription: string) => setDraft(prev => ({ ...prev, ndcDescription }));
   const setNdc = (ndc: string) => setDraft(prev => ({ ...prev, ndc }));
@@ -80,28 +70,14 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   const changed = terms.ndcDescription !== criteria.ndcDescription || terms.ndc !== criteria.ndc;
 
   // The title the search on screen gave the tab, which the next search or a clear may replace.
-  // It leaves out the generic-word rule, so a restored "tablet" tab still knows its title.
-  const appliedTitle = nadacTabTitle(criteria.ndcDescription, criteria.ndc, rules);
-  // Before the rules arrive, either title it could have given ("TAB" or "NDC 3089321").
+  // It leaves out the generic-word rule, so a restored "tablet" tab still knows its title. Before
+  // the rules arrive, either title it could have given ("TAB" or "NDC 3089321").
   const appliedTitles = nadacTabTitles(criteria.ndcDescription, criteria.ndc, rules);
-
-  // A search made before app-init answered was titled without the rules, which can change its
-  // title: "tab" with an NDC is "TAB" without them, but they drop a description that short and
-  // search the NDC alone. Retitle the tab once they arrive, unless the user has renamed it.
-  const retitleSearch = useRetitleSearch();
-  const hadRules = useRef(rules !== null);
-  const onRulesArrive = useEffectEvent(() =>
-    retitleSearch(nadacTabTitle(criteria.ndcDescription, criteria.ndc, null), appliedTitle));
-  useEffect(() => {
-    if (rules === null || hadRules.current) return;
-    hadRules.current = true;
-    onRulesArrive();
-  }, [rules]);
 
   const handleSearch = () => {
     if (ndcError || !isValidNadacSearch(ndcDescription, searchNdc, rules)) return;
     // The search on screen failed: applying the same terms changes nothing, so run it again.
-    if (!changed) return void refetch();
+    if (!changed) return retry();
     renameAfterSearch(nadacTabTitle(ndcDescription, searchNdc, rules), appliedTitles);
     search(terms);
   };
@@ -118,9 +94,9 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
   return (
     <SearchPanel
       label="NADAC search"
-      layout={layout}
-      navigation={navigation}
-      standaloneAction={standaloneAction}
+      layout={panel.layout}
+      navigation={panel.navigation}
+      standaloneAction={panel.standaloneAction}
       heading="Find a drug"
       description="Search NADAC prices by drug description or NDC."
       onSearch={handleSearch}
@@ -145,7 +121,7 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
         label: includeLabel("includeOtc"),
         checked: criteria.includeOtc,
         onChange: includeOtc => setCriteria(prev => ({ ...prev, includeOtc })),
-        hiddenCount: view.hidden.byInclude.includeOtc ?? 0,
+        hiddenCount: hidden.byInclude.includeOtc ?? 0,
       }]}
       refine={
         <ChoiceField
@@ -164,7 +140,7 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
               key="drug"
               label="Drug"
               noun="drugs"
-              options={view.options.excludedNdcDescriptions}
+              options={options.excludedNdcDescriptions}
               excluded={criteria.excludedNdcDescriptions}
               onChange={excludedNdcDescriptions => setCriteria(prev => ({ ...prev, excludedNdcDescriptions }))}
             />,
@@ -177,7 +153,7 @@ export default function NadacSearchPanel({ view, layout, navigation, standaloneA
               key="unit"
               label="Pricing unit"
               noun="units"
-              options={view.options.excludedUnits}
+              options={options.excludedUnits}
               excluded={criteria.excludedUnits}
               onChange={excludedUnits => setCriteria(prev => ({ ...prev, excludedUnits }))}
             />,

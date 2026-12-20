@@ -1,8 +1,7 @@
 import type { DateWindow } from "../../library/dates";
-import type { GridColDef } from "@mui/x-data-grid";
+import type { GridColDef, GridRowSelectionModel } from "@mui/x-data-grid";
 import { useMemo } from "react";
 import { useAsOfReference } from "../../hooks/useAppInit";
-import { useFdaSearchContext } from "../../Context/FdaSearchContext";
 import { isFdaProductOtc, type FdaProductDetail } from "../../library/types";
 import { fdaPackageRows, type FdaPackageRow } from "../../library/resultRows";
 import { formatStrength } from "../../library/strength";
@@ -40,11 +39,13 @@ type Props = {
   products: FdaProductDetail[],
   loading: boolean,
   dateWindow: DateWindow,
+  /** The rows picked for Line and Bar, from the search the rows are from. */
+  selection: GridRowSelectionModel,
+  onSelectionChange: (selection: GridRowSelectionModel) => void,
 }
 
 /** The FDA search's results at package level: one row per package. */
-export default function FdaPackageResultTable({ products, loading, dateWindow }: Props) {
-  const { selectedRows, setSelectedRows } = useFdaSearchContext();
+export default function FdaPackageResultTable({ products, loading, dateWindow, selection, onSelectionChange }: Props) {
   const reference = useAsOfReference(dateWindow);
   const rows = useMemo(() => fdaPackageRows(products, reference), [products, reference]);
 
@@ -58,8 +59,8 @@ export default function FdaPackageResultTable({ products, loading, dateWindow }:
       getRowId={getRowId}
       rowNoun="package"
       loading={loading}
-      selection={selectedRows}
-      onSelectionChange={setSelectedRows}
+      selection={selection}
+      onSelectionChange={onSelectionChange}
     />
   );
 }

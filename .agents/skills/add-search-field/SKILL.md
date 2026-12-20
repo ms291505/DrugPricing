@@ -15,7 +15,8 @@ is `Components/SearchPanel/`.
 1. **Decide whether it's a load field or a refine field.** A *load* field (text terms, FDA's
    Labeler picks, Dates) goes to the server unless what's loaded already holds it: `nextLoad` keeps
    the load when its `holds` says so (FDA's is `fdaLoadHolds`), and anything after a 422 refusal
-   fetches. A *refine* field narrows the loaded result in the client (`refineNadac`,
+   fetches. A new load field joins the type's `*Load`, which is also its query key
+   (`searchQueryKey`). A *refine* field narrows the loaded result in the client (`refineNadac`,
    `refineFda`) and never fetches. Prefer refine when the loaded rows carry the value.
 2. **Store exclusions, not selections.** A from-results list stores what the user unchecked, so a
    restored tab needs no reset when its data loads. A search for new terms clears the exclusions
@@ -36,10 +37,11 @@ is `Components/SearchPanel/`.
 6. **Read tabs saved before the field existed.** The field is optional in the stored shape with a
    default (see the [`persisted-state`](../persisted-state/SKILL.md) skill), and tabs saved before
    criteria existed go through `legacyNadacCriteria`/`legacyFdaCriteria` in `persist.ts`.
-7. **Keep the page's one view hook.** Each page calls `useRefinedNadacSearch` or
-   `useRefinedFdaSearch` once and passes the result down: the refined rows, the dates shown, the
-   from-results options, and the hidden counts. Chart provenance and colors read the loaded
-   result, not the refined one.
+7. **Keep the page's one read of its search.** `useNadacSearchPage` and `useFdaSearchPage` each
+   read the context, run the query, and refine the result once, then pass it down: the refined
+   rows, the dates shown, the from-results options, and the hidden counts. A field takes its value
+   and setter from the `panel` group, never from the context. Chart provenance and colors read the
+   loaded result, not the refined one.
 8. **Pass the rules to validity checks.** `isValidFdaSearch`, `isValidNadacSearch`, and the load
    requests take `SearchRules | null` (from `useSearchRules` or `useLoadContext`; null when
    app-init failed, so the server decides). A new text term can pass a `validate(text)` callback

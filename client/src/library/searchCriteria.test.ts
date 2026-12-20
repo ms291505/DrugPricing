@@ -96,37 +96,37 @@ describe("loadRequest", () => {
 describe("nextLoad", () => {
   const load = (start: number | null, end: number | null, ndcDescription = "eliquis"): NadacLoad =>
     ({ ndcDescription, ndc: "", dates: { start, end } });
-  const loaded = load(day("2025-11-04"), day("2026-11-04"));
+  const held = load(day("2025-11-04"), day("2026-11-04"));
 
   it("keeps what's loaded for the same terms and narrower dates", () => {
-    expect(nextLoad(loaded, load(day("2026-08-04"), day("2026-11-04")))).toBe(loaded);
-    expect(nextLoad(loaded, load(day("2025-11-04"), day("2026-11-04")))).toBe(loaded);
+    expect(nextLoad(held, load(day("2026-08-04"), day("2026-11-04")))).toBe(held);
+    expect(nextLoad(held, load(day("2025-11-04"), day("2026-11-04")))).toBe(held);
   });
 
   it("loads anew for wider dates, an open end, or new terms", () => {
     const wider = load(day("2025-05-04"), day("2026-11-04"));
-    expect(nextLoad(loaded, wider)).toBe(wider);
+    expect(nextLoad(held, wider)).toBe(wider);
     const openStart = load(null, day("2026-11-04"));
-    expect(nextLoad(loaded, openStart)).toBe(openStart);
+    expect(nextLoad(held, openStart)).toBe(openStart);
     const otherTerms = load(day("2026-08-04"), day("2026-11-04"), "humira");
-    expect(nextLoad(loaded, otherTerms)).toBe(otherTerms);
+    expect(nextLoad(held, otherTerms)).toBe(otherTerms);
   });
 
   it("treats all dates loaded as covering any dates", () => {
     const all = load(null, null);
-    expect(nextLoad(all, loaded)).toBe(all);
+    expect(nextLoad(all, held)).toBe(all);
   });
 
   it("starts with the requested load, and has none without one", () => {
-    expect(nextLoad(null, loaded)).toBe(loaded);
-    expect(nextLoad(loaded, null)).toBeNull();
+    expect(nextLoad(null, held)).toBe(held);
+    expect(nextLoad(held, null)).toBeNull();
   });
   it("loads the narrower dates after the server refused what's loaded as too large", () => {
     const narrower = load(day("2026-08-04"), day("2026-11-04"));
-    expect(nextLoad(loaded, narrower, true)).toBe(narrower);
+    expect(nextLoad(held, narrower, true)).toBe(narrower);
     const all = load(null, null);
-    expect(nextLoad(all, loaded, true)).toBe(loaded);
-    expect(nextLoad(all, loaded, false)).toBe(all);
+    expect(nextLoad(all, held, true)).toBe(held);
+    expect(nextLoad(all, held, false)).toBe(all);
   });
 });
 
@@ -597,10 +597,10 @@ describe("FDA name searches", () => {
   });
 
   it("reloads when the generic term changes, even within the loaded dates", () => {
-    const loaded = fdaLoadRequest(generic, context)!;
-    const requested = { ...loaded, nonProprietaryName: "apixaban" };
-    expect(nextLoad(loaded, requested)).toBe(requested);
-    expect(nextLoad(loaded, { ...loaded, dates: { start: day("2026-08-04"), end: last } })).toBe(loaded);
+    const held = fdaLoadRequest(generic, context)!;
+    const requested = { ...held, nonProprietaryName: "apixaban" };
+    expect(nextLoad(held, requested)).toBe(requested);
+    expect(nextLoad(held, { ...held, dates: { start: day("2026-08-04"), end: last } })).toBe(held);
   });
 
   it("clears result exclusions for a new generic term and preserves include choices", () => {
@@ -636,9 +636,9 @@ describe("FDA name searches", () => {
     const criteria = { ...createFdaCriteria(), nonProprietaryName: "chloride", labelers: picks };
     expect(fdaLoadRequest(criteria, context)?.labelerCodes).toEqual(["0008", "0013", "0025"]);
     // Picked in another order: the same load, so narrowing the dates still doesn't fetch.
-    const loaded = fdaLoadRequest(criteria, context)!;
+    const held = fdaLoadRequest(criteria, context)!;
     const reordered = fdaLoadRequest({ ...criteria, labelers: [...picks].reverse() }, context)!;
-    expect(nextLoad(loaded, reordered)).toBe(loaded);
+    expect(nextLoad(held, reordered)).toBe(held);
     // Picks apply like Dates, not as a new search: the exclusion lists stay.
     const applied = { ...criteria, excludedRoutes: ["ORAL"] };
     expect(applyFdaSearch(applied, { proprietaryName: "", nonProprietaryName: "chloride" }).excludedRoutes).toEqual(["ORAL"]);
@@ -648,8 +648,8 @@ describe("FDA name searches", () => {
   describe("labeler picks apply at once", () => {
     const load = (labelerCodes: string[], start = "2025-11-04"): FdaLoad =>
       ({ proprietaryName: "", nonProprietaryName: "chloride", labelerCodes, dates: { start: day(start), end: last } });
-    const next = (loaded: FdaLoad, requested: FdaLoad, refused = false) =>
-      nextLoad(loaded, requested, refused, fdaLoadHolds) === loaded ? "filter" : "fetch";
+    const next = (held: FdaLoad, requested: FdaLoad, refused = false) =>
+      nextLoad(held, requested, refused, fdaLoadHolds) === held ? "filter" : "fetch";
 
     it("filters a load that holds the picks, and fetches otherwise", () => {
       // A load without picks holds every labeler for its names.

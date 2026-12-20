@@ -19,9 +19,12 @@ export const APP_DRAWER = {
   width: 240,
 }
 
-export const STALE_TIME = {
-  default: 1000 * 60 * 10,
-}
+/**
+ * How long a search response stays fresh: within it, mounting a page or returning to a search
+ * doesn't fetch while the response remains cached. React Query drops an unused one sooner, after
+ * five minutes (`gcTime`).
+ */
+export const SEARCH_STALE_TIME = 1000 * 60 * 10;
 
 export const FAB = {
   opacity: 0.6,
@@ -64,7 +67,6 @@ export const STALE_MARKER_GAP = 4;
 export const STALE_MARKER_WIDTH = STALE_MARKER_SIZE + STALE_MARKER_GAP;
 
 /**
- * The first element of each search's React Query key (`[key, loaded]`). `useSearchLoad` reads the
- * query's state by it, to tell a load the server refused as too large.
+ * The first element of each search's React Query key (`searchQueryKey` builds it).
  */
 export const SEARCH_QUERY_KEYS = { nadac: "nadacSearch", fda: "fdaSearch" } as const;
