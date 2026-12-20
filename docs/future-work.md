@@ -119,8 +119,8 @@ results so stale-price indicators use the correct publication date.
   `/api/fda-products/search` was deleted with the search result cap, so the name is free. Keep it
   a POST with a JSON body: search terms stay out of URLs (see Privacy in AGENTS.md).
 - **Defer Search and Workspace code until the first visit** (2026-11-28).
-  `App.tsx` imports both up front and mounts Workspace even on Welcome, so the first page
-  downloads MUI X Data Grid and Recharts. In a temporary production build, lazy-loading those
+  `AppShell` and `StandaloneSearchHost` import both up front, and `AppShell` mounts Workspace even
+  on Welcome, so the first page downloads MUI X Data Grid and Recharts. In a temporary production build, lazy-loading those
   routes and the standalone pinned section reduced initial JavaScript from 490 kB to 191 kB
   gzipped (61%). The largest deferred search chunk was 513 kB minified, still over Vite's
   500 kB warning threshold. These figures measure build output. Browser load times are still
