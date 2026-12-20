@@ -11,13 +11,19 @@ const APP_INIT_STALE_TIME = 1000 * 60 * 60;
 
 /**
  * The range of loaded NADAC dates (and the FDA lookup lists). Callers must work without it:
- * it is undefined while loading or if the request failed.
+ * its data is undefined while loading or if the request failed.
+ *
+ * Once it has failed, retries included, the page goes without it until a reload. Trying again
+ * would make the query pending, which takes a search's load away (`useLoadContext`), and an
+ * answer would move the date presets and could refuse the terms of a search on screen.
  */
 export default function useAppInit() {
   return useQuery({
     queryKey: ["appInit"],
     queryFn: getAppInit,
     staleTime: APP_INIT_STALE_TIME,
+    // By default every component that mounts and reads this would ask again after a failure.
+    retryOnMount: false,
   });
 }
 

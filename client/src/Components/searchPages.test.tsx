@@ -271,6 +271,40 @@ describe.each(SOURCES)("the $source search page", sourceCase => {
     expect(harness.posts[source]).toHaveLength(1);
   });
 
+  it("runs each search once after app-init fails, without asking for it again", async () => {
+    saveTabs(sourceCase, "one", "two");
+    const harness = createSearchHarness({ startup: "pending" });
+    harness.render(inApp(<Workspace onScreen />));
+    await settle();
+    expect(harness.posts[source]).toHaveLength(0);
+
+    // A 4xx, so it fails without retries. The results that mount next read app-init too.
+    harness.startup.reject(400);
+    await waitFor(() => expect(harness.posts[source]).toHaveLength(1));
+    await settle();
+    answer(harness, source, 0, [first]);
+    await page("one").findByText(`rows: ${rowId(first)}`);
+
+    // A term the rules would refuse: without them, the server decides.
+    fireEvent.change(page("one").getByRole("combobox", { name: field }), { target: { value: "tablet" } });
+    fireEvent.click(searchButton("one"));
+    await waitFor(() => expect(harness.posts[source]).toHaveLength(2));
+    answer(harness, source, 1, [second]);
+    await page("one").findByText(`rows: ${rowId(second)}`);
+
+    // A tab first shown after the failure mounts more readers of app-init.
+    fireEvent.click(document.querySelector(`[data-tab-id="two"]`)!);
+    await waitFor(() => expect(harness.posts[source]).toHaveLength(3));
+    answer(harness, source, 2, [first]);
+    await page("two").findByText(`rows: ${rowId(first)}`);
+    expect(page("one").getByText(`rows: ${rowId(second)}`)).toBeTruthy();
+
+    await settle();
+    expect(harness.posts[source]).toHaveLength(3);
+    expect(harness.posts[source].map(post => post.aborted())).toEqual([false, false, false]);
+    expect(harness.startup.requests()).toBe(1);
+  });
+
   it("keeps a tab's draft, selection and added chart across a switch, which skips the other hidden tabs", async () => {
     const ids = ["one", "two", "three"];
     saveTabs(sourceCase, ...ids);
