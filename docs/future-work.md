@@ -43,6 +43,18 @@ results so stale-price indicators use the correct publication date.
 
 ### Each a small PR of its own
 
+- **Narrowing Dates before a refusal arrives can announce the recovery.** On FDA or NADAC,
+  start a search, choose **3 months** while the wider request is pending, then return a 422
+  for that request. The narrower request runs as expected, but React warns that the page
+  updated its provider during render, and a successful response raises a result toast.
+  Narrowing after the refusal on PR 116 stays quiet. Cover both orders in
+  `searchLifecycle.test.tsx` and check how `useSearchLoad` passes a refused load to the page.
+- **A handoff can announce an earlier NADAC error.** Let a hidden NADAC search fail with a
+  400, then show the page and supply a valid FDA offer in the same render. The page calls
+  `toast.error` for the old search before applying the offer. In `useNadacSearchPage`, suppress
+  the superseded error as well as the result count. Keep the error on an ordinary return.
+  Both timing cases reproduced in component tests on `dev` and
+  [PR 116](https://github.com/ms291505/DrugPricing/pull/116).
 - **Split `library/types.ts`.** It mixes NADAC types, FDA types (with helpers such as
   `isFdaProductOtc`) and workspace types (`LayoutMode`, `MobileDrawer`). Split it by domain
   (`nadac.ts`, `fda.ts`, `workspace.ts`).
