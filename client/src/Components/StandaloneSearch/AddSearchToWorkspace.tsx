@@ -4,24 +4,24 @@ import { Box, Button, Tooltip } from "@mui/material";
 import { useNavigate } from "react-router";
 import { usePageVisible } from "../../Context/pageVisibility";
 import { useWorkspaceActions, useWorkspaceReadOnly } from "../../Context/workspaceContexts";
-import { useFdaSearchContext } from "../../Context/FdaSearchContext";
-import { useNadacSearchContext } from "../../Context/NadacSearchContext";
 import { usePinnedItems } from "../../Context/pinnedItemsContexts";
-import useFdaSearch from "../../hooks/useFdaSearch";
-import { useNadacSearch } from "../../hooks/useNadacSearch";
+import type { FdaStandaloneActionProps } from "../../hooks/useFdaSearchPage";
+import type { NadacStandaloneActionProps } from "../../hooks/useNadacSearchPage";
 import { fdaTabTitle, nadacSearchLabel } from "../../library/searchCriteria";
 import { copySearchToWorkspace } from "../../library/workspaceSearch";
+import type { SearchStatus } from "../../library/searchStatus";
 import type { DateWindow } from "../../library/dates";
 import { isStorageReadOnly, type PersistedSearchTab } from "../../library/persist";
 
 const SAVES = "Saves this search and its pins in this browser, in a new workspace tab.";
 
 /**
- * The action is rendered in its standalone source's search panel, inside the source providers.
+ * Each source's page renders its action in the search panel (`StandaloneAction`) and gives it the
+ * search on screen; only the pins, visibility and write availability are read here.
  * The button shows once a search has been run. Nothing renders while the page is hidden.
  */
 function AddSearchToWorkspace({ state, dates, title, status }: {
-  state: PersistedSearchTab, dates: DateWindow | undefined, title: string, status: "idle" | "pending" | "ready",
+  state: PersistedSearchTab, dates: DateWindow | undefined, title: string, status: SearchStatus,
 }) {
   const descriptionId = useId();
   const { addSearchTab } = useWorkspaceActions();
@@ -54,22 +54,18 @@ function AddSearchToWorkspace({ state, dates, title, status }: {
   );
 }
 
-export function AddFdaSearchToWorkspace() {
-  const { criteria, requested, loaded, fdaResultDetailLevel } = useFdaSearchContext();
-  const { isSuccess } = useFdaSearch();
+export function AddFdaSearchToWorkspace({ criteria, dates, detailLevel, status }: FdaStandaloneActionProps) {
   const pinnedItems = usePinnedItems();
   return (
-    <AddSearchToWorkspace state={{ type: "fda", criteria, detailLevel: fdaResultDetailLevel, pinnedItems }}
-      dates={requested?.dates} title={fdaTabTitle(criteria)} status={loaded === null ? "idle" : isSuccess ? "ready" : "pending"} />
+    <AddSearchToWorkspace state={{ type: "fda", criteria, detailLevel, pinnedItems }}
+      dates={dates} title={fdaTabTitle(criteria)} status={status} />
   );
 }
 
-export function AddNadacSearchToWorkspace() {
-  const { criteria, requested, loaded } = useNadacSearchContext();
-  const { isSuccess } = useNadacSearch();
+export function AddNadacSearchToWorkspace({ criteria, dates, status }: NadacStandaloneActionProps) {
   const pinnedItems = usePinnedItems();
   return (
     <AddSearchToWorkspace state={{ type: "nadac", criteria, pinnedItems }}
-      dates={requested?.dates} title={nadacSearchLabel(criteria).toUpperCase()} status={loaded === null ? "idle" : isSuccess ? "ready" : "pending"} />
+      dates={dates} title={nadacSearchLabel(criteria).toUpperCase()} status={status} />
   );
 }

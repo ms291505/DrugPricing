@@ -10,6 +10,12 @@ public interface INadacRepository
   Task<List<DateOnly>> ListAsOfDatesAsync(CancellationToken cancellationToken = default);
 
   /// <summary>
+  /// Every distinct word of every description, split as <c>SearchRules.SplitWords</c> splits a
+  /// term. Not cached: <c>SearchRulesService</c> caches what it builds from them.
+  /// </summary>
+  Task<List<string>> ListDescriptionWordsAsync(CancellationToken cancellationToken = default);
+
+  /// <summary>
   /// Every description search matches, at least the search's minimum length, with its NDC count
   /// and price dates. Cached for <see cref="Constants.CacheDuration.Reference"/> under the
   /// calendar's <paramref name="lastAsOfDate"/>, so a newer calendar reads fresh names.

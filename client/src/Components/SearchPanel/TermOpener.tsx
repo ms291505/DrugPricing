@@ -16,6 +16,7 @@ type ButtonProps = InputBaseComponentProps & {
  */
 function OpenerButton({
   ref, className, style, id, onFocus, onBlur, values, text, limitTags, onOpen, "aria-label": ariaLabel, "data-first-term": firstTerm,
+  "aria-describedby": describedBy, "aria-invalid": invalid,
 }: ButtonProps & { ref?: Ref<HTMLButtonElement> }) {
   const shown = limitTags === undefined ? values : values.slice(0, limitTags);
   const more = values.length - shown.length;
@@ -28,6 +29,9 @@ function OpenerButton({
       style={style}
       aria-haspopup="dialog"
       aria-label={ariaLabel}
+      // MUI links the helper text, such as a term's message, to the input it renders.
+      aria-describedby={describedBy}
+      aria-invalid={invalid}
       data-first-term={firstTerm}
       // InputBase's handlers, which only read the event's type, drive the focused outline.
       onFocus={onFocus as unknown as FocusEventHandler<HTMLButtonElement>}

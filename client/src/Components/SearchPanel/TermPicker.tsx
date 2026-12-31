@@ -77,6 +77,9 @@ type Props = {
   inputRef: RefObject<HTMLInputElement | null>,
   inputValue: string,
   onInputChange: (text: string) => void,
+  /** The draft's message, linked to the text box as its helper text (`aria-describedby`). */
+  error?: boolean,
+  helperText?: string,
   /** The keyboard's done key (Enter). */
   onEnter: () => void,
   /** Cancel, Escape, browser Back, or the page going out of sight: discard the edits. */
@@ -99,7 +102,7 @@ type Props = {
  * the keyboard; so there's no transition, and the dialog doesn't move focus itself.
  */
 export default function TermPicker({
-  open, label, placeholder, inputId, inputName, inputRef, inputValue, onInputChange, onEnter, onCancel, onDone,
+  open, label, placeholder, inputId, inputName, inputRef, inputValue, onInputChange, error, helperText, onEnter, onCancel, onDone,
   header, children, footer, status,
 }: Props) {
   const pageVisible = usePageVisible();
@@ -137,6 +140,8 @@ export default function TermPicker({
           label={label}
           placeholder={placeholder}
           value={inputValue}
+          error={error}
+          helperText={helperText}
           onChange={event => onInputChange(event.target.value)}
           onKeyDown={event => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;

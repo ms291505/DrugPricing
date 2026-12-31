@@ -78,6 +78,7 @@ builder.Services.AddHostedService<CacheWarmingService>();
 
 // Services
 
+builder.Services.AddScoped<SearchRulesService>();
 builder.Services.AddScoped<NadacService>();
 builder.Services.AddScoped<FdaProductService>();
 

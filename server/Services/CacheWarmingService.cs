@@ -25,6 +25,7 @@ public class CacheWarmingService : IHostedService
     // The repositories cache the labeler groups and name lists themselves.
     var fdaService = scope.ServiceProvider.GetRequiredService<FdaProductService>();
     await fdaService.ListLabelerGroupsAsync(cancellationToken);
+    await scope.ServiceProvider.GetRequiredService<SearchRulesService>().GetWordSetsAsync(cancellationToken);
     await nadacService.ListNamesAsync(cancellationToken);
     await fdaService.ListNamesAsync(cancellationToken);
     await WarmDefaultSearches(nadacRepo, cache, nadacService, cancellationToken);
@@ -44,7 +45,8 @@ public class CacheWarmingService : IHostedService
     CancellationToken cancellationToken
   )
   {
-    // default searches here
+    // Every warmed term is a drug name, so each is searchable under the generic-word rule
+    // (Constants/SearchRules.cs). A term that weren't would be refused by the endpoint.
     List<string> searchTerms =
     [
       "wegovy",

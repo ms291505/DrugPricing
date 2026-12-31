@@ -17,19 +17,37 @@ export type WorkspaceTab = {
 }
 
 /**
- * Whether a search tab's title follows its search: it is still its type's default, or the title
- * the search on screen gave it (`searchTitle`; null without one). A name the user chose doesn't.
+ * The title the search on screen gave a tab: null without one, or a list when it can't be told
+ * which of them it was (a NADAC search before the rules arrive, `nadacTabTitles`).
  */
-export function titleFollowsSearch(tab: WorkspaceTab, searchTitle: string | null): boolean {
-  return tab.title === defaultTitleFor(tab.type) || (searchTitle !== null && tab.title === searchTitle);
+export type SearchTitle = string | null | readonly string[];
+
+/**
+ * Whether a search tab's title follows its search: it is still its type's default, or the title
+ * the search on screen gave it (`searchTitle`). A name the user chose doesn't.
+ */
+export function titleFollowsSearch(tab: WorkspaceTab, searchTitle: SearchTitle): boolean {
+  if (tab.title === defaultTitleFor(tab.type)) return true;
+  return typeof searchTitle === "string" ? tab.title === searchTitle : (searchTitle ?? []).includes(tab.title);
 }
 
 /**
  * A search tab's title after Clear search: its type's default again while it follows the search
  * (`titleFollowsSearch`), else unchanged.
  */
-export function titleAfterClear(tab: WorkspaceTab, searchTitle: string | null): string {
+export function titleAfterClear(tab: WorkspaceTab, searchTitle: SearchTitle): string {
   return titleFollowsSearch(tab, searchTitle) ? defaultTitleFor(tab.type) : tab.title;
+}
+
+/**
+ * A search tab's title when the title its search gives changes without a new search: a search
+ * made before app-init answered was titled without the rules, and they can change its title.
+ * The new title (the default when the search now has none) while the tab follows the old one,
+ * else unchanged.
+ */
+export function titleAfterSearchTitleChange(tab: WorkspaceTab, oldTitle: string | null, newTitle: string | null): string {
+  if (oldTitle === newTitle || !titleFollowsSearch(tab, oldTitle)) return tab.title;
+  return newTitle ?? defaultTitleFor(tab.type);
 }
 
 export function validateTabTitle(newTitle: string, oldTitle?: string) {

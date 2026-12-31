@@ -35,6 +35,17 @@ public class NadacRepository : INadacRepository
     return _cache.SetList(CacheKeys.NadacAsOfDates, asOfDates, CacheDuration.Default);
   }
 
+  public Task<List<string>> ListDescriptionWordsAsync(CancellationToken cancellationToken = default) =>
+    _db
+      .Database.SqlQuery<string>(
+        $"""
+        SELECT DISTINCT w AS "Value"
+        FROM "DrugPackages", regexp_split_to_table("NdcDescriptionLower", '[^a-z0-9]+') AS w
+        WHERE w <> ''
+        """
+      )
+      .ToListAsync(cancellationToken);
+
   public async Task<List<NadacName>> ListNamesAsync(
     DateOnly lastAsOfDate,
     int minLength,

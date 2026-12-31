@@ -1,3 +1,4 @@
+using DrugPricing.Constants;
 using DrugPricing.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,13 +17,16 @@ public static class AppInitEndpoints
 
   private static async Task<IResult> GetAppInit(
     [FromServices] NadacService nadacService,
-    [FromServices] FdaProductService fdaProductService
+    [FromServices] FdaProductService fdaProductService,
+    [FromServices] SearchRulesService searchRulesService,
+    CancellationToken cancellationToken
   )
   {
     var nadacDates = await nadacService.AsOfDateRangeAsync();
 
     var dosageFromNames = await fdaProductService.ListUniqueDosageFormNamesAsync();
     var routeNames = await fdaProductService.ListUniqueRouteNamesAsync();
+    var wordSets = await searchRulesService.GetWordSetsAsync(cancellationToken);
 
     var response = new AppInitResponse
     {
@@ -31,6 +35,15 @@ public static class AppInitEndpoints
       LastNadacAsOfDate = nadacDates.lastDate,
       DosageFormNames = dosageFromNames,
       RouteNames = routeNames,
+      SearchRules = new SearchRulesResponse
+      {
+        MinNdcDescriptionLength = SearchRules.MinNdcDescriptionLength,
+        MinNdcLength = SearchRules.MinNdcLength,
+        MaxNdcLength = SearchRules.MaxNdcLength,
+        MinFdaNameLength = SearchRules.MinFdaNameLength,
+        GenericWords = wordSets.GenericWords.Order(StringComparer.Ordinal).ToList(),
+        WholeWords = wordSets.WholeWords.Order(StringComparer.Ordinal).ToList(),
+      },
     };
 
     return TypedResults.Ok(response);

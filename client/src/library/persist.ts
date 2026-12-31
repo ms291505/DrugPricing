@@ -8,10 +8,9 @@ import type {
 import { MAX_LABELER_CODES, PRICE_CHANGE_SCAN_MIN_PERCENT } from "./constants";
 import { FULL_WINDOW, fromDateInput, type ChartDates, type DateWindow } from "./dates";
 import {
-  createFdaCriteria, createNadacCriteria, isValidFdaSearch,
+  createFdaCriteria, createNadacCriteria,
   type BrandGeneric, type FdaCriteria, type FdaExclusionKey, type NadacCriteria,
 } from "./searchCriteria";
-import { isValidNadacSearch } from "./nadacSearch";
 import { isActivityCategory } from "./priceActivity";
 import { labelerCodeCount, type LabelerChoice } from "./labelers";
 import { readColumnOverrides, DEFAULT_SETTINGS, type AppSettings, type BarStyle, type ColorMode } from "./settings";
@@ -275,14 +274,19 @@ const field = <T>(raw: Record<string, unknown>, defaults: T) =>
 
 /*
  * Criteria are read field by field. Exclusion lists name values from a result, so they are kept
- * only alongside a search (`hasSearch`): on their own they filter nothing meaningful.
+ * only alongside a search term (`hasSearch`): on their own they filter nothing meaningful.
+ *
+ * `hasSearch` is rule-free (a trimmed term or NDC is present) because these reads run before
+ * app-init answers, so the minimums and the generic-word rule aren't known yet. A short or
+ * blocked term may keep its exclusions, but they filter nothing until a valid search runs.
  */
+const hasTerm = (...terms: string[]) => terms.some(term => term.trim() !== "");
 
 function readNadacCriteria(raw: Record<string, unknown>): NadacCriteria {
   const defaults = createNadacCriteria();
   const get = field(raw, defaults);
   const terms = { ndcDescription: get("ndcDescription", isString), ndc: get("ndc", isString) };
-  const hasSearch = isValidNadacSearch(terms.ndcDescription, terms.ndc);
+  const hasSearch = hasTerm(terms.ndcDescription, terms.ndc);
   return {
     ...terms,
     dates: get("dates", isChartDates),
@@ -319,7 +323,7 @@ function readFdaCriteria(raw: Record<string, unknown>): FdaCriteria {
   const nonProprietaryName = get("nonProprietaryName", isString);
   // Kept without a name too: the picks show, and the tab doesn't search until a name is typed.
   const labelers = readLabelers(raw.labelers);
-  const hasSearch = isValidFdaSearch(proprietaryName, nonProprietaryName);
+  const hasSearch = hasTerm(proprietaryName, nonProprietaryName);
   const exclusions = (key: FdaExclusionKey) => hasSearch ? get(key, isStringArray) : [];
   return {
     proprietaryName,

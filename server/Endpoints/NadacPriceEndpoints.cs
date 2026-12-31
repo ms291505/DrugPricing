@@ -1,3 +1,4 @@
+using DrugPricing.Constants;
 using DrugPricing.Data;
 using DrugPricing.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -53,7 +54,8 @@ public static class NadacPriceEndpoints
     return TypedResults.Ok(nadacPrice);
   }
 
-  private static async Task<IResult> PostSearch(
+  // Internal for server.Tests, which call it with fake repositories.
+  internal static async Task<IResult> PostSearch(
     [FromBody] NadacSearchRequest request,
     [FromServices] NadacService nadacService,
     CancellationToken cancellationToken
@@ -63,11 +65,21 @@ public static class NadacPriceEndpoints
 
     List<NadacPriceSearchResponse.Predicate> predicates = [];
 
-    var cleanDescriptionInput = ndcDescription?.ToLower().Trim() ?? "";
+    var trimmedDescription = ndcDescription?.Trim() ?? "";
 
-    var searchDescription = nadacService.ValidateNdcDescription(cleanDescriptionInput)
-      ? cleanDescriptionInput
+    var searchDescription = nadacService.ValidateNdcDescription(trimmedDescription)
+      ? trimmedDescription.ToLower()
       : "";
+
+    // A description long enough to search must name a drug, even when a valid NDC is also sent:
+    // "tablet" isn't dropped, it's refused. The message never includes the term. Checked before
+    // lowercasing, as the client does: ToLower turns some separators into letters ("mgKmg" with a
+    // Kelvin sign would become one word).
+    if (
+      searchDescription.Length > 0
+      && !await nadacService.IsSearchableDescriptionAsync(trimmedDescription, cancellationToken)
+    )
+      return TypedResults.BadRequest(new { message = SearchRules.BlockedTermMessage });
 
     // A given NDC that isn't valid is refused, not dropped. Searched in its stored form, so
     // 00003089321 finds 3089321.

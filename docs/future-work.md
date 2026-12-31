@@ -17,73 +17,12 @@ Left out, to revisit:
   AZOR, ONFI, ELLA…) and the generic urea can't be searched on their own, so suggestions leave
   them out. `LikePattern` now stops `_____` matching everything, which was the minimum's first
   reason; the other is result size, which 5 characters doesn't bound well either ("phate").
-  Decide whether a picked suggestion, or 3 characters, may search. Both servers and
-  `library/constants.ts` hold the minimum. "Block searches for generic terms like "tablet""
-  below moves the minimums into `/api/app-init` and sets the NADAC and FDA name values; decide
-  them together, and whichever lands first updates the other.
+  Decide whether a picked suggestion, or 3 characters, may search. The minimums now
+  live in `SearchRules` and `/api/app-init`, and the client copies are gone.
 - **Suggest the drug word** ("ELIQUIS") rather than a full strength description, if
   suggestions that narrow to one strength turn out to confuse users.
 - **Narrow one FDA field's suggestions by the other's draft**, if Brand + Generic searches
   built from independent suggestions often land on nothing.
-
-### Block searches for generic terms like "tablet" (2026-11-16)
-
-A text search must name a drug. "tablet" passes the 5-character minimum but isn't a drug: as a
-NADAC description it matches about 19,000 packages (18,830 in the dev database), which is a huge
-response, and its price change list (about 4,000,000 characters) is far over
-`PRICE_CHANGE_LIST_PIN_LIMIT`, so pinning it is refused with "Too many packages to pin".
-"metformin tablet" is a real search. This came up while sizing pinned price change lists.
-
-- **Rule:** a term is searchable only if at least one of its words is not a generic word. Generic
-  words are dosage forms ("tablet", "capsule", "injection", "solution"), routes ("oral",
-  "topical"), release words ("extended", "release"), salt suffixes ("hcl", "hydrochloride"),
-  units and strengths ("mg", "ml", "10"). So "tablet", "oral tablet" and "tablet 10 mg" are
-  blocked, and "metformin tablet" is allowed.
-- **Salts that are drugs are not generic.** "sodium" (584 packages), "potassium" (456) and
-  "calcium" (285) are among the most common words in NADAC descriptions, and "sodium chloride",
-  "potassium chloride" and "calcium carbonate" are drugs. Only suffix forms count as salt words;
-  those three searches are allowed examples in the shared tests.
-- **Both the client and server would enforce the rule.**
-  - The client would disable Search and explain the blocked term in the field, for example,
-    “Add a drug name. ‘tablet’ describes a dosage form.” The browser can use the typed word in
-    this local message. See `library/searchCriteria.ts`, `nadacSearch.ts`, and
-    `fdaNadacHandoff.ts`, which check the minimums today.
-  - The server would return 400 for a blocked term even with a valid NDC, using a message
-    that omits the search text, such as “Include a drug name in your search.”
-    Today `NadacPriceEndpoints.PostSearch` searches “tablet” because it meets the five-character
-    minimum. With a valid NDC, it searches using both. A shorter description such as “tab”
-    is dropped, so the endpoint searches by NDC alone or returns 400 if no NDC was supplied.
-- **Scope:** NADAC description and the FDA brand and generic name fields. NDC search is not
-  affected.
-- **The server owns every search rule and serves it in `/api/app-init`.**
-  - It builds the generic words from the FDA dosage-form and route names (137 dosage forms,
-    phrases like "TABLET, FILM COATED", split into words), plus a short fixed list of unit,
-    strength, release and salt-suffix words. Those names are already in app-init, unused by the
-    client.
-  - FDA names miss NADAC's own vocabulary. Check the list against word frequencies in
-    `DrugPackages.NdcDescriptionLower`: the most common 5+-letter words include "tablet"
-    (18,829), "capsule" (4,417), "cream" (903), "patch" (629), "drops" (442), "relief" (388) and
-    "allergy" (327). "relief" and "allergy" are OTC marketing words that name no drug and are not
-    FDA dosage forms or routes. Record each word added to the fixed list, and why, beside the
-    list.
-  - Move the length minimums there too: NADAC description, NDC, and FDA name, today's
-    `MIN_*_LENGTH` in `NadacService`, `FdaProductService` and the client's
-    `library/constants.ts`. The client deletes its copies, and the AGENTS.md convention
-    "Minimum search lengths are duplicated" goes away. The client has no FDA name minimum of its
-    own today (`isValidFdaSearch` reuses `MIN_NDC_DESCRIPTION_LENGTH`), so the FDA name gets its
-    own value. The autocomplete follow-up above, "The 5-character search minimum blocks short
-    names", decides the same values; whichever lands first updates the other.
-  - Add a `searchRules` object to the app-init response. The client checks a term with the same
-    rule as the server (split into words, ignore case and punctuation), with a test on each
-    side for the same examples.
-  - When app-init fails or hasn't loaded yet, the client skips its own checks and sends the
-    search. For a blocked term, `QueryErrorToast` shows the server’s generic 400 message.
-- The autocomplete plan ignores unit and strength words in FDA suggestion terms
-  (`library/drugNames.ts`). Whichever of the two lands second uses the other's word list.
-- Check the default searches (the list in `Services/CacheWarmingService.cs`), the Help search examples and
-  `reporting/TEST_DRUGS.md` against the rule.
-
-Size: medium. One PR (server, client, Help, AGENTS.md).
 
 ## Cleanups
 
@@ -104,6 +43,18 @@ results so stale-price indicators use the correct publication date.
 
 ### Each a small PR of its own
 
+- **Narrowing Dates before a refusal arrives can announce the recovery.** On FDA or NADAC,
+  start a search, choose **3 months** while the wider request is pending, then return a 422
+  for that request. The narrower request runs as expected, but React warns that the page
+  updated its provider during render, and a successful response raises a result toast.
+  Narrowing after the refusal on PR 116 stays quiet. Cover both orders in
+  `searchLifecycle.test.tsx` and check how `useSearchLoad` passes a refused load to the page.
+- **A handoff can announce an earlier NADAC error.** Let a hidden NADAC search fail with a
+  400, then show the page and supply a valid FDA offer in the same render. The page calls
+  `toast.error` for the old search before applying the offer. In `useNadacSearchPage`, suppress
+  the superseded error as well as the result count. Keep the error on an ordinary return.
+  Both timing cases reproduced in component tests on `dev` and
+  [PR 116](https://github.com/ms291505/DrugPricing/pull/116).
 - **Split `library/types.ts`.** It mixes NADAC types, FDA types (with helpers such as
   `isFdaProductOtc`) and workspace types (`LayoutMode`, `MobileDrawer`). Split it by domain
   (`nadac.ts`, `fda.ts`, `workspace.ts`).
@@ -162,13 +113,26 @@ results so stale-price indicators use the correct publication date.
   provider, so every hot update of it or of `library/settings.ts` re-creates the context and
   re-runs its importers (Vite logs `Could not Fast Refresh ("SettingsContext" export is
   incompatible)`). Move the context and its hook out of the provider's module, as
-  `Context/workspaceContexts.ts` does for the workspace, with a null default. Dev-only, small.
+  `Context/workspaceContexts.ts` does for the workspace, with a null default. In the same cleanup, consider naming the component files
+  `SettingsProvider.tsx`, `WorkspaceProvider.tsx`, and `GlobalModalProvider.tsx`. Keep the
+  context readers separate and update imports and client guidance together.
+- **Move the workspace registry if it survives [Workspace redo](#workspace-redo-2026-11-01).**
+  Put `library/tabTypeRegistry.ts` beside its only reader, `Components/Workspace/TabInstance.tsx`.
+  Import it directly, keep its cycle warning, and keep `library/tabType.ts` free of components.
+  Verify a hot update to a search page and check that switching tabs skips unrelated hidden tabs.
+- **Name shared controls and cards for their jobs.** As each feature changes, make the relevant
+  move in a separate mechanical commit. Update consumers, public exports, guides, and skill paths.
+  Paths start at `client/src/Components/`.
+  - Move `ExplorerGrid/ChartDatesControl` to `ui/DateRangeControl`. Keep the date rules in
+    `DatesField` and `PinnedChartDates`.
+  - Rename `ExplorerGrid/ExplorerGridItem` to `ExplorerGrid/ExplorerCard` for the card frame.
+  - Rename `Charts/ChartData` to `Charts/ChartDataActions` for **View data** and **Download CSV**.
 - **`fda-products/advanced-search` could take over the `/search` name.** The old
   `/api/fda-products/search` was deleted with the search result cap, so the name is free. Keep it
   a POST with a JSON body: search terms stay out of URLs (see Privacy in AGENTS.md).
 - **Defer Search and Workspace code until the first visit** (2026-11-28).
-  `App.tsx` imports both up front and mounts Workspace even on Welcome, so the first page
-  downloads MUI X Data Grid and Recharts. In a temporary production build, lazy-loading those
+  `AppShell` and `StandaloneSearchHost` import both up front, and `AppShell` mounts Workspace even
+  on Welcome, so the first page downloads MUI X Data Grid and Recharts. In a temporary production build, lazy-loading those
   routes and the standalone pinned section reduced initial JavaScript from 490 kB to 191 kB
   gzipped (61%). The largest deferred search chunk was 513 kB minified, still over Vite's
   500 kB warning threshold. These figures measure build output. Browser load times are still
@@ -181,6 +145,13 @@ results so stale-price indicators use the correct publication date.
     offering a refresh. The [hashed asset change](#production-configuration) also fixes the response for missing chunks. See [Vite's load error handling](https://vite.dev/guide/build.html#load-error-handling).
   - If direct Search loads are still slow, defer MUI X Data Grid until results appear and
     Recharts until a chart needs to render.
+- **Switching FDA detail level recalculates package activity** (found in
+  [PR 113](https://github.com/ms291505/DrugPricing/pull/113)'s measurements, 2026-12-19; it
+  predates that PR). Both table builders (`fdaProductRows` and `fdaPackageRows` in
+  `library/resultRows.ts`) work out every package's price activity again though the price histories
+  haven't changed: about 400 `derivePriceEvents` calls per switch for 422 packages. Measure the
+  switch time on a large result first. If the cost is noticeable, consider reusing each package's
+  activity across Products and Packages.
 - **The price columns' number filters ignore units.** A column-menu filter such as Latest Price
   `> 0.05` compares $/each with $/mL (`ResultTables/priceColumns.tsx`). Sorting already groups by
   unit (`compareUnitPrices`). Make the filters unit-aware (a custom filter operator that also
@@ -200,6 +171,16 @@ results so stale-price indicators use the correct publication date.
   description an NDC has had. Either way it changes what typed searches find. Autocomplete's
   NADAC names list reads `DrugPackages` too,
   so it follows the fix with no change of its own. Small.
+- **A term with words in a different order or with words skipped finds nothing** (found in
+  PR 110's checks, 2026-12-10). Description and name search match the whole term as one
+  contiguous string, so “metformin tablet” passes the generic-word rule but matches no NADAC
+  description, because they read “METFORMIN HCL 500 MG TABLET”. Help and the blocked-term
+  message use “metformin hcl” as their example for that reason. One fix is to match each word
+  separately, each through `LikePattern`, so the term
+  matches descriptions that contain all of its words. That widens some searches (“allergy relief”
+  would also match “relief allergy”), and it changes row counts against `SearchLimits.MaxRows`,
+  the search cache keys, and Help's “matches anywhere in the text”. FDA generic names carry no
+  form, so “metformin tablet” in **Generic name** would still find nothing. Medium.
 - **Back the WCAG 2.2 AA target with checks** (from PR 64's review). The rules in the accessibility skill
   can't show conformance on their own, and nothing lints accessibility today. Add
   `eslint-plugin-jsx-a11y`, run axe (DevTools or Lighthouse) once per page type (Welcome, each
@@ -236,13 +217,9 @@ results so stale-price indicators use the correct publication date.
   the cache with `TryGetValue` but never writes it through `SetList`, against the cache rule in
   AGENTS.md. Only `CacheWarmingService`'s fixed list of searches is cached, for five minutes
   after startup. Write results within the limit in the repository, or drop the read. Small.
-- **The FDA search validates untrimmed names** (found in PR 91's review). `ValidateNameSearch`
-  checks the raw length, so a direct API request whose name is five spaces passes, and the
-  repository's `IsNullOrWhiteSpace` then drops the filter, searching every active product (a 422,
-  or results when other filters narrow it). The client trims first (`isValidFdaSearch`), so the
-  app never sends one. Trim the names in `PostAdvancedSearch` before validating, and search with
-  the trimmed values, as `NadacPriceEndpoints.PostSearch` does. Small.
-- **Tests are thin.** There's no server test project, client tests cover `library/` only, and
+- **Tests are thin.** The server test project (`server.Tests/`) covers only the generic-word
+  search rule; pure rules such as `LikePattern`, `NormalizeNdc`, `ValidateLabelerCodes`, and
+  `LabelerGroups.Normalize` could join it. Client tests cover `library/` only, and
   the ETL's fetch, load, and tombstone steps are untested.
 - **`NadacPrice.loaded_at` defaults to `datetime.now()` at import time** (`etl/library/models.py`).
   It's harmless, since nothing keys off it, but don't copy it: the FDA models dropped that

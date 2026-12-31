@@ -30,7 +30,18 @@ export type TermField = {
   /** Its share of the row beside the other terms (default 1). */
   flex?: number,
 } & (
-  | { kind?: "text", value: string, onChange: (value: string) => void, error?: string, suggest?: SuggestSource }
+  | {
+    kind?: "text",
+    value: string,
+    onChange: (value: string) => void,
+    error?: string,
+    /**
+     * The field's message for some text, or undefined: checked against the value, and on a phone
+     * against the picker's draft too, so the message shows while the user types. Overrides `error`.
+     */
+    validate?: (text: string) => string | undefined,
+    suggest?: SuggestSource,
+  }
   | {
     kind: "labelers",
     value: LabelerChoice[],
@@ -66,18 +77,24 @@ const GROUP_PADDING = 2;
 /** A filter group: a rule on its left, which the row hides for the first group of each line. */
 const groupSx = { minWidth: 0, pl: GROUP_PADDING, borderLeft: 1, borderColor: "divider" } as const;
 
-type Props = {
-  /** The form's accessible name, e.g. "NADAC search". */
-  label: string,
+/** What a search page's host puts in or asks of the panel, whichever source it is. */
+export type SearchPanelSlots = {
   /**
    * Forces a layout. Left out, the panel picks by its own width: `desktop` from the `md`
    * breakpoint up, `compact` below. Workspace tabs force `compact`.
    */
   layout?: SearchPanelLayout,
-  /** Shown by the `desktop` layout only. */
-  heading?: string,
   /** Source navigation above the fields, replacing the heading in both layouts. */
   navigation?: ReactNode,
+  /** Standalone-only action beside the filter controls. Workspace tabs omit it. */
+  standaloneAction?: ReactNode,
+};
+
+type Props = SearchPanelSlots & {
+  /** The form's accessible name, e.g. "NADAC search". */
+  label: string,
+  /** Shown by the `desktop` layout only. */
+  heading?: string,
   description?: string,
   /** The Search button: applies the text terms. */
   onSearch: () => void,
@@ -111,8 +128,6 @@ type Props = {
   /** Some refine field is away from its default, so "Clear filters" has something to do. */
   canClear: boolean,
   onClear: () => void,
-  /** Standalone-only action beside the filter controls. Workspace tabs omit it. */
-  standaloneAction?: ReactNode,
 };
 
 /**
@@ -194,6 +209,7 @@ export default function SearchPanel({
       value={term.value}
       onChange={term.onChange}
       error={term.error}
+      validate={term.validate}
       suggest={term.suggest}
       size={desktop ? "medium" : "small"}
       firstTerm={term === terms[0]}
@@ -210,8 +226,8 @@ export default function SearchPanel({
       name={inputName(term)}
       label={term.label}
       placeholder={term.placeholder}
-      error={!!term.error}
-      helperText={term.error}
+      error={!!(term.validate?.(term.value) ?? term.error)}
+      helperText={term.validate?.(term.value) ?? term.error}
       value={term.value}
       onChange={(e) => term.onChange(e.target.value)}
       sx={{ flex: stacked ? "none" : term.flex ?? 1, minWidth: 0 }}

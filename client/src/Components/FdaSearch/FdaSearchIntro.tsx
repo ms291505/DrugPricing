@@ -1,13 +1,12 @@
 import { Link, Typography } from "@mui/material";
-import { useFdaSearchContext } from "../../Context/FdaSearchContext";
 import { useGlobalModalActions } from "../../Context/globalModalContexts";
+import type { FdaCriteria } from "../../library/searchCriteria";
 
 /**
  * One line under the panel, until a search is applied, on what the FDA data adds. It's short so that on a phone it
  * shows above the fold under the panel, for visitors who skipped Welcome's "Find prices more easily with FDA data".
  */
-export default function FdaSearchIntro() {
-  const { criteria } = useFdaSearchContext();
+export default function FdaSearchIntro({ criteria }: { criteria: FdaCriteria }) {
   const { openHelp } = useGlobalModalActions();
   if (criteria.proprietaryName !== "" || criteria.nonProprietaryName !== "") return null;
   return (

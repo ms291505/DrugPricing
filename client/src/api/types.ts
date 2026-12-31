@@ -1,5 +1,6 @@
 import type { NadacPrice, FdaProductDetail, NadacClassification, } from "../library/types";
 import type { FdaName, NadacName, NadacNameList } from "../library/drugNames";
+import type { SearchRules } from "../library/searchRules";
 
 export type UpResponse = {
   up: boolean
@@ -208,6 +209,14 @@ export type AppInitResponse = {
   lastNadacAsOfDate: string,
   routeNames: string[],
   dosageFormNames: string[],
+  searchRules: {
+    minNdcDescriptionLength: number,
+    minNdcLength: number,
+    maxNdcLength: number,
+    minFdaNameLength: number,
+    genericWords: string[],
+    wholeWords: string[],
+  },
 }
 
 /** What the app learns about the loaded data at startup. */
@@ -216,6 +225,8 @@ export type AppInit = {
   nadacDates: { first: number, last: number },
   routeNames: string[],
   dosageFormNames: string[],
+  /** The search minimums and the generic-word rule (`library/searchRules.ts`). */
+  searchRules: SearchRules,
 }
 
 export const mapAppInitResponse = (response: AppInitResponse): AppInit => ({
@@ -225,6 +236,11 @@ export const mapAppInitResponse = (response: AppInitResponse): AppInit => ({
   },
   routeNames: response.routeNames,
   dosageFormNames: response.dosageFormNames,
+  searchRules: {
+    ...response.searchRules,
+    genericWords: new Set(response.searchRules.genericWords),
+    wholeWords: new Set(response.searchRules.wholeWords),
+  },
 });
 
 /** `GET nadac-prices/names`: every description with its price dates, and the as-of calendar. */

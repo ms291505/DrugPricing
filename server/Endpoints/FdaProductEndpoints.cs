@@ -1,3 +1,4 @@
+using DrugPricing.Constants;
 using DrugPricing.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -36,15 +37,37 @@ public static class FdaProductEndpoints
     if (!fdaProductService.ValidateLabelerCodes(request.LabelerCodes))
       return TypedResults.BadRequest(new { message = BadLabelerCodes });
 
+    // Validate and search with the trimmed names, so five spaces aren't a name that the
+    // repository then drops, searching every product.
+    var trimmedRequest = request with
+    {
+      ProprietaryName = request.ProprietaryName?.Trim(),
+      NonProprietaryName = request.NonProprietaryName?.Trim(),
+    };
+
+    // Every name given must name a drug, even when the other is valid: the brand field filters
+    // the match, so a blocked brand would otherwise filter by "tablet".
+    foreach (var name in new[] { trimmedRequest.ProprietaryName, trimmedRequest.NonProprietaryName })
+    {
+      if (
+        !string.IsNullOrEmpty(name)
+        && !await fdaProductService.IsSearchableNameAsync(name, cancellationToken)
+      )
+        return TypedResults.BadRequest(new { message = SearchRules.BlockedTermMessage });
+    }
+
     // Labeler codes only narrow a name search: a labeler alone is not a search (decided
     // 2026-11-27).
     if (
-      !fdaProductService.ValidateNameSearch(request.ProprietaryName)
-      && !fdaProductService.ValidateNameSearch(request.NonProprietaryName)
+      !fdaProductService.ValidateNameSearch(trimmedRequest.ProprietaryName)
+      && !fdaProductService.ValidateNameSearch(trimmedRequest.NonProprietaryName)
     )
       return TypedResults.BadRequest(new { message = AdvancedSearchRequiresAName });
 
-    var result = await fdaProductService.ListAdvancedSearchResultsAsync(request, cancellationToken);
+    var result = await fdaProductService.ListAdvancedSearchResultsAsync(
+      trimmedRequest,
+      cancellationToken
+    );
 
     if (!result.TryGetRows(out var searchResult))
       return SearchErrors.TooManyRows(canPickLabeler: true);

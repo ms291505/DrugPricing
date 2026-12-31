@@ -1,4 +1,5 @@
 import type { HiddenResultsHint, IncludeKey } from "./searchCriteria";
+import type { FdaResultDetailLevel } from "./types";
 
 /*
  * The wording of what a search says about its result: the toasts when it comes back ("No
@@ -7,6 +8,15 @@ import type { HiddenResultsHint, IncludeKey } from "./searchCriteria";
 
 /** Singular and plural, e.g. `["product", "products"]`. */
 export type Noun = [string, string];
+
+/** What a row of NADAC's results is. */
+export const NADAC_ROW_NOUN: Noun = ["package", "packages"];
+
+/** What a row of FDA's results is, by detail level. */
+export const FDA_ROW_NOUNS: Record<FdaResultDetailLevel, Noun> = {
+  product: ["product", "products"],
+  package: ["package", "packages"],
+};
 
 const nounFor = (count: number, [singular, plural]: Noun) => count === 1 ? singular : plural;
 

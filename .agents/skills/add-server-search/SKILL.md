@@ -24,13 +24,14 @@ also in the root [AGENTS.md](../../../AGENTS.md#privacy), because other edits ca
    (and lowercase or strip, as the column needs) before checking the length, then pass the
    normalized value to the service and the query, as `PostSearch` does with `cleanDescriptionInput`
    and `NormalizeNdc`. Validating the raw input lets five spaces pass the minimum, and the
-   repository's `IsNullOrWhiteSpace` then drops the filter and searches everything (the FDA
-   name check has this gap; it's in the backlog). Minimum lengths and formats live in the service
-   (`ValidateNdcDescription`, `ValidateNdc`, `ValidateNameSearch`), and the endpoint turns a
-   failure into `TypedResults.BadRequest(new { message })`, as an NDC that isn't 5 to 11 digits
-   is refused rather than dropped. **Mirror each minimum in the client's
-   `library/constants.ts`**, and its check in the client's search criteria (`isValidFdaSearch`,
-   `nadacSearch.ts`), so the client never sends a search the server refuses.
+   repository's `IsNullOrWhiteSpace` then drops the filter and searches everything. Checks live in
+   the service (`ValidateNdcDescription`, `ValidateNdc`, `ValidateNameSearch`), and the endpoint
+   turns a failure into `TypedResults.BadRequest(new { message })`, as an NDC that isn't 5 to 11
+   digits is refused rather than dropped. **Read minimums from `SearchRules`**, serve any new one
+   in app-init's `searchRules`, and apply `SearchRules.IsSearchable` to any new name or
+   description field, so a term of only generic words gets a 400. The client reads the same
+   `searchRules` in its checks (`isValidFdaSearch`, `nadacSearch.ts`), so it never sends a search
+   the server refuses.
 4. **Count before loading, in one snapshot.** One private method builds the search's query, and
    both the count and the load read it. Open a `REPEATABLE READ` transaction, run the bounded count
    `query.Take(limit + 1).CountAsync(cancellationToken)`, return `LimitedRows<T>.TooManyRows()`
@@ -55,7 +56,8 @@ also in the root [AGENTS.md](../../../AGENTS.md#privacy), because other edits ca
    cache but leaves writing it to `CacheWarmingService` (in the backlog); don't copy that.
 10. **Show the refusal in the client** as `TooManyRowsNotice` above the results, not a toast:
     the client's API call throws an `ApiError`, `isTooManyRows` (`library/apiErrors.ts`) picks it
-    out, and the search page renders the server's `message`. Add the request and response wire
+    out, and the search page renders the server's `message` (in the results, or above a custom
+    layout). Add the request and response wire
     types to `client/src/api/types.ts`, converting date strings to `Date`.
 
 Layering: the endpoint parses and validates through the service, the service holds the logic, and
@@ -64,10 +66,11 @@ joins prices on `NdcPackageCodeStripped`; see the root's [data rules](../../../A
 
 ## Checks
 
-- `dotnet build` in `server/`. There's no server test project, so try the endpoint in Swagger
-  (`/swagger`) or with the client: a valid search, one under the minimum (400), one of only
-  spaces at or past the minimum length (400, not a search of everything), one past
-  `MaxRows` (422 `too-many-rows`), and a term with `%` or `_` that matches only itself.
+- `dotnet build` in `server/`, and `dotnet test` in `server.Tests/` (the search rule's shared
+  cases). Then try the endpoint in Swagger (`/swagger`) or with the client: a valid search, one
+  under the minimum (400), one of only spaces at or past the minimum length (400, not a search of
+  everything), a generic-only term such as `tablet` (400), one past `MaxRows` (422
+  `too-many-rows`), and a term with `%` or `_` that matches only itself.
 - Read the server's console output while searching and confirm no term appears in it.
 - In the client, `npm run lint` and `npm test`, and in the browser confirm the refusal shows as
   the notice above the results.

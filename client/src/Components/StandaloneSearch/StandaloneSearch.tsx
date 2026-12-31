@@ -15,13 +15,13 @@ export default memo(function StandaloneSearch({ source, offer }: {
 }) {
   if (source === "fda") return (
     <StandaloneFdaProvider>
-      <FdaSearch searchNavigation={<SearchSourceTabs source={source} />} standaloneAction={<AddFdaSearchToWorkspace />} pinnedSection={null} />
+      <FdaSearch searchNavigation={<SearchSourceTabs source={source} />} StandaloneAction={AddFdaSearchToWorkspace} pinnedSection={null} />
     </StandaloneFdaProvider>
   );
   return (
     <StandaloneNadacProvider>
       <NadacOfferContext value={offer}>
-        <NadacSearch searchNavigation={<SearchSourceTabs source={source} />} standaloneAction={<AddNadacSearchToWorkspace />} pinnedSection={null} />
+        <NadacSearch searchNavigation={<SearchSourceTabs source={source} />} StandaloneAction={AddNadacSearchToWorkspace} pinnedSection={null} />
       </NadacOfferContext>
     </StandaloneNadacProvider>
   );

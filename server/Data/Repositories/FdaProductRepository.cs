@@ -48,6 +48,24 @@ public class FdaProductRepository : IFdaProductRepository
     return _cache.SetList(cacheKey, routeNames, CacheDuration.Default);
   }
 
+  public Task<List<string>> ListNameWordsAsync(CancellationToken cancellationToken = default) =>
+    _db
+      .Database.SqlQuery<string>(
+        $"""
+        WITH names AS (
+          SELECT lower("ProprietaryName") AS name FROM "FdaProducts" WHERE "DelistedAt" IS NULL
+          UNION ALL
+          SELECT lower(g.generic)
+          FROM "FdaProducts", unnest("NonProprietaryName") AS g(generic)
+          WHERE "DelistedAt" IS NULL
+        )
+        SELECT DISTINCT w AS "Value"
+        FROM names, regexp_split_to_table(names.name, '[^a-z0-9]+') AS w
+        WHERE w <> ''
+        """
+      )
+      .ToListAsync(cancellationToken);
+
   public async Task<List<LabelerGroup>> ListLabelerGroupsAsync(
     CancellationToken cancellationToken = default
   )
